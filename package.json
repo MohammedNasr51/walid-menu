@@ -1,0 +1,14 @@
+{
+  "name": "waleed-digital-menu",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install --prefix api-server && npm install --prefix menu-web && npm install --prefix dashboard-web",
+    "dev": "concurrently -n api,menu,dashboard \"npm run dev --prefix api-server\" \"npm run dev --prefix menu-web\" \"npm run dev --prefix dashboard-web\"",
+    "seed": "npm run seed --prefix api-server",
+    "test": "npm test --prefix api-server && npm test --prefix menu-web && npm test --prefix dashboard-web",
+    "build": "npm run build --prefix api-server && npm run build --prefix menu-web && npm run build --prefix dashboard-web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

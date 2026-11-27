@@ -1,0 +1,22 @@
+export const env = {
+  port: Number(process.env.PORT || 4000),
+  mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/waleed_menu",
+  jwtSecret: process.env.JWT_SECRET || "development-only-secret-change-me-now",
+  clientOrigins: (process.env.CLIENT_ORIGINS || "http://localhost:5173,http://localhost:5174").split(",").map((origin) => origin.trim()).filter(Boolean),
+  publicMenuUrl: process.env.PUBLIC_MENU_URL || "http://localhost:5173/waleed-eltantawy",
+  isProduction: process.env.NODE_ENV === "production",
+  cookieSameSite: (process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === "production" ? "none" : "lax")) as "lax" | "none" | "strict",
+};
+
+export function validateProductionEnvironment() {
+  if (!env.isProduction) return;
+  if (env.jwtSecret === "development-only-secret-change-me-now" || env.jwtSecret.length < 32) {
+    throw new Error("JWT_SECRET must contain at least 32 characters in production");
+  }
+  if (env.mongoUri.includes("127.0.0.1") || env.mongoUri.includes("localhost")) {
+    throw new Error("MONGODB_URI must point to a production database");
+  }
+  if (!env.clientOrigins.every((origin) => origin.startsWith("https://"))) {
+    throw new Error("Every production CLIENT_ORIGINS entry must use HTTPS");
+  }
+}

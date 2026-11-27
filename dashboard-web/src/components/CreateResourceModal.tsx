@@ -1,0 +1,125 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Trash2, X } from "lucide-react";
+import { apiRequest } from "../api/client";
+import type { ResourceItem, ResourceType } from "../types";
+
+type Props = { type: ResourceType; item?: ResourceItem; onClose: () => void };
+
+const resourceNames = { categories: "القسم", products: "المنتج", locations: "الفرع" };
+
+export function CreateResourceModal({ type, item, onClose }: Props) {
+  const queryClient = useQueryClient();
+  const editing = Boolean(item);
+  const existingSizes = item?.variantGroups?.find((group) => group.type === "single")?.choices || [];
+  const [hasDiscount, setHasDiscount] = useState(Boolean(item?.discount?.value || item?.oldPrice));
+  const [price, setPrice] = useState(item?.basePrice ?? 0);
+  const [oldPrice, setOldPrice] = useState(item?.oldPrice ?? item?.basePrice ?? 0);
+  const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
+    item?.discount?.type === "fixed" ? "fixed" : "percentage",
+  );
+  const [discountValue, setDiscountValue] = useState(item?.discount?.value ?? 0);
+  const [hasSizes, setHasSizes] = useState(existingSizes.length > 0);
+  const [sizeChoices, setSizeChoices] = useState(
+    existingSizes.length ? existingSizes : [{ name: { ar: "", en: "" }, priceDelta: 0 }],
+  );
+  const effectiveDiscountValue = discountType === "percentage"
+    ? Math.min(discountValue, 100)
+    : Math.min(discountValue, oldPrice);
+  const calculatedPrice = hasDiscount
+    ? Math.max(0, Number((discountType === "percentage"
+      ? oldPrice * (1 - effectiveDiscountValue / 100)
+      : oldPrice - effectiveDiscountValue).toFixed(2)))
+    : price;
+  const categories = useQuery<ResourceItem[]>({
+    queryKey: ["categories"],
+    queryFn: () => apiRequest("/dashboard/categories"),
+    enabled: type === "products",
+  });
+  const save = useMutation({
+    mutationFn: (body: unknown) => apiRequest(
+      editing ? `/dashboard/${type}/${item!._id}` : `/dashboard/${type}`,
+      { method: editing ? "PATCH" : "POST", body: JSON.stringify(body) },
+    ),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [type] });
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
+      onClose();
+    },
+  });
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && !save.isPending && onClose();
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [onClose, save.isPending]);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = { ar: String(form.get("ar") || ""), en: String(form.get("en") || "") };
+    const description = { ar: String(form.get("detailsAr") || ""), en: String(form.get("detailsEn") || "") };
+    const sortOrder = Number(form.get("sortOrder") || 0);
+
+    if (type === "locations") {
+      save.mutate({
+        label: name,
+        address: description,
+        openingHours: { ar: String(form.get("hoursAr") || ""), en: String(form.get("hoursEn") || "") },
+        phone: String(form.get("phone") || ""),
+        visible: form.get("active") === "on",
+        sortOrder,
+      });
+      return;
+    }
+
+    if (type === "categories") {
+      save.mutate({ name, description, visible: form.get("active") === "on", sortOrder });
+      return;
+    }
+
+    save.mutate({
+      name,
+      description,
+      image: String(form.get("image") || ""),
+      basePrice: calculatedPrice,
+      oldPrice: hasDiscount ? oldPrice : null,
+      discount: hasDiscount
+        ? { type: discountType, value: effectiveDiscountValue }
+        : { type: "none", value: 0 },
+      categoryId: String(form.get("categoryId")),
+      available: form.get("active") === "on",
+      featured: form.get("featured") === "on",
+      variantGroups: hasSizes ? [{
+        name: { ar: "الحجم", en: "Size" }, type: "single", required: true,
+        choices: sizeChoices.filter((choice) => choice.name.ar.trim() || choice.name.en.trim()),
+      }] : [],
+      sortOrder,
+    });
+  };
+
+  const displayName = item?.name || item?.label;
+  const details = item?.description || item?.address;
+
+  return <div className="overlay" onMouseDown={() => !save.isPending && onClose()}>
+    <form className="dialog resource-dialog" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+      <button type="button" className="dialog-x" onClick={onClose} disabled={save.isPending} aria-label="إغلاق"><X /></button>
+      <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2>{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
+      <div className="two"><label>الاسم بالعربية<input name="ar" defaultValue={displayName?.ar} required /></label><label>English name<input name="en" dir="ltr" defaultValue={displayName?.en} required /></label></div>
+      <div className="two"><label>الوصف / العنوان بالعربية<textarea name="detailsAr" defaultValue={details?.ar} /></label><label>English description / address<textarea name="detailsEn" dir="ltr" defaultValue={details?.en} /></label></div>
+      {type === "products" && <>
+        <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" value={calculatedPrice} onChange={(event) => setPrice(Number(event.target.value))} readOnly={hasDiscount} required /></label></div>
+        <label>رابط صورة المنتج<input name="image" dir="ltr" defaultValue={item?.image} placeholder="/products/desserts.jpg أو https://..." /></label>
+        <div className="option-switches"><label className="check-field"><input name="featured" type="checkbox" defaultChecked={item?.featured} /> منتج مميز</label><label className="check-field"><input type="checkbox" checked={hasDiscount} onChange={(event) => { const enabled = event.target.checked; if (enabled && oldPrice <= 0) setOldPrice(price); if (!enabled) setPrice(calculatedPrice); setHasDiscount(enabled); }} /> إضافة خصم</label><label className="check-field"><input type="checkbox" checked={hasSizes} onChange={(event) => setHasSizes(event.target.checked)} /> إضافة أحجام</label></div>
+        {hasDiscount && <section className="product-options discount-options"><h3>إعدادات الخصم</h3><div className="three"><label>السعر القديم قبل الخصم<input type="number" min="0.01" step="0.01" value={oldPrice} onChange={(event) => { const value = Math.max(0, Number(event.target.value)); setOldPrice(value); if (discountType === "fixed") setDiscountValue((current) => Math.min(current, value)); }} required /></label><label>نوع الخصم<select value={discountType} onChange={(event) => { setDiscountType(event.target.value as "percentage" | "fixed"); setDiscountValue(0); }}><option value="percentage">نسبة مئوية</option><option value="fixed">قيمة ثابتة</option></select></label><label>{discountType === "percentage" ? "نسبة الخصم %" : "قيمة الخصم"}<input type="number" min="0" max={discountType === "percentage" ? 100 : oldPrice} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Math.max(0, Math.min(Number(event.target.value), discountType === "percentage" ? 100 : oldPrice)))} required /></label></div><div className="discount-calculation"><span>السعر القديم <del>{oldPrice.toFixed(2)} ج.م</del></span><span>الخصم <b>{discountType === "percentage" ? `${effectiveDiscountValue}%` : `${effectiveDiscountValue.toFixed(2)} ج.م`}</b></span><span>السعر الجديد <strong>{calculatedPrice.toFixed(2)} ج.م</strong></span></div></section>}
+        {hasSizes && <section className="product-options"><div className="option-heading"><h3>الأحجام والأسعار</h3><button type="button" className="secondary small-button" onClick={() => setSizeChoices((choices) => [...choices, { name: { ar: "", en: "" }, priceDelta: 0 }])}><Plus /> إضافة حجم</button></div>
+          <div className="size-list">{sizeChoices.map((choice, index) => <div className="size-row" key={index}><label>الاسم بالعربية<input value={choice.name.ar} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} required /></label><label>English name<input dir="ltr" value={choice.name.en} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} required /></label><label>زيادة السعر<input type="number" min="0" step="0.01" value={choice.priceDelta} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: Number(event.target.value) } : current))} /></label><button type="button" className="remove-size" onClick={() => setSizeChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={sizeChoices.length === 1} aria-label="حذف الحجم"><Trash2 /></button></div>)}</div>
+        </section>}
+      </>}
+      {type === "locations" && <><label>الهاتف<input name="phone" defaultValue={item?.phone} required /></label><div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div></>}
+      <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
+      {save.isError && <div className="form-error">{save.error instanceof Error ? save.error.message : "تعذر حفظ التغييرات"}</div>}
+      <button className="primary submit-button" disabled={save.isPending}>{save.isPending ? "جاري الحفظ…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
+    </form>
+  </div>;
+}

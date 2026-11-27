@@ -1,0 +1,16 @@
+{
+  "nodeModulesDir": "auto",
+  "deploy": {
+    "install": "deno install",
+    "runtime": {
+      "type": "dynamic",
+      "entrypoint": "src/index.ts"
+    }
+  },
+  "tasks": {
+    "dev": "deno run --allow-env --allow-net --allow-read --watch src/index.ts",
+    "start": "deno run --allow-env --allow-net --allow-read src/index.ts",
+    "seed": "deno run --allow-env --allow-net --allow-read src/seed.ts",
+    "check": "deno check src/index.ts"
+  }
+}

@@ -1,0 +1,7 @@
+add interactivity to see how customers respond and use the website and what is the most ordered items and how many orders come from the website
+add small cart so when i add items to it and click buy so it goes in whatsapp message 
+with all ordes saved in it so the customer will not select them again
+add a feedback to know whether the website is better than the paber menu or it was a bad idea
+add multy user to the dashboard and logs tells who did what when to make sure every thing goes right
+we have items measured by kilos so i want when i add them from dashboard and also i want when the user add some thing like that to the cart he can add notes so he want this kilo be of this and this and that also the half kilo and so on so the employee knows exactly what he wants in that kilo or any other measurment
+add a offers moved panner in the website and make it full customizable from the dashboard so when the user clicks one of the offers the cart fill with the items of the offer and be ready for delevery

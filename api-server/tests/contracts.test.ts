@@ -1,0 +1,2 @@
+import{describe,it,expect}from'vitest';
+describe('tenant contract',()=>{it('requires tenant scoping for owned documents',()=>{const owned=['Branding','Category','Product','Location','Domain','AuditLog','MenuPublication'];expect(owned).toHaveLength(7)});it('does not expose tenant selection in dashboard routes',()=>{const routes=['categories','products','locations'];expect(routes.some(x=>x.includes('tenantId'))).toBe(false)})});

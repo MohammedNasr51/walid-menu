@@ -1,0 +1,54 @@
+import { Globe2, Moon, Sun } from "lucide-react";
+import { getCopy } from "../copy";
+import type { Language, MenuData, Theme, Translate } from "../types";
+
+type Props = {
+  branding: MenuData["branding"];
+  language: Language;
+  t: Translate;
+  onToggleLanguage: () => void;
+  theme: Theme;
+  onToggleTheme: () => void;
+};
+
+export function Header({ branding, language, t, onToggleLanguage, theme, onToggleTheme }: Props) {
+  const text = getCopy(language);
+
+  return (
+    <header className="site-header">
+      <div className="topbar">
+        <div className="brand-logo">
+          <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} />
+        </div>
+        <div className="brand-copy">
+          <h1>{t(branding.businessName)}</h1>
+          <p>{t(branding.slogan)}</p>
+        </div>
+        <div className="header-actions">
+          <button
+            className="icon-button"
+            onClick={onToggleTheme}
+            aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
+            title={theme === "dark" ? text.lightTheme : text.darkTheme}
+          >
+            {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </button>
+          <button className="language-button" onClick={onToggleLanguage}>
+          <Globe2 aria-hidden="true" />
+          <span>{language === "ar" ? "English" : "العربية"}</span>
+          </button>
+        </div>
+      </div>
+      <div className="hero">
+        <div>
+          <span className="eyebrow">{text.eyebrow}</span>
+          <h2>{text.heroTitle}</h2>
+          <p>{text.heroText}</p>
+        </div>
+        <div className="hero-mark" aria-hidden="true">
+          <img src={branding.logo || "/logo.png"} alt="" />
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -1,0 +1,48 @@
+import type { Language } from "./types";
+
+const copy = {
+  ar: {
+    eyebrow: "حلو كل يوم",
+    heroTitle: "اختار حلو يومك",
+    heroText: "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة.",
+    categories: "الأقسام",
+    search: "ابحث داخل هذا القسم...",
+    noItems: "لا توجد منتجات في هذا القسم",
+    noMatches: "لا توجد نتائج مطابقة",
+    unavailable: "غير متوفر",
+    details: "تفاصيل المنتج",
+    displayedPrice: "السعر المعروض",
+    visitUs: "نستقبلك كل يوم",
+    locations: "فروعنا",
+    demo: "أسعار وبيانات تجريبية للنموذج الأولي",
+    loadingError: "تعذر تحميل القائمة",
+    retry: "حاول مرة أخرى",
+    close: "إغلاق",
+    lightTheme: "تفعيل الوضع الفاتح",
+    darkTheme: "تفعيل الوضع الداكن",
+    backToTop: "العودة إلى أعلى الصفحة",
+  },
+  en: {
+    eyebrow: "A sweeter everyday",
+    heroTitle: "Choose today’s treat",
+    heroText: "Desserts, bakes and drinks selected for every happy moment.",
+    categories: "Categories",
+    search: "Search in this category...",
+    noItems: "There are no items in this category",
+    noMatches: "No matches found",
+    unavailable: "Unavailable",
+    details: "Product details",
+    displayedPrice: "Displayed price",
+    visitUs: "Visit us",
+    locations: "Our locations",
+    demo: "Prototype demo menu and prices",
+    loadingError: "Menu unavailable",
+    retry: "Try again",
+    close: "Close",
+    lightTheme: "Switch to light theme",
+    darkTheme: "Switch to dark theme",
+    backToTop: "Back to top",
+  },
+} as const;
+
+export const getCopy = (language: Language) => copy[language];
