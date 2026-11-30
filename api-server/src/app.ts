@@ -6,7 +6,14 @@ import { env } from "./config.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
 import { authRouter } from "./routes/auth.routes.ts";
 import { dashboardRouter } from "./routes/dashboard.routes.ts";
+import { dashboardAuditRouter } from "./routes/dashboard-audit.routes.ts";
+import { dashboardInsightsRouter } from "./routes/dashboard-insights.routes.ts";
+import { dashboardOfferRouter } from "./routes/dashboard-offer.routes.ts";
+import { dashboardOrderRouter } from "./routes/dashboard-order.routes.ts";
+import { dashboardStaffRouter } from "./routes/dashboard-staff.routes.ts";
 import { publicRouter } from "./routes/public.routes.ts";
+import { publicInsightsRouter } from "./routes/public-insights.routes.ts";
+import { publicOrderRouter } from "./routes/public-order.routes.ts";
 
 const app = express();
 
@@ -19,7 +26,14 @@ app.use(cookieParser());
 app.get("/api/health", (_request, response) => response.json({ ok: true }));
 app.use("/api/auth", authRouter);
 app.use("/api/public", publicRouter);
+app.use("/api/public", publicOrderRouter);
+app.use("/api/public", publicInsightsRouter);
 app.use("/api/dashboard", dashboardRouter);
+app.use("/api/dashboard", dashboardOrderRouter);
+app.use("/api/dashboard", dashboardStaffRouter);
+app.use("/api/dashboard", dashboardAuditRouter);
+app.use("/api/dashboard", dashboardInsightsRouter);
+app.use("/api/dashboard", dashboardOfferRouter);
 app.use(errorHandler);
 
 export default app;

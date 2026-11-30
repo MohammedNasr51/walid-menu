@@ -6,7 +6,7 @@ Let a customer assemble a precise sweets order on the public menu and hand it to
 
 ## Goals and scope
 
-- The manager can set a product's sales unit to `piece` or `kg` and its price per unit. A kilogram product offers 0.5 kg steps, including 0.5 kg and 1 kg. Each cart line can carry free-text preparation notes, so a mixed kilo or half kilo can be described exactly. Ordinary products support whole-number quantities.
+- The manager can set a product's sales unit to `piece` or `kg` and its price per unit. A kilogram product accepts positive quantities with up to two decimal places; its buttons move by 0.1 kg and customers can type an amount. Each cart line can carry free-text preparation notes, so a mixed kilo or half kilo can be described exactly. Ordinary products support whole-number quantities.
 - A customer can choose existing size options, quantity, and a note, add an available product to the cart, edit or remove lines, and see a calculated total. Unavailable products cannot be added.
 - The cart survives refresh and return visits on the same device through local storage. It is reconciled against the latest menu before order submission so removed/unavailable products and changed prices are handled visibly.
 - The manager can set a WhatsApp ordering number in the dashboard. Without a valid number the order button is disabled with a clear explanation. No demo phone number is used as a fallback.
@@ -27,7 +27,7 @@ Chosen: keep the draft cart on the customer's device, then create a server order
 
 ## Data and interaction design
 
-- Product gets an explicit sales unit (`piece` by default, `kg` where configured). Existing prices remain numeric EGP prices per selected unit. Quantity is a positive integer for `piece` and a positive multiple of 0.5 or 0.25 for `kg`. The note applies to an individual cart line, not the entire order; lines with different notes stay separate.
+- Product gets an explicit sales unit (`piece` by default, `kg` where configured). Existing prices remain numeric EGP prices per selected unit. Quantity is a positive integer for `piece` and a positive decimal with up to two places for `kg`. The kilo stepper moves by 0.1 kg and also accepts a typed amount. The note applies to an individual cart line, not the entire order; lines with different notes stay separate.
 - Local cart stores stable product IDs, choices, quantity and notes. Display names and current price are read from the live menu rather than trusted from storage. Cart line calculations include the selected size price delta; unsupported/stale choices prompt correction.
 - The public order endpoint stores a snapshot of product names, unit, selected options, notes, unit price, line total and order total, plus timestamp and status. It generates a tenant-scoped reference. It never trusts prices or names supplied by the browser.
 - The WhatsApp text includes the reference, every line's name, unit/quantity, selected size, note, line total, order total, and a short prompt to provide contact and delivery details in chat. If saving fails, WhatsApp does not open and the customer gets a retry action. Repeated clicks should avoid accidental duplicate orders while a request is in progress; network retries need an idempotency key for the same checkout attempt.

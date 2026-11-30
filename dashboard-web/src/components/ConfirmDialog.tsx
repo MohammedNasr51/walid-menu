@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { LuTriangleAlert as AlertTriangle, LuX as X } from "react-icons/lu";
 
 type Props = {
   title: string;

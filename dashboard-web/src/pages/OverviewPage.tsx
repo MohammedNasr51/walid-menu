@@ -1,4 +1,15 @@
-import { CakeSlice, Edit3, ExternalLink, Layers3, PackageX, Plus, QrCode, Tags, UploadCloud, type LucideIcon } from "lucide-react";
+import type { IconType } from "react-icons";
+import {
+  LuCakeSlice as CakeSlice,
+  LuPencil as Edit3,
+  LuExternalLink as ExternalLink,
+  LuLayers as Layers3,
+  LuPackageX as PackageX,
+  LuPlus as Plus,
+  LuQrCode as QrCode,
+  LuTags as Tags,
+  LuCloudUpload as UploadCloud,
+} from "react-icons/lu";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -25,6 +36,6 @@ export function OverviewPage({ onNavigate }: { onNavigate: (page: PageId) => voi
   </>;
 }
 
-function Stat({ icon: Icon, value, label }: { icon: LucideIcon; value: number; label: string }) {
+function Stat({ icon: Icon, value, label }: { icon: IconType; value: number; label: string }) {
   return <article className="stat"><div><Icon /></div><span>{label}</span><strong>{value ?? "—"}</strong><small>بيانات القائمة الحالية</small></article>;
 }

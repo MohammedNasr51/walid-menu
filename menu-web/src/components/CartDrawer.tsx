@@ -1,0 +1,140 @@
+import { useEffect, useState } from "react";
+import { FaWhatsapp } from "react-icons/fa6";
+import { LuShoppingBag as ShoppingBag, LuSparkles as Sparkles, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
+import {
+  buildOrderPayload,
+  cartLinePrice,
+  cartTotal,
+  getCheckoutAttempt,
+  isPackedOfferLine,
+  maxOfferQuantity,
+  reconcileCart,
+  removeCartLine,
+  updateOfferQuantity,
+  type CartLine,
+} from "../cart";
+import type { Language, Offer, Product, Translate } from "../types";
+import { formatMoney, getTenantSlug } from "../utils";
+import { QuantityStepper } from "./QuantityStepper";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+type Props = {
+  open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
+  whatsapp?: string; onChange: (lines: CartLine[]) => void; onClose: () => void; onCheckoutClick?: () => void;
+};
+
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, onChange, onClose, onCheckoutClick }: Props) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const ar = language === "ar";
+  const change = (next: CartLine[]) => { onChange(next); setError(""); };
+  const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown); };
+  }, [open, onClose]);
+
+  async function checkout() {
+    if (pending || !whatsapp || !validLines.length || issues.length) return;
+    onCheckoutClick?.();
+    setPending(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/public/${encodeURIComponent(getTenantSlug())}/orders`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers))),
+      });
+      const result = await response.json() as { message?: string; whatsappUrl?: string };
+      if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
+      window.location.assign(result.whatsappUrl);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : (ar ? "تعذر إرسال الطلب" : "Could not submit order"));
+    } finally { setPending(false); }
+  }
+
+  return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
+    <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="cart-head"><h2><ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}</h2><button onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button></div>
+      {issues.length > 0 && <div className="cart-warning">{ar ? "تغيرت بعض الأصناف. راجع السلة قبل الطلب." : "Some items changed. Review your cart before ordering."}<ul>{issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul><button onClick={() => change(validLines)}>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</button></div>}
+      {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
+      <div className="cart-lines">{lines.map((line) => {
+        if (isPackedOfferLine(line)) {
+          const offer = offers.find((item) => item._id === line.offerId);
+          const offerTitle = t(offer?.title) || (ar ? "عرض خاص" : "Special offer");
+          const offerBadge = t(offer?.badge) || (ar ? "عرض خاص" : "Special offer");
+          const offerImage = offer?.image || "";
+          const totalPrice = offer ? round2(offer.offerTotal * line.quantity) : 0;
+          const regularPrice = offer ? round2(offer.regularTotal * line.quantity) : 0;
+          return <article key={line.id} className="cart-offer-card">
+            <div className="cart-line-top">
+              <div className="cart-product-image">{offerImage ? <img src={offerImage} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
+              <div className="cart-line-info">
+                <div className="cart-line-title">
+                  <strong>{offerTitle}</strong>
+                  <button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف العرض ${offerTitle}` : `Remove offer ${offerTitle}`}><Trash2 aria-hidden="true" /></button>
+                </div>
+                <small className="cart-offer-label">{offerBadge}</small>
+                <div className="cart-offer-contents">
+                  {line.offerItems!.map((item, idx) => {
+                    const prod = products.find((p) => p._id === item.productId);
+                    const offerItemMeta = offer?.items[idx];
+                    const itemName = t(prod?.name) || t(offerItemMeta?.productName) || item.productId;
+                    const itemUnit = prod?.salesUnit || offerItemMeta?.salesUnit || "piece";
+                    const scaledQty = round2(item.quantity * line.quantity);
+                    const unitLabel = itemUnit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : scaledQty === 1 ? "piece" : "pieces");
+                    return <small key={`${item.productId}-${idx}`}>{scaledQty} {unitLabel} {itemName}</small>;
+                  })}
+                </div>
+                <div className="cart-offer-price-row">
+                  {offer && offer.discountAmount > 0 && <del>{formatMoney(regularPrice, language)}</del>}
+                  <b>{formatMoney(totalPrice, language)}</b>
+                </div>
+              </div>
+            </div>
+            <div className="cart-quantity-row">
+              <span>{ar ? "عدد العروض" : "Offer quantity"}</span>
+              <QuantityStepper
+                value={line.quantity}
+                unit="piece"
+                max={maxOfferQuantity(line.offerItems!)}
+                language={language}
+                onChange={(quantity) => change(updateOfferQuantity(lines, line.id, quantity))}
+              />
+            </div>
+            <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+          </article>;
+        }
+
+        const product = products.find((item) => item._id === line.productId);
+        if (!product) return <article key={line.id}><p>{ar ? "صنف لم يعد متاحًا" : "Item no longer available"}</p><button onClick={() => change(removeCartLine(lines, line.id))}>{ar ? "حذف" : "Remove"}</button></article>;
+        const unit = product.salesUnit || "piece";
+        const groups = [...(product.variantGroups || []), ...(product.extraGroups || [])];
+        return <article key={line.id}>
+          <div className="cart-line-top">
+            <div className="cart-product-image">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
+            <div className="cart-line-info"><div className="cart-line-title"><strong>{t(product.name)}</strong><button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}><Trash2 aria-hidden="true" /></button></div>
+              {line.choices.length > 0 && <small>{line.choices.flatMap((choice) => choice.choiceIndexes.map((index) => t(groups[choice.groupIndex]?.choices[index]?.name))).filter(Boolean).join("، ")}</small>}
+              <b>{formatMoney(cartLinePrice(line, product, offers), language)}</b>
+            </div>
+          </div>
+          <div className="cart-quantity-row"><span>{ar ? "الكمية" : "Quantity"}</span>
+            <QuantityStepper value={line.quantity} unit={unit} language={language} onChange={(quantity) => change(lines.map((item) => item.id === line.id ? { ...item, quantity } : item))} /></div>
+          <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+        </article>;
+      })}</div>
+      <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
+        {!whatsapp && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
+        {error && <div role="alert" className="cart-error">{error}</div>}
+        <button className="order-add" disabled={pending || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</button>
+        <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>
+      </div>
+    </aside>
+  </div>;
+}

@@ -1,0 +1,228 @@
+import { Router } from "express";
+import mongoose from "mongoose";
+import { z } from "zod";
+import { recordAudit } from "../audit.ts";
+import { asyncHandler } from "../middleware/async-handler.ts";
+import { requireAuth, requireOwner, requirePasswordReady } from "../middleware/auth.ts";
+import { Order, Tenant } from "../models.ts";
+import type { AuthenticatedRequest } from "../types.ts";
+
+export const WHATSAPP_NUMBER_REGEX = /^[1-9][0-9]{7,14}$/;
+
+export function normalizeWhatsappNumber(raw: string): string | null {
+  const stripped = raw.replace(/\s+/g, "").replace(/^\+/, "");
+  return WHATSAPP_NUMBER_REGEX.test(stripped) ? stripped : null;
+}
+
+export type TenantSocialLinks = {
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  whatsapp: string;
+};
+
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function normalizeSocialUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > 300) return null;
+  return isValidHttpUrl(trimmed) ? trimmed : null;
+}
+
+export function normalizeSocialWhatsapp(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > 300) return null;
+  if (isValidHttpUrl(trimmed)) return trimmed;
+  const digits = normalizeWhatsappNumber(trimmed);
+  return digits ? `https://wa.me/${digits}` : null;
+}
+
+const serializeSocialLinks = (links?: Record<string, unknown>): TenantSocialLinks => ({
+  facebook: typeof links?.facebook === "string" ? links.facebook : "",
+  instagram: typeof links?.instagram === "string" ? links.instagram : "",
+  tiktok: typeof links?.tiktok === "string" ? links.tiktok : "",
+  whatsapp: typeof links?.whatsapp === "string" ? links.whatsapp : "",
+});
+
+const socialLinksSchema = z.object({
+  facebook: z.string().max(300).optional(),
+  instagram: z.string().max(300).optional(),
+  tiktok: z.string().max(300).optional(),
+  whatsapp: z.string().max(300).optional(),
+}).strict();
+
+const orderingSettingsSchema = z.object({
+  orderingWhatsapp: z.string().optional(),
+  socialLinks: socialLinksSchema.optional(),
+}).strict().refine(
+  (value) => value.orderingWhatsapp !== undefined || value.socialLinks !== undefined,
+  { message: "Provide orderingWhatsapp or socialLinks to update" },
+);
+
+export const dashboardOrderRouter = Router();
+dashboardOrderRouter.use(requireAuth, requirePasswordReady);
+
+const getUser = (request: AuthenticatedRequest) => request.user!;
+
+dashboardOrderRouter.get("/ordering-settings", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const tenant = await Tenant.findById(getUser(request).tenantId).lean();
+  if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+  response.json({
+    orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
+    socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
+  });
+}));
+
+dashboardOrderRouter.patch("/ordering-settings", requireOwner, asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const user = getUser(request);
+  const parsed = orderingSettingsSchema.parse(request.body);
+
+  const previousTenant = await Tenant.findById(user.tenantId).lean();
+  const previousWhatsapp = typeof previousTenant?.orderingWhatsapp === "string" ? previousTenant.orderingWhatsapp : "";
+  const previousSocial = serializeSocialLinks(previousTenant?.socialLinks as Record<string, unknown> | undefined);
+
+  const setUpdate: Record<string, unknown> = {};
+  const beforeAudit: Record<string, unknown> = {};
+  const afterAudit: Record<string, unknown> = {};
+
+  if (parsed.orderingWhatsapp !== undefined) {
+    const normalized = normalizeWhatsappNumber(parsed.orderingWhatsapp);
+    if (!normalized) {
+      return void response.status(400).json({
+        message: "Invalid WhatsApp number. Enter 8 to 15 digits in international format without a leading zero.",
+      });
+    }
+    setUpdate.orderingWhatsapp = normalized;
+    beforeAudit.orderingWhatsapp = previousWhatsapp;
+    afterAudit.orderingWhatsapp = normalized;
+  }
+
+  if (parsed.socialLinks !== undefined) {
+    const nextSocial: TenantSocialLinks = { ...previousSocial };
+
+    for (const key of ["facebook", "instagram", "tiktok"] as const) {
+      if (parsed.socialLinks[key] !== undefined) {
+        const normalizedUrl = normalizeSocialUrl(parsed.socialLinks[key]!);
+        if (normalizedUrl === null) {
+          return void response.status(400).json({
+            message: `Invalid ${key} URL. Use a valid https:// or http:// link, or leave it empty.`,
+          });
+        }
+        nextSocial[key] = normalizedUrl;
+      }
+    }
+
+    if (parsed.socialLinks.whatsapp !== undefined) {
+      const normalizedWa = normalizeSocialWhatsapp(parsed.socialLinks.whatsapp);
+      if (normalizedWa === null) {
+        return void response.status(400).json({
+          message: "Invalid social WhatsApp link. Use a valid https://wa.me/... link or international digits.",
+        });
+      }
+      nextSocial.whatsapp = normalizedWa;
+    }
+
+    setUpdate.socialLinks = nextSocial;
+    beforeAudit.socialLinks = previousSocial;
+    afterAudit.socialLinks = nextSocial;
+  }
+
+  const tenant = await Tenant.findOneAndUpdate(
+    { _id: user.tenantId },
+    { $set: setUpdate },
+    { new: true, runValidators: true },
+  ).lean();
+
+  if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+
+  await recordAudit({
+    user,
+    action: "update",
+    entity: "ordering_settings",
+    entityId: tenant._id,
+    summary: parsed.socialLinks && !parsed.orderingWhatsapp
+      ? "Updated social media links"
+      : parsed.socialLinks
+        ? "Updated WhatsApp ordering number and social links"
+        : "Updated WhatsApp ordering number",
+    before: beforeAudit,
+    after: afterAudit,
+  });
+
+  response.json({
+    orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
+    socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
+  });
+}));
+
+const updateOrderStatusSchema = z.object({
+  status: z.enum(["confirmed", "cancelled"]),
+}).strict();
+
+const serializeDashboardOrder = (order: Record<string, any>) => ({
+  _id: order._id,
+  reference: order.reference,
+  createdAt: order.createdAt,
+  status: order.status,
+  total: order.total,
+  items: order.items,
+});
+
+dashboardOrderRouter.get("/orders", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const orders = await Order.find({ tenantId: getUser(request).tenantId })
+    .sort({ createdAt: -1 })
+    .lean();
+  response.json(orders.map(serializeDashboardOrder));
+}));
+
+dashboardOrderRouter.patch("/orders/:id/status", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const orderId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(orderId)) {
+    return void response.status(400).json({ message: "Invalid order ID" });
+  }
+
+  const parsed = updateOrderStatusSchema.parse(request.body);
+  const user = getUser(request);
+
+  const existing = await Order.findOne({ _id: orderId, tenantId: user.tenantId }).lean();
+  if (!existing) {
+    return void response.status(404).json({ message: "Order not found" });
+  }
+
+  const updated = await Order.findOneAndUpdate(
+    { _id: orderId, tenantId: user.tenantId },
+    { $set: { status: parsed.status } },
+    { new: true, runValidators: true },
+  ).lean();
+
+  if (!updated) {
+    return void response.status(404).json({ message: "Order not found" });
+  }
+
+  await recordAudit({
+    user,
+    action: "status_change",
+    entity: "order",
+    entityId: updated._id,
+    summary: `Order ${updated.reference} status changed from ${existing.status} to ${updated.status}`,
+    before: { status: existing.status },
+    after: { status: updated.status },
+    metadata: {
+      reference: updated.reference,
+      fromStatus: existing.status,
+      toStatus: updated.status,
+      actorRole: user.role,
+    },
+  });
+
+  response.json(serializeDashboardOrder(updated));
+}));

@@ -1,13 +1,53 @@
 import { useEffect, useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import {
+  LuCheck as Check,
+  LuChevronDown as ChevronDown,
+  LuCirclePlus as CirclePlus,
+  LuShoppingBag as ShoppingBag,
+  LuSparkles as Sparkles,
+  LuX as X,
+} from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, Product, Translate } from "../types";
+import type { CartChoice, CartLine } from "../cart";
 import { formatMoney } from "../utils";
+import { QuantityStepper } from "./QuantityStepper";
+import { isValidQuantity } from "../quantity";
 
-type Props = { product: Product; language: Language; t: Translate; onClose: () => void };
+type Props = { product: Product; language: Language; t: Translate; onClose: () => void; onAdd: (line: CartLine) => void };
 
-export function ProductModal({ product, language, t, onClose }: Props) {
-  const [priceDelta, setPriceDelta] = useState(0);
+export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
+  const variantGroups = product.variantGroups || [];
+  const extraGroups = product.extraGroups || [];
+  const groups = [...variantGroups, ...extraGroups];
+  const variantCount = variantGroups.length;
+  const [choices, setChoices] = useState<CartChoice[]>(
+    groups.map((group, groupIndex) => ({ groupIndex, choiceIndexes: group.required && group.choices.length ? [0] : [] })),
+  );
+  const [extrasOpen, setExtrasOpen] = useState(() => extraGroups.some((group) => group.required));
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState("");
+  const ar = language === "ar";
+  const unit = product.salesUnit || "piece";
+  const priceDelta = choices.reduce(
+    (sum, selection) =>
+      sum + selection.choiceIndexes.reduce((part, index) => part + (groups[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0),
+    0,
+  );
+  const selectedExtrasSummary = choices
+    .filter((selection) => selection.groupIndex >= variantCount)
+    .reduce(
+      (acc, selection) => {
+        for (const index of selection.choiceIndexes) {
+          const choice = groups[selection.groupIndex]?.choices[index];
+          if (!choice) continue;
+          acc.count += 1;
+          acc.delta += choice.priceDelta || 0;
+        }
+        return acc;
+      },
+      { count: 0, delta: 0 },
+    );
   const text = getCopy(language);
 
   useEffect(() => {
@@ -24,31 +64,163 @@ export function ProductModal({ product, language, t, onClose }: Props) {
     };
   }, [onClose]);
 
+  const toggleChoice = (groupIndex: number, choiceIndex: number, type: "single" | "multi") => {
+    setChoices((current) =>
+      current.map((selection, index) => {
+        if (index !== groupIndex) return selection;
+        const selected = selection.choiceIndexes;
+        return {
+          ...selection,
+          choiceIndexes:
+            type === "single"
+              ? [choiceIndex]
+              : selected.includes(choiceIndex)
+                ? selected.filter((item) => item !== choiceIndex)
+                : [...selected, choiceIndex],
+        };
+      }),
+    );
+  };
+
+  const extrasTitle =
+    extraGroups.length === 1 && (extraGroups[0].name.ar || extraGroups[0].name.en)
+      ? t(extraGroups[0].name)
+      : ar ? "الإضافات" : "Extras";
+
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
         <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
         <div className="modal-art">
           {product.image ? <img src={product.image} alt="" /> : <Sparkles aria-hidden="true" />}
+          {!product.available && <span className="modal-unavailable">{text.unavailable}</span>}
         </div>
         <div className="modal-body">
-          <span className="eyebrow">{text.details}</span>
+          <span className="modal-kicker">{text.details} · {unit === "kg" ? (ar ? "بالكيلو" : "Per kilogram") : (ar ? "بالقطعة" : "Per piece")}</span>
           <h2 id="product-title">{t(product.name)}</h2>
-          <p>{t(product.description)}</p>
-          {product.variantGroups?.map((group) => (
-            <fieldset key={t(group.name)}>
-              <legend>{t(group.name)}</legend>
-              {group.choices.map((choice) => (
-                <label key={t(choice.name)}>
-                  <input type="radio" name={t(group.name)} onChange={() => setPriceDelta(choice.priceDelta)} />
-                  {t(choice.name)} <small>+ {formatMoney(choice.priceDelta, language)}</small>
-                </label>
-              ))}
+          {t(product.description) && <p className="product-description">{t(product.description)}</p>}
+
+          {variantGroups.map((group, groupIndex) => (
+            <fieldset className="product-options" key={`variant-${groupIndex}`}>
+              <legend>{t(group.name)}{group.required && <span> *</span>}</legend>
+              <div className="product-choice-list">
+                {group.choices.map((choice, choiceIndex) => (
+                  <label className="product-choice" key={choiceIndex}>
+                    <input
+                      type={group.type === "multi" ? "checkbox" : "radio"}
+                      name={`group-${groupIndex}`}
+                      checked={choices[groupIndex]?.choiceIndexes.includes(choiceIndex) || false}
+                      onChange={() => toggleChoice(groupIndex, choiceIndex, group.type)}
+                    />
+                    <span className="choice-check"><Check aria-hidden="true" /></span>
+                    <span>{t(choice.name)}</span>
+                    {choice.priceDelta !== 0 && <small>+ {formatMoney(choice.priceDelta, language)}</small>}
+                  </label>
+                ))}
+              </div>
             </fieldset>
           ))}
-          <div className="modal-total">
-            <span>{text.displayedPrice}</span>
-            <strong>{formatMoney(product.basePrice + priceDelta, language)}</strong>
+
+          {extraGroups.length > 0 && (
+            <div className={`product-extras-picker ${extrasOpen ? "open" : ""}`}>
+              <button
+                type="button"
+                className="extras-toggle"
+                aria-expanded={extrasOpen}
+                onClick={() => setExtrasOpen((open) => !open)}
+              >
+                <span className="extras-toggle-title">
+                  <CirclePlus aria-hidden="true" />
+                  <strong>{extrasTitle}</strong>
+                </span>
+                <span className="extras-toggle-meta">
+                  {selectedExtrasSummary.count > 0 ? (
+                    <span className="extras-count-badge">
+                      {selectedExtrasSummary.count}
+                      {selectedExtrasSummary.delta > 0 ? ` · +${formatMoney(selectedExtrasSummary.delta, language)}` : ""}
+                    </span>
+                  ) : (
+                    <small>{ar ? "اختياري" : "Optional"}</small>
+                  )}
+                  <ChevronDown className="extras-chevron" aria-hidden="true" />
+                </span>
+              </button>
+
+              {extrasOpen && (
+                <div className="extras-menu">
+                  {extraGroups.map((group, extraIdx) => {
+                    const groupIndex = variantCount + extraIdx;
+                    return (
+                      <fieldset className="product-options extras-group" key={`extra-${groupIndex}`}>
+                        {extraGroups.length > 1 && (
+                          <legend>{t(group.name)}{group.required && <span> *</span>}</legend>
+                        )}
+                        <div className="extras-menu-list">
+                          {group.choices.map((choice, choiceIndex) => (
+                            <label className="product-choice extra-choice" key={choiceIndex}>
+                              <input
+                                type={group.type === "single" ? "radio" : "checkbox"}
+                                name={`group-${groupIndex}`}
+                                checked={choices[groupIndex]?.choiceIndexes.includes(choiceIndex) || false}
+                                onChange={() => toggleChoice(groupIndex, choiceIndex, group.type)}
+                              />
+                              <span className="choice-check"><Check aria-hidden="true" /></span>
+                              <span className="extra-choice-name">{t(choice.name)}</span>
+                              {choice.priceDelta !== 0 && (
+                                <small className="extra-choice-price">+ {formatMoney(choice.priceDelta, language)}</small>
+                              )}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="product-order-fields">
+            <div className="order-field">
+              <span>{ar ? "الكمية" : "Quantity"}</span>
+              <QuantityStepper value={quantity} unit={unit} language={language} onChange={setQuantity} />
+            </div>
+            <label className="order-field">
+              {ar ? "ملاحظات التحضير" : "Preparation notes"}
+              <textarea
+                maxLength={500}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={ar ? "اكتب ملاحظاتك الخاصة بالتحضير..." : "Write your preparation notes..."}
+              />
+            </label>
+          </div>
+          <div className="product-action-bar">
+            <div className="modal-total">
+              <span>{text.displayedPrice}</span>
+              <strong>{formatMoney((product.basePrice + priceDelta) * quantity, language)}</strong>
+            </div>
+            <button
+              className="order-add"
+              disabled={
+                !product.available ||
+                !isValidQuantity(quantity, unit) ||
+                groups.some((group, index) => group.required && !choices[index]?.choiceIndexes.length)
+              }
+              onClick={() => {
+                onAdd({
+                  id: crypto.randomUUID(),
+                  productId: product._id,
+                  quantity,
+                  choices: choices.filter((selection) => selection.choiceIndexes.length),
+                  note: note.trim(),
+                });
+                onClose();
+              }}
+            >
+              <ShoppingBag aria-hidden="true" />
+              <span>{ar ? "أضف إلى السلة" : "Add to cart"}</span>
+            </button>
           </div>
         </div>
       </div>

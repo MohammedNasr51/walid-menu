@@ -8,7 +8,7 @@
 
 **Tech Stack:** React 19, TypeScript, Vite, Express 5, Mongoose 8, MongoDB, Zod, Vitest/Supertest.
 
-**Spec:** `docs/superpowers/specs/2026-11-28-cafe-ordering-design.md` (read it first; the spec currently permits both 0.25 kg and 0.5 kg increments).
+**Spec:** `docs/superpowers/specs/2026-11-28-cafe-ordering-design.md` (read it first; kilo quantities now allow positive decimals with up to two places).
 
 ## Global Constraints
 
@@ -37,7 +37,7 @@ Dashboard files: `dashboard-web/src/types.ts`, `dashboard-web/src/components/Cre
 
 Contract to freeze before parallel work:
 
-- `Product.salesUnit: "piece" | "kg"`, default `"piece"`; `basePrice` is EGP per unit. `kg` accepts multiples of 0.25 (including 0.5); piece accepts positive integers. A size option's `priceDelta` applies per unit.
+- `Product.salesUnit: "piece" | "kg"`, default `"piece"`; `basePrice` is EGP per unit. `kg` accepts positive quantities with up to two decimal places, including 0.3 and 1.1; piece accepts positive integers. A size option's `priceDelta` applies per unit.
 - Public menu response includes `tenant.orderingWhatsapp` (digits, international format) and `products[].salesUnit`.
 - `POST /api/public/:slug/orders` body: `{ attemptId: string, locale: "ar"|"en", items: [{ productId: string, quantity: number, choices: [{ groupIndex: number, choiceIndexes: number[] }], note: string }] }`.
 - Successful response: `{ orderId: string, reference: string, total: number, whatsappUrl: string }`. Same tenant+attemptId returns the stored order and same response. Validation failures use 4xx with a clear `message`.

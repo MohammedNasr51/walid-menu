@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ImageUp } from "lucide-react";
+import { LuCircleCheck as CheckCircle2, LuImageUp as ImageUp, LuSparkles as Sparkles } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { LocalizedText } from "../types";
@@ -87,7 +87,7 @@ export function BrandingPage() {
 
     <div className="preview"><span>معاينة حية</span><div className={`identity-preview card-${branding.cardStyle} layout-${branding.layout}`} style={{ background: branding.backgroundColor, fontFamily: previewFont }}>
       <img src={branding.logo || "/logo.png"} alt="" /><h2 style={{ color: branding.primaryColor }}>{branding.businessName.ar || "اسم النشاط"}</h2><p>{branding.slogan.ar || "الشعار التعريفي"}</p>
-      <article>{branding.showProductImages && <div>✦</div>}<b>بقلاوة مشكلة</b><strong style={{ color: branding.primaryColor }}>85 ج.م</strong></article>
+      <article>{branding.showProductImages && <div><Sparkles aria-hidden="true" /></div>}<b>بقلاوة مشكلة</b><strong style={{ color: branding.primaryColor }}>85 ج.م</strong></article>
     </div></div>
   </div></>;
 }

@@ -8,6 +8,14 @@ A production-minded, multi-tenant digital menu prototype with three separately d
 
 The repository includes polished bilingual demo content and generated product photography for marketing previews. Product details and prices should still be approved by the restaurant before a real customer launch.
 
+## Current features
+
+- Arabic and English public menu with search across all categories, product options, and piece or kilogram quantities. Kilogram quantities accept up to two decimal places.
+- Local cart with preparation notes. Checkout saves an order before opening a prefilled WhatsApp conversation. A saved order or WhatsApp click is not a confirmed sale; staff confirm orders in the dashboard.
+- Dashboard staff accounts with owner/editor permissions and an owner-only audit log.
+- Anonymous menu usage events and digital-versus-paper feedback, with dashboard summaries. The feedback form does not request customer contact details.
+- Dashboard-managed offers with schedule, image, contents and discount. Active offers appear in a moving public banner and add their full bundle to the cart. The API validates and prices the offer again at checkout.
+
 ## Requirements
 
 - Node.js 22+
@@ -42,6 +50,8 @@ Demo credentials: `owner@waleed-menu.demo` / `WaleedDemo123!`
 - `npm run seed` — replace the local database with demo data
 - `npm test` — run all test suites
 - `npm run build` — create all production builds
+
+Set the real WhatsApp ordering number from the owner account before testing checkout. Customers provide their name and delivery details in the WhatsApp conversation.
 
 ## Architecture and safety
 

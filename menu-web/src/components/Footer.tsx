@@ -1,19 +1,118 @@
-import { Facebook, Instagram, Share2 } from "lucide-react";
+import { FaFacebookF, FaGithub, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp } from "react-icons/fa6";
+import { LuCodeXml, LuMail, LuShare2 } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, MenuData, Translate } from "../types";
 
+const DEVELOPER = {
+  nameAr: "محمد نصر الخريبي",
+  nameEn: "Mohamed Nasr El Khoreby",
+  whatsappDigits: "201228162851",
+  linkedin: "https://www.linkedin.com/in/mnasr2002/",
+  github: "https://github.com/MohammedNasr51",
+  email: "mnasr0868@gmail.com",
+};
+
+const safeHref = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "");
+
 export function Footer({ data, language, t }: { data: MenuData; language: Language; t: Translate }) {
+  const ar = language === "ar";
+  const links = data.tenant.socialLinks ?? {};
+  const facebook = safeHref(links.facebook);
+  const instagram = safeHref(links.instagram);
+  const tiktok = safeHref(links.tiktok);
+  const whatsapp = safeHref(links.whatsapp);
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
   const share = () => navigator.share?.({ title: t(data.branding.businessName), url: window.location.href });
+
+  const devWhatsappText = ar
+    ? "مرحباً محمد، شاهدت المنيو الرقمي وأرغب في الاستفسار عن تصميم منيو لمطعمي أو كافيهي."
+    : "Hi Mohamed, I saw this digital menu and would like to ask about building one for my business.";
+  const devWhatsappUrl = `https://wa.me/${DEVELOPER.whatsappDigits}?text=${encodeURIComponent(devWhatsappText)}`;
+
   return (
-    <footer>
-      <div className="footer-logo">
-        <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} />
+    <footer className="site-footer">
+      <div className="footer-main">
+        <div className="footer-logo">
+          <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} />
+        </div>
+        <p className="footer-brand-line">{t(data.branding.businessName)} · {getCopy(language).demo}</p>
+        <div className="footer-socials">
+          {facebook && (
+            <a href={facebook} target="_blank" rel="noreferrer noopener" aria-label="Facebook">
+              <FaFacebookF aria-hidden="true" />
+            </a>
+          )}
+          {instagram && (
+            <a href={instagram} target="_blank" rel="noreferrer noopener" aria-label="Instagram">
+              <FaInstagram aria-hidden="true" />
+            </a>
+          )}
+          {tiktok && (
+            <a href={tiktok} target="_blank" rel="noreferrer noopener" aria-label="TikTok">
+              <FaTiktok aria-hidden="true" />
+            </a>
+          )}
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noreferrer noopener" aria-label="WhatsApp">
+              <FaWhatsapp aria-hidden="true" />
+            </a>
+          )}
+          {canShare && (
+            <button type="button" onClick={share} aria-label={ar ? "مشاركة" : "Share"}>
+              <LuShare2 aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
-      <p>{t(data.branding.businessName)} · {getCopy(language).demo}</p>
-      <div>
-        {data.tenant.socialLinks.facebook && <a href={data.tenant.socialLinks.facebook} aria-label="Facebook"><Facebook /></a>}
-        {data.tenant.socialLinks.instagram && <a href={data.tenant.socialLinks.instagram} aria-label="Instagram"><Instagram /></a>}
-        {typeof navigator.share === "function" && <button onClick={share} aria-label="Share"><Share2 /></button>}
+
+      <div className="footer-developer" aria-label={ar ? "مطور المنيو الرقمي" : "Menu developer"}>
+        <div className="dev-signature">
+          <span className="dev-emblem" aria-hidden="true"><LuCodeXml /></span>
+          <p className="dev-line">
+            <span>{ar ? "تطوير" : "Crafted by"}</span>{" "}
+            <b>{ar ? DEVELOPER.nameAr : DEVELOPER.nameEn}</b>
+            <em aria-hidden="true">·</em>
+            <span>{ar ? "تريد منيو رقمياً لنشاطك؟" : "Want a menu like this?"}</span>
+          </p>
+        </div>
+
+        <div className="dev-links">
+          <a
+            className="dev-whatsapp-cta"
+            href={devWhatsappUrl}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            <FaWhatsapp aria-hidden="true" />
+            <span>{ar ? "تواصل" : "WhatsApp"}</span>
+          </a>
+          <a
+            className="dev-icon-link"
+            href={DEVELOPER.linkedin}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label="LinkedIn"
+          >
+            <FaLinkedinIn aria-hidden="true" />
+          </a>
+          <a
+            className="dev-icon-link"
+            href={DEVELOPER.github}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label="GitHub"
+          >
+            <FaGithub aria-hidden="true" />
+          </a>
+          <a
+            className="dev-icon-link"
+            href={`mailto:${DEVELOPER.email}`}
+            aria-label="Email"
+          >
+            <LuMail aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </footer>
   );

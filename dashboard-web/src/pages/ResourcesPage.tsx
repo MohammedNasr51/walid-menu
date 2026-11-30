@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Edit3, Plus, Search, Trash2 } from "lucide-react";
+import {
+  LuCakeSlice as CakeSlice,
+  LuCopy as Copy,
+  LuPencil as Edit3,
+  LuLayers as Layers3,
+  LuMapPin as MapPin,
+  LuPlus as Plus,
+  LuSearch as Search,
+  LuTrash2 as Trash2,
+} from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
@@ -49,7 +58,7 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
       {query.isLoading ? <Skeleton /> : items.map((item) => {
         const active = type === "products" ? item.available : item.visible;
         return <div className="tr" key={item._id}>
-          <span className="item"><i>{type === "products" ? "✦" : type === "locations" ? "⌖" : "#"}</i><b>{item.name?.ar || item.label?.ar}</b><small>{item.name?.en || item.label?.en}</small></span>
+          <span className="item"><i>{type === "products" ? <CakeSlice aria-hidden="true" /> : type === "locations" ? <MapPin aria-hidden="true" /> : <Layers3 aria-hidden="true" />}</i><b>{item.name?.ar || item.label?.ar}</b><small>{item.name?.en || item.label?.en}</small></span>
           <span>{type === "products" ? `${item.basePrice ?? 0} ج.م` : item.phone || item.description?.ar || item.address?.ar || "—"}</span>
           <span><em className={active ? "ok" : "muted"}>{active ? "نشط" : "مخفي"}</em></span>
           <span className="actions">

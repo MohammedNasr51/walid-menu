@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowUp } from "lucide-react";
+import { LuArrowUp as ArrowUp } from "react-icons/lu";
 
 export function ScrollToTop({ label }: { label: string }) {
   const [progress, setProgress] = useState(0);

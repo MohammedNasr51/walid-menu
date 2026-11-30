@@ -1,4 +1,4 @@
-import { Clock, MapPin, Phone } from "lucide-react";
+import { LuClock as Clock, LuMapPin as MapPin, LuPhone as Phone } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, Location, Translate } from "../types";
 

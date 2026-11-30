@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Offer, Product } from "./types";
+import {
+  addOfferToCart,
+  addProductToCart,
+  buildOrderPayload,
+  cartTotal,
+  getCheckoutAttempt,
+  readCart,
+  reconcileCart,
+  removeCartLine,
+  updateOfferQuantity,
+  writeCart,
+} from "./cart";
+
+const product = (overrides: Partial<Product> = {}): Product => ({
+  _id: "p1", categoryId: "c1", name: { ar: "بقلاوة", en: "Baklava" },
+  description: { ar: "", en: "" }, basePrice: 200, salesUnit: "kg",
+  available: true, featured: false, tags: [], extraGroups: [], variantGroups: [],
+  ...overrides,
+});
+
+const offer = (): Offer => ({
+  _id: "o1", title: { ar: "عرض الصباح", en: "Morning offer" },
+  description: { ar: "", en: "" }, badge: { ar: "وفر", en: "Save" }, image: "/products/seasonal-offers.jpg",
+  discount: { type: "fixed", value: 25 }, validFrom: null, validTo: null,
+  sortOrder: 0, regularTotal: 200, discountAmount: 25, offerTotal: 175,
+  items: [
+    { productId: "p1", productName: { ar: "بقلاوة", en: "Baklava" }, salesUnit: "kg", quantity: 0.5, choices: [], choiceLabels: [], note: "mixed", unitPrice: 200, regularLineTotal: 100, discountAmount: 12.5, lineTotal: 87.5 },
+    { productId: "p2", productName: { ar: "كيك", en: "Cake" }, salesUnit: "piece", quantity: 1, choices: [], choiceLabels: [], note: "", unitPrice: 100, regularLineTotal: 100, discountAmount: 12.5, lineTotal: 87.5 },
+  ],
+});
+
+describe("local cart", () => {
+  let data: Record<string, string>;
+  beforeEach(() => {
+    data = {};
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => data[key] ?? null,
+      setItem: (key: string, value: string) => { data[key] = value; },
+    });
+  });
+
+  it("persists a half-kilo line with its preparation note", () => {
+    const lines = [{ id: "a", productId: "p1", quantity: 0.5, choices: [], note: "ربع فستق وربع سادة" }];
+    writeCart(lines);
+    expect(readCart()).toEqual(lines);
+    expect(cartTotal(readCart(), [product()])).toBe(100);
+  });
+
+  it("merges quantity when adding the same product with identical choices and note, while keeping distinct notes or choices separate", () => {
+    let lines = addProductToCart([], { id: "1", productId: "p1", quantity: 0.5, choices: [], note: "فستق" });
+    lines = addProductToCart(lines, { id: "2", productId: "p1", quantity: 0.25, choices: [], note: " فستق " });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(0.75);
+
+    // Different note creates a separate line
+    lines = addProductToCart(lines, { id: "3", productId: "p1", quantity: 0.5, choices: [], note: "سادة" });
+    expect(lines).toHaveLength(2);
+
+    // Different choice creates a separate line
+    lines = addProductToCart(lines, { id: "4", productId: "p1", quantity: 1, choices: [{ groupIndex: 0, choiceIndexes: [0] }], note: "فستق" });
+    expect(lines).toHaveLength(3);
+  });
+
+  it("recovers from malformed storage", () => {
+    data["waleed-menu-cart-v1"] = "not JSON";
+    expect(readCart()).toEqual([]);
+  });
+
+  it("uses current prices and rejects stale selections", () => {
+    const lines = [{ id: "a", productId: "p1", quantity: 1, choices: [{ groupIndex: 0, choiceIndexes: [0] }], note: "" }];
+    expect(reconcileCart(lines, [product()]).lines).toEqual([]);
+    expect(reconcileCart(lines, [product()]).issues).toHaveLength(1);
+    expect(cartTotal([{ ...lines[0], choices: [] }], [product({ basePrice: 240 })])).toBe(240);
+  });
+
+  it("rejects fractional pieces and unavailable products", () => {
+    const lines = [{ id: "a", productId: "p1", quantity: 0.5, choices: [], note: "" }];
+    expect(reconcileCart(lines, [product({ salesUnit: "piece" })]).lines).toEqual([]);
+    expect(reconcileCart(lines, [product({ available: false })]).lines).toEqual([]);
+  });
+
+  it("keeps kilo quantities such as 0.3 and 1.1, while rejecting extra precision", () => {
+    for (const quantity of [0.3, 1.1, 1.3, 0.25]) {
+      const line = { id: "a", productId: "p1", quantity, choices: [], note: "" };
+      expect(reconcileCart([line], [product()]).lines).toEqual([line]);
+    }
+    const invalid = { id: "b", productId: "p1", quantity: 0.001, choices: [], note: "" };
+    expect(reconcileCart([invalid], [product()]).lines).toEqual([]);
+  });
+
+  it("adds selected size delta per unit", () => {
+    const withSize = product({ basePrice: 50, salesUnit: "piece", variantGroups: [{ name: { ar: "حجم", en: "Size" }, type: "single", required: true, choices: [{ name: { ar: "كبير", en: "Large" }, priceDelta: 10 }] }] });
+    expect(cartTotal([{ id: "a", productId: "p1", quantity: 2, choices: [{ groupIndex: 0, choiceIndexes: [0] }], note: "" }], [withSize])).toBe(120);
+  });
+
+  it("sends only identifiers, selections, quantities and notes to checkout", () => {
+    expect(buildOrderPayload([{ id: "local", productId: "p1", quantity: 0.5, choices: [], note: "مكسرات" }], "ar", "attempt-1")).toEqual({
+      attemptId: "attempt-1", locale: "ar", items: [{ productId: "p1", quantity: 0.5, choices: [], note: "مكسرات" }],
+    });
+  });
+
+  it("reuses a checkout attempt for the same cart after closing and reopening", () => {
+    const lines = [{ id: "a", productId: "p1", quantity: 1, choices: [], note: "" }];
+    const first = getCheckoutAttempt(lines);
+    expect(getCheckoutAttempt(lines)).toBe(first);
+    expect(getCheckoutAttempt([{ ...lines[0], note: "بدون سكر" }])).not.toBe(first);
+  });
+
+  it("starts a new checkout attempt when the current menu price changes", () => {
+    const lines = [{ id: "a", productId: "p1", quantity: 1, choices: [], note: "" }];
+    const first = getCheckoutAttempt(lines, [product({ basePrice: 200 })]);
+    expect(getCheckoutAttempt(lines, [product({ basePrice: 240 })])).not.toBe(first);
+  });
+
+  it("packs an offer as one cart item, increments offer quantity when re-added or stepped, and scales checkout items", () => {
+    let lines = addOfferToCart([], offer());
+    expect(lines).toHaveLength(1);
+    expect(lines[0].offerId).toBe("o1");
+    expect(lines[0].quantity).toBe(1);
+
+    // Adding the same offer again increments quantity instead of creating a duplicate card
+    lines = addOfferToCart(lines, offer());
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(2);
+
+    // Stepping quantity to 3x scales total and checkout items cleanly
+    lines = updateOfferQuantity(lines, lines[0].id, 3);
+    expect(lines[0].quantity).toBe(3);
+
+    const products = [product(), product({ _id: "p2", salesUnit: "piece", basePrice: 100 })];
+    expect(cartTotal(lines, products, [offer()])).toBe(525); // 175 * 3
+    expect(buildOrderPayload(lines, "en", "attempt-offer-3x").items).toEqual([
+      { productId: "p1", quantity: 1.5, choices: [], note: "mixed", offerId: "o1" },
+      { productId: "p2", quantity: 3, choices: [], note: "", offerId: "o1" },
+    ]);
+  });
+
+  it("shows the offer total alongside normal items and removes the packed offer cleanly", () => {
+    const packed = addOfferToCart([], offer());
+    const normal = { id: "normal", productId: "p1", quantity: 1, choices: [], note: "" };
+    const products = [product(), product({ _id: "p2", salesUnit: "piece", basePrice: 100 })];
+    expect(cartTotal([...packed, normal], products, [offer()])).toBe(375);
+    expect(removeCartLine([...packed, normal], packed[0].id)).toEqual([normal]);
+  });
+
+  it("blocks checkout of an expired or altered offer while allowing note edits on the packed offer", () => {
+    const packed = addOfferToCart([], offer());
+    const products = [product(), product({ _id: "p2", salesUnit: "piece", basePrice: 100 })];
+    expect(reconcileCart([{ ...packed[0], note: "extra nuts" }], products, [offer()]).lines).toHaveLength(1);
+    expect(reconcileCart(packed, products, []).lines).toEqual([]);
+    expect(reconcileCart(packed, products, [], "en").issues[0]).toContain("has changed or ended");
+  });
+
+  it("renews checkout attempt when an offer price changes", () => {
+    const packed = addOfferToCart([], offer());
+    const first = getCheckoutAttempt(packed, [product()], [offer()]);
+    const changed = { ...offer(), offerTotal: 170, discountAmount: 30 };
+    expect(getCheckoutAttempt(packed, [product()], [changed])).not.toBe(first);
+  });
+
+  it("rejects an offer when any product inside it becomes unavailable", () => {
+    const packed = addOfferToCart([], offer());
+    const products = [product({ available: false }), product({ _id: "p2", salesUnit: "piece", basePrice: 100 })];
+    const result = reconcileCart(packed, products, [offer()]);
+    expect(result.lines).toEqual([]);
+    expect(result.issues.length).toBeGreaterThan(0);
+  });
+
+  it("keeps the 30-item checkout line limit when adding a new offer", () => {
+    const normal = { id: "normal", productId: "p1", quantity: 1, choices: [], note: "" };
+    expect(() => addOfferToCart(Array.from({ length: 29 }, (_, index) => ({ ...normal, id: String(index) })), offer())).toThrow();
+  });
+});

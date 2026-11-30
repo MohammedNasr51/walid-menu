@@ -1,0 +1,140 @@
+import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import mongoose from "mongoose";
+import { z } from "zod";
+import { asyncHandler } from "../middleware/async-handler.ts";
+import { AnalyticsBucket, Feedback, Product, Tenant } from "../models.ts";
+
+export const ANALYTICS_EVENT_TYPES = [
+  "menu_view",
+  "product_view",
+  "add_to_cart",
+  "checkout_click",
+] as const;
+
+export const FEEDBACK_RATINGS = ["better", "same", "worse"] as const;
+
+const productBoundEvents = new Set<string>(["product_view", "add_to_cart"]);
+
+const publicEventSchema = z.object({
+  type: z.enum(ANALYTICS_EVENT_TYPES),
+  productId: z.string().trim().min(1).optional(),
+  locale: z.enum(["ar", "en"]).optional(),
+}).strict();
+
+const publicFeedbackSchema = z.object({
+  rating: z.enum(FEEDBACK_RATINGS),
+  comment: z.string().max(500).optional(),
+  locale: z.enum(["ar", "en"]).default("ar"),
+}).strict();
+
+export function toUtcBucketDate(now = new Date()): string {
+  const year = now.getUTCFullYear();
+  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(now.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export type PublicInsightsLimiterOptions = {
+  eventWindowMs?: number;
+  eventLimit?: number;
+  feedbackWindowMs?: number;
+  feedbackLimit?: number;
+};
+
+export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions = {}) {
+  const router = Router();
+
+  const eventLimiter = rateLimit({
+    windowMs: options.eventWindowMs ?? 60_000,
+    limit: options.eventLimit ?? 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many analytics events, please slow down" },
+  });
+
+  const feedbackLimiter = rateLimit({
+    windowMs: options.feedbackWindowMs ?? 15 * 60_000,
+    limit: options.feedbackLimit ?? 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: "Too many feedback submissions, please try again later" },
+  });
+
+  router.post("/:slug/events", eventLimiter, asyncHandler(async (request, response) => {
+    const parsed = publicEventSchema.parse(request.body);
+
+    const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
+    if (!tenant) {
+      return void response.status(404).json({ message: "Restaurant not found" });
+    }
+
+    let resolvedProductId: mongoose.Types.ObjectId | null = null;
+    if (productBoundEvents.has(parsed.type)) {
+      if (!parsed.productId || !mongoose.Types.ObjectId.isValid(parsed.productId)) {
+        return void response.status(400).json({ message: "A valid productId is required for this event" });
+      }
+      const product = await Product.findOne({
+        _id: parsed.productId,
+        tenantId: tenant._id,
+        deletedAt: null,
+      }).lean();
+      if (!product) {
+        return void response.status(400).json({ message: "Product not found for this restaurant" });
+      }
+      resolvedProductId = product._id as mongoose.Types.ObjectId;
+    } else if (parsed.productId !== undefined) {
+      return void response.status(400).json({
+        message: "productId is only allowed for product_view and add_to_cart events",
+      });
+    }
+
+    const bucketDate = toUtcBucketDate();
+    await AnalyticsBucket.findOneAndUpdate(
+      {
+        tenantId: tenant._id,
+        bucketDate,
+        type: parsed.type,
+        productId: resolvedProductId,
+      },
+      { $inc: { count: 1 } },
+      { upsert: true, new: true },
+    );
+
+    response.status(202).json({
+      recorded: true,
+      type: parsed.type,
+      bucketDate,
+    });
+  }));
+
+  router.post("/:slug/feedback", feedbackLimiter, asyncHandler(async (request, response) => {
+    const parsed = publicFeedbackSchema.parse(request.body);
+
+    const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
+    if (!tenant) {
+      return void response.status(404).json({ message: "Restaurant not found" });
+    }
+
+    const cleanedComment = typeof parsed.comment === "string"
+      ? parsed.comment.replace(/[<>]/g, "").trim()
+      : "";
+
+    const created = await Feedback.create({
+      tenantId: tenant._id,
+      rating: parsed.rating,
+      comment: cleanedComment,
+      locale: parsed.locale,
+    });
+
+    response.status(201).json({
+      id: String(created._id),
+      rating: created.rating,
+      createdAt: created.createdAt ?? new Date().toISOString(),
+    });
+  }));
+
+  return router;
+}
+
+export const publicInsightsRouter = createPublicInsightsRouter();

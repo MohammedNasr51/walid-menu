@@ -1,0 +1,361 @@
+import type { Language, Offer, Product } from "./types";
+import { isValidQuantity } from "./quantity";
+
+export type CartChoice = { groupIndex: number; choiceIndexes: number[] };
+export type CartOfferItem = {
+  productId: string;
+  quantity: number;
+  choices: CartChoice[];
+  note: string;
+};
+export type CartLine = {
+  id: string;
+  productId: string;
+  quantity: number;
+  choices: CartChoice[];
+  note: string;
+  offerId?: string;
+  offerBundleId?: string;
+  offerItemIndex?: number;
+  offerItems?: CartOfferItem[];
+};
+
+const KEY = "waleed-menu-cart-v1";
+const ATTEMPT_KEY = "waleed-menu-checkout-v1";
+const MAX_CHECKOUT_LINES = 30;
+
+const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+
+function isValidChoiceList(choices: unknown): choices is CartChoice[] {
+  return Array.isArray(choices) && choices.every((choice) =>
+    choice && typeof choice === "object" &&
+    Number.isInteger((choice as CartChoice).groupIndex) &&
+    Array.isArray((choice as CartChoice).choiceIndexes) &&
+    (choice as CartChoice).choiceIndexes.every(Number.isInteger));
+}
+
+function isCartOfferItem(item: unknown): item is CartOfferItem {
+  if (!item || typeof item !== "object") return false;
+  const candidate = item as Partial<CartOfferItem>;
+  return typeof candidate.productId === "string" &&
+    typeof candidate.quantity === "number" &&
+    isValidChoiceList(candidate.choices) &&
+    typeof candidate.note === "string";
+}
+
+function isCartLine(line: unknown): line is CartLine {
+  if (!line || typeof line !== "object") return false;
+  const item = line as Partial<CartLine>;
+  return typeof item.id === "string" && typeof item.productId === "string" &&
+    typeof item.quantity === "number" && typeof item.note === "string" &&
+    isValidChoiceList(item.choices) &&
+    (item.offerId === undefined || typeof item.offerId === "string") &&
+    (item.offerBundleId === undefined || typeof item.offerBundleId === "string") &&
+    (item.offerItemIndex === undefined || Number.isInteger(item.offerItemIndex)) &&
+    (item.offerItems === undefined || (Array.isArray(item.offerItems) && item.offerItems.every(isCartOfferItem)));
+}
+
+export function isPackedOfferLine(line: CartLine): boolean {
+  return Boolean(line.offerId && Array.isArray(line.offerItems) && line.offerItems.length > 0);
+}
+
+export function choiceSignature(choices: CartChoice[]): string {
+  return JSON.stringify(choices.filter((choice) => choice.choiceIndexes.length)
+    .map((choice) => ({ groupIndex: choice.groupIndex, choiceIndexes: [...choice.choiceIndexes].sort((a, b) => a - b) }))
+    .sort((a, b) => a.groupIndex - b.groupIndex));
+}
+
+export function maxOfferQuantity(items: ReadonlyArray<{ quantity: number }>): number {
+  if (!items.length) return 1;
+  const limits = items.map((item) => Math.floor(1000 / Math.max(0.01, item.quantity)));
+  return Math.max(1, Math.min(99, ...limits));
+}
+
+function checkoutLineCount(lines: CartLine[]): number {
+  return lines.reduce((sum, line) => sum + (isPackedOfferLine(line) ? line.offerItems!.length : 1), 0);
+}
+
+function migrateLegacyBundles(lines: CartLine[]): CartLine[] {
+  const result: CartLine[] = [];
+  const consumedBundles = new Set<string>();
+
+  for (const line of lines) {
+    if (line.offerBundleId && line.offerId && !line.offerItems) {
+      if (consumedBundles.has(line.offerBundleId)) continue;
+      consumedBundles.add(line.offerBundleId);
+      const grouped = lines
+        .filter((candidate) => candidate.offerBundleId === line.offerBundleId && candidate.offerId === line.offerId)
+        .sort((a, b) => (a.offerItemIndex ?? 0) - (b.offerItemIndex ?? 0));
+      result.push({
+        id: grouped[0].id,
+        productId: line.offerId,
+        quantity: 1,
+        choices: [],
+        note: "",
+        offerId: line.offerId,
+        offerItems: grouped.map((entry) => ({
+          productId: entry.productId,
+          quantity: entry.quantity,
+          choices: entry.choices,
+          note: entry.note,
+        })),
+      });
+      continue;
+    }
+    result.push(line);
+  }
+  return result;
+}
+
+export function readCart(): CartLine[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(KEY) || "[]");
+    if (!Array.isArray(value)) return [];
+    return migrateLegacyBundles(value.filter(isCartLine));
+  } catch { return []; }
+}
+
+export function writeCart(lines: CartLine[]): void {
+  localStorage.setItem(KEY, JSON.stringify(lines));
+}
+
+export function addProductToCart(lines: CartLine[], incoming: CartLine): CartLine[] {
+  const incomingSig = choiceSignature(incoming.choices);
+  const incomingNote = incoming.note.trim();
+  const matchIndex = lines.findIndex((line) =>
+    !line.offerId && !line.offerItems &&
+    line.productId === incoming.productId &&
+    choiceSignature(line.choices) === incomingSig &&
+    line.note.trim() === incomingNote,
+  );
+
+  if (matchIndex !== -1) {
+    return lines.map((line, index) => {
+      if (index !== matchIndex) return line;
+      const nextQuantity = Math.min(1000, round2(line.quantity + incoming.quantity));
+      return { ...line, quantity: nextQuantity };
+    });
+  }
+
+  if (checkoutLineCount(lines) + 1 > MAX_CHECKOUT_LINES) {
+    throw new Error("Cart can contain at most 30 items");
+  }
+  return [...lines, { ...incoming, note: incomingNote }];
+}
+
+function offerItemsSignature(items: ReadonlyArray<{ productId: string; quantity: number; choices: CartChoice[] }>): string {
+  return JSON.stringify(items.map((item) => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    choices: choiceSignature(item.choices),
+  })));
+}
+
+export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
+  if (!offer.items.length) throw new Error("Offer has no items");
+
+  const nextOfferItems: CartOfferItem[] = offer.items.map((item) => ({
+    productId: item.productId,
+    quantity: item.quantity,
+    choices: item.choices.map((choice) => ({ groupIndex: choice.groupIndex, choiceIndexes: [...choice.choiceIndexes] })),
+    note: item.note,
+  }));
+
+  const targetSig = offerItemsSignature(nextOfferItems);
+  const existingIndex = lines.findIndex((line) =>
+    isPackedOfferLine(line) &&
+    line.offerId === offer._id &&
+    offerItemsSignature(line.offerItems!) === targetSig,
+  );
+
+  if (existingIndex !== -1) {
+    const limit = maxOfferQuantity(nextOfferItems);
+    return lines.map((line, index) => {
+      if (index !== existingIndex) return line;
+      return { ...line, quantity: Math.min(limit, line.quantity + 1) };
+    });
+  }
+
+  if (checkoutLineCount(lines) + offer.items.length > MAX_CHECKOUT_LINES) {
+    throw new Error("Cart can contain at most 30 items");
+  }
+
+  return [
+    ...lines,
+    {
+      id: crypto.randomUUID(),
+      productId: offer._id,
+      quantity: 1,
+      choices: [],
+      note: "",
+      offerId: offer._id,
+      offerItems: nextOfferItems,
+    },
+  ];
+}
+
+export function updateOfferQuantity(lines: CartLine[], lineId: string, quantity: number): CartLine[] {
+  if (!Number.isInteger(quantity) || quantity < 1) return lines;
+  return lines.map((line) => {
+    if (line.id !== lineId || !isPackedOfferLine(line)) return line;
+    const clamped = Math.min(maxOfferQuantity(line.offerItems!), quantity);
+    return { ...line, quantity: clamped };
+  });
+}
+
+export function removeCartLine(lines: CartLine[], id: string): CartLine[] {
+  const selected = lines.find((line) => line.id === id);
+  return selected?.offerBundleId
+    ? lines.filter((line) => line.offerBundleId !== selected.offerBundleId)
+    : lines.filter((line) => line.id !== id);
+}
+
+function matchesPackedOffer(items: CartOfferItem[], offer: Offer): boolean {
+  return items.length === offer.items.length && offerItemsSignature(items) === offerItemsSignature(offer.items);
+}
+
+export function linePrice(line: CartLine, product: Product): number {
+  const options = [...(product.variantGroups || []), ...(product.extraGroups || [])];
+  const delta = line.choices.reduce((total, selection) => total + selection.choiceIndexes.reduce(
+    (sum, index) => sum + (options[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0,
+  ), 0);
+  return round2((product.basePrice + delta) * line.quantity);
+}
+
+export function cartLinePrice(line: CartLine, product: Product | undefined, offers: Offer[] = []): number {
+  if (isPackedOfferLine(line)) {
+    const offer = offers.find((item) => item._id === line.offerId);
+    return offer ? round2(offer.offerTotal * line.quantity) : 0;
+  }
+  return product ? linePrice(line, product) : 0;
+}
+
+function isProductSelectionValid(
+  product: Product | undefined,
+  quantity: number,
+  choices: CartChoice[],
+): boolean {
+  if (!product || !product.available) return false;
+  const unit = product.salesUnit || "piece";
+  const options = [...(product.variantGroups || []), ...(product.extraGroups || [])];
+  if (!isValidQuantity(quantity, unit)) return false;
+  return choices.every((selection) => {
+    const group = options[selection.groupIndex];
+    return group && Number.isInteger(selection.groupIndex) &&
+      (group.type !== "single" || selection.choiceIndexes.length === 1) &&
+      selection.choiceIndexes.every((index) => Number.isInteger(index) && index >= 0 && index < group.choices.length);
+  }) && options.every((group, index) => !group.required || choices.some((selection) => selection.groupIndex === index && selection.choiceIndexes.length));
+}
+
+export function reconcileCart(lines: CartLine[], products: Product[], offers: Offer[] = [], language: Language = "ar"): { lines: CartLine[]; issues: string[] } {
+  const issues: string[] = [];
+  const valid: CartLine[] = [];
+
+  for (const line of lines) {
+    if (isPackedOfferLine(line)) {
+      const offer = offers.find((item) => item._id === line.offerId);
+      const validOfferQty = Number.isInteger(line.quantity) && line.quantity >= 1 && line.quantity <= maxOfferQuantity(line.offerItems!);
+      const allItemsValid = Boolean(
+        offer &&
+        validOfferQty &&
+        matchesPackedOffer(line.offerItems!, offer) &&
+        line.offerItems!.every((item) => {
+          const product = products.find((p) => p._id === item.productId);
+          return isProductSelectionValid(product, round2(item.quantity * line.quantity), item.choices);
+        }),
+      );
+      if (!allItemsValid) {
+        issues.push(language === "ar"
+          ? `العرض ${offer?.title.ar || line.offerId} لم يعد متاحًا كما كان. احذفه من السلة وأضفه مجددًا.`
+          : `The offer ${offer?.title.en || line.offerId} has changed or ended. Remove it and add it again.`);
+        continue;
+      }
+      valid.push(line);
+      continue;
+    }
+
+    if (line.offerId || line.offerBundleId || line.offerItemIndex !== undefined) {
+      issues.push(language === "ar" ? "راجع بيانات العرض في السلة قبل إتمام الطلب." : "Review the offer in your cart before ordering.");
+      continue;
+    }
+
+    const product = products.find((item) => item._id === line.productId);
+    if (!isProductSelectionValid(product, line.quantity, line.choices)) {
+      issues.push(language === "ar"
+        ? `راجع الصنف ${product?.name.ar || line.productId} قبل إتمام الطلب.`
+        : `Review ${product?.name.en || line.productId} before ordering.`);
+      continue;
+    }
+    valid.push(line);
+  }
+
+  return { lines: valid, issues };
+}
+
+export function cartTotal(lines: CartLine[], products: Product[], offers: Offer[] = []): number {
+  return round2(lines.reduce((total, line) => {
+    if (isPackedOfferLine(line)) {
+      const offer = offers.find((item) => item._id === line.offerId);
+      return total + (offer && matchesPackedOffer(line.offerItems!, offer) ? round2(offer.offerTotal * line.quantity) : 0);
+    }
+    const product = products.find((item) => item._id === line.productId);
+    return total + (product ? linePrice(line, product) : 0);
+  }, 0));
+}
+
+function combineNotes(baseNote: string, extraNote: string): string {
+  const a = baseNote.trim();
+  const b = extraNote.trim();
+  if (a && b) return `${a} - ${b}`.slice(0, 500);
+  return (a || b).slice(0, 500);
+}
+
+export function buildOrderPayload(lines: CartLine[], locale: Language, attemptId: string) {
+  const items = lines.flatMap((line) => {
+    if (isPackedOfferLine(line)) {
+      return line.offerItems!.map((item) => ({
+        productId: item.productId,
+        quantity: round2(item.quantity * line.quantity),
+        choices: item.choices,
+        note: combineNotes(item.note, line.note),
+        offerId: line.offerId!,
+      }));
+    }
+    return [{
+      productId: line.productId,
+      quantity: line.quantity,
+      choices: line.choices,
+      note: line.note,
+      ...(line.offerId ? { offerId: line.offerId } : {}),
+    }];
+  });
+
+  return { attemptId, locale, items };
+}
+
+export function getCheckoutAttempt(lines: CartLine[], products: Product[] = [], offers: Offer[] = []): string {
+  const signature = JSON.stringify({
+    lines,
+    prices: lines.flatMap((line) => {
+      const ids = isPackedOfferLine(line) ? line.offerItems!.map((item) => item.productId) : [line.productId];
+      return ids.map((id) => {
+        const product = products.find((item) => item._id === id);
+        return product ? {
+          id: product._id, basePrice: product.basePrice, available: product.available,
+          salesUnit: product.salesUnit, variantGroups: product.variantGroups, extraGroups: product.extraGroups,
+        } : null;
+      });
+    }),
+    offers: offers.filter((offer) => lines.some((line) => line.offerId === offer._id)).map((offer) => ({
+      id: offer._id, items: offer.items, discount: offer.discount, offerTotal: offer.offerTotal,
+    })),
+  });
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(ATTEMPT_KEY) || "null");
+    if (saved && typeof saved === "object" && "signature" in saved && "id" in saved &&
+      saved.signature === signature && typeof saved.id === "string") return saved.id;
+  } catch { /* Use a new attempt. */ }
+  const id = crypto.randomUUID();
+  localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ signature, id }));
+  return id;
+}

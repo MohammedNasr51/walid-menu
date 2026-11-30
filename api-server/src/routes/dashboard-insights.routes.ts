@@ -1,0 +1,292 @@
+import { Router } from "express";
+import { z } from "zod";
+import { asyncHandler } from "../middleware/async-handler.ts";
+import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { AnalyticsBucket, Feedback, Order, Product } from "../models.ts";
+import type { AuthenticatedRequest } from "../types.ts";
+import { toUtcBucketDate } from "./public-insights.routes.ts";
+
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const dateRangeQuerySchema = z.object({
+  from: z.string().regex(DATE_REGEX, "Invalid 'from' date; expected YYYY-MM-DD").optional(),
+  to: z.string().regex(DATE_REGEX, "Invalid 'to' date; expected YYYY-MM-DD").optional(),
+});
+
+const feedbackQuerySchema = dateRangeQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+function parseUtcDateStart(dateStr: string): Date | null {
+  const date = new Date(`${dateStr}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || toUtcBucketDate(date) !== dateStr) return null;
+  return date;
+}
+
+function parseUtcDateEnd(dateStr: string): Date | null {
+  const start = parseUtcDateStart(dateStr);
+  if (!start) return null;
+  return new Date(`${dateStr}T23:59:59.999Z`);
+}
+
+function defaultRangeDays(daysBack: number): { from: string; to: string } {
+  const now = new Date();
+  const to = toUtcBucketDate(now);
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (daysBack - 1)));
+  return { from: toUtcBucketDate(start), to };
+}
+
+function roundQuantity(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function roundPercent(part: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.round(((part / total) * 100 + Number.EPSILON) * 10) / 10;
+}
+
+export const dashboardInsightsRouter = Router();
+dashboardInsightsRouter.use(requireAuth, requirePasswordReady);
+
+dashboardInsightsRouter.get("/analytics", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const query = dateRangeQuerySchema.parse(request.query);
+  const defaults = defaultRangeDays(30);
+  const from = query.from ?? defaults.from;
+  const to = query.to ?? defaults.to;
+
+  const fromDate = parseUtcDateStart(from);
+  const toDate = parseUtcDateEnd(to);
+  if (!fromDate || !toDate) {
+    return void response.status(400).json({ message: "Invalid calendar date in range" });
+  }
+  if (fromDate.getTime() > toDate.getTime()) {
+    return void response.status(400).json({ message: "'from' date must be on or before 'to' date" });
+  }
+  const daySpan = Math.ceil((toDate.getTime() - fromDate.getTime()) / 86_400_000);
+  if (daySpan > 366) {
+    return void response.status(400).json({ message: "Date range cannot exceed 366 days" });
+  }
+
+  const tenantId = request.user!.tenantId;
+
+  const [buckets, orders] = await Promise.all([
+    AnalyticsBucket.find({
+      tenantId,
+      bucketDate: { $gte: from, $lte: to },
+    }).lean(),
+    Order.find({
+      tenantId,
+      createdAt: { $gte: fromDate, $lte: toDate },
+    }).lean(),
+  ]);
+
+  let menuViews = 0;
+  let productViews = 0;
+  let addToCart = 0;
+  let checkoutClicks = 0;
+
+  const dailyMap = new Map<
+    string,
+    { date: string; menuViews: number; productViews: number; addToCart: number; checkoutClicks: number }
+  >();
+  const interestMap = new Map<string, { productViews: number; addToCart: number }>();
+
+  for (const bucket of buckets as Array<Record<string, any>>) {
+    const count = Number(bucket.count) || 0;
+    const date = String(bucket.bucketDate);
+    if (!dailyMap.has(date)) {
+      dailyMap.set(date, { date, menuViews: 0, productViews: 0, addToCart: 0, checkoutClicks: 0 });
+    }
+    const dayEntry = dailyMap.get(date)!;
+
+    if (bucket.type === "menu_view") {
+      menuViews += count;
+      dayEntry.menuViews += count;
+    } else if (bucket.type === "product_view") {
+      productViews += count;
+      dayEntry.productViews += count;
+      if (bucket.productId) {
+        const key = String(bucket.productId);
+        const current = interestMap.get(key) ?? { productViews: 0, addToCart: 0 };
+        current.productViews += count;
+        interestMap.set(key, current);
+      }
+    } else if (bucket.type === "add_to_cart") {
+      addToCart += count;
+      dayEntry.addToCart += count;
+      if (bucket.productId) {
+        const key = String(bucket.productId);
+        const current = interestMap.get(key) ?? { productViews: 0, addToCart: 0 };
+        current.addToCart += count;
+        interestMap.set(key, current);
+      }
+    } else if (bucket.type === "checkout_click") {
+      checkoutClicks += count;
+      dayEntry.checkoutClicks += count;
+    }
+  }
+
+  let confirmedOrders = 0;
+  let cancelledOrders = 0;
+  let pendingOrders = 0;
+
+  const requestedMap = new Map<
+    string,
+    {
+      productId: string;
+      name: { ar: string; en: string };
+      salesUnit: "piece" | "kg";
+      orderCount: number;
+      confirmedOrderCount: number;
+      totalQuantity: number;
+      confirmedQuantity: number;
+    }
+  >();
+
+  for (const order of orders as Array<Record<string, any>>) {
+    const isConfirmed = order.status === "confirmed";
+    if (isConfirmed) confirmedOrders += 1;
+    else if (order.status === "cancelled") cancelledOrders += 1;
+    else pendingOrders += 1;
+
+    const seenInOrder = new Set<string>();
+    const items = Array.isArray(order.items) ? order.items : [];
+    for (const item of items) {
+      const productId = item.productId ? String(item.productId) : "";
+      if (!productId) continue;
+      const qty = Number(item.quantity) || 0;
+      const existing = requestedMap.get(productId) ?? {
+        productId,
+        name: {
+          ar: typeof item.name?.ar === "string" ? item.name.ar : "",
+          en: typeof item.name?.en === "string" ? item.name.en : "",
+        },
+        salesUnit: item.salesUnit === "kg" ? "kg" : "piece",
+        orderCount: 0,
+        confirmedOrderCount: 0,
+        totalQuantity: 0,
+        confirmedQuantity: 0,
+      };
+      if (!seenInOrder.has(productId)) {
+        existing.orderCount += 1;
+        if (isConfirmed) existing.confirmedOrderCount += 1;
+        seenInOrder.add(productId);
+      }
+      existing.totalQuantity = roundQuantity(existing.totalQuantity + qty);
+      if (isConfirmed) {
+        existing.confirmedQuantity = roundQuantity(existing.confirmedQuantity + qty);
+      }
+      requestedMap.set(productId, existing);
+    }
+  }
+
+  const interestProductIds = Array.from(interestMap.keys());
+  const interestProductsById = new Map<string, Record<string, any>>();
+  if (interestProductIds.length > 0) {
+    const tenantProducts = await Product.find({
+      _id: { $in: interestProductIds },
+      tenantId,
+    }).lean();
+    for (const product of tenantProducts) {
+      interestProductsById.set(String(product._id), product);
+    }
+  }
+
+  const productInterest = Array.from(interestMap.entries())
+    .map(([productId, stats]) => {
+      const product = interestProductsById.get(productId);
+      return {
+        productId,
+        name: {
+          ar: typeof product?.name?.ar === "string" ? product.name.ar : "",
+          en: typeof product?.name?.en === "string" ? product.name.en : "",
+        },
+        productViews: stats.productViews,
+        addToCart: stats.addToCart,
+      };
+    })
+    .sort((a, b) => (b.productViews + b.addToCart) - (a.productViews + a.addToCart))
+    .slice(0, 10);
+
+  const mostRequestedProducts = Array.from(requestedMap.values())
+    .sort((a, b) => b.orderCount - a.orderCount || b.totalQuantity - a.totalQuantity)
+    .slice(0, 10);
+
+  const dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
+  response.json({
+    range: { from, to },
+    summary: {
+      menuViews,
+      productViews,
+      addToCart,
+      checkoutClicks,
+      orderStarts: orders.length,
+      confirmedOrders,
+      cancelledOrders,
+      pendingOrders,
+    },
+    mostRequestedProducts,
+    productInterest,
+    dailySeries,
+  });
+}));
+
+dashboardInsightsRouter.get("/feedback", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const query = feedbackQuerySchema.parse(request.query);
+  const filter: Record<string, unknown> = { tenantId: request.user!.tenantId };
+
+  if (query.from || query.to) {
+    const fromDate = query.from ? parseUtcDateStart(query.from) : null;
+    const toDate = query.to ? parseUtcDateEnd(query.to) : null;
+    if ((query.from && !fromDate) || (query.to && !toDate)) {
+      return void response.status(400).json({ message: "Invalid calendar date in range" });
+    }
+    if (fromDate && toDate && fromDate.getTime() > toDate.getTime()) {
+      return void response.status(400).json({ message: "'from' date must be on or before 'to' date" });
+    }
+    const createdAt: Record<string, Date> = {};
+    if (fromDate) createdAt.$gte = fromDate;
+    if (toDate) createdAt.$lte = toDate;
+    filter.createdAt = createdAt;
+  }
+
+  const entries = await Feedback.find(filter).sort({ createdAt: -1 }).lean();
+  const counts = { better: 0, same: 0, worse: 0 };
+  const recentComments: Array<{
+    _id: string;
+    rating: "better" | "same" | "worse";
+    comment: string;
+    locale: "ar" | "en";
+    createdAt: unknown;
+  }> = [];
+
+  for (const entry of entries as Array<Record<string, any>>) {
+    if (entry.rating === "better") counts.better += 1;
+    else if (entry.rating === "same") counts.same += 1;
+    else if (entry.rating === "worse") counts.worse += 1;
+
+    const comment = typeof entry.comment === "string" ? entry.comment.trim() : "";
+    if (comment && recentComments.length < query.limit) {
+      recentComments.push({
+        _id: String(entry._id),
+        rating: entry.rating,
+        comment,
+        locale: entry.locale === "en" ? "en" : "ar",
+        createdAt: entry.createdAt ?? null,
+      });
+    }
+  }
+
+  const total = entries.length;
+  response.json({
+    total,
+    counts,
+    percentages: {
+      better: roundPercent(counts.better, total),
+      same: roundPercent(counts.same, total),
+      worse: roundPercent(counts.worse, total),
+    },
+    recentComments,
+  });
+}));

@@ -17,6 +17,7 @@ export type Product = {
   description: LocalizedText;
   image?: string;
   basePrice: number;
+  salesUnit?: "piece" | "kg";
   oldPrice?: number;
   discount?: { type: "percentage" | "fixed" | "none"; value: number };
   available: boolean;
@@ -24,6 +25,34 @@ export type Product = {
   tags: LocalizedText[];
   variantGroups: OptionGroup[];
   extraGroups: OptionGroup[];
+};
+
+export type Offer = {
+  _id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  badge: LocalizedText;
+  image: string;
+  discount: { type: "none" | "percentage" | "fixed"; value: number };
+  validFrom: string | null;
+  validTo: string | null;
+  sortOrder: number;
+  regularTotal: number;
+  discountAmount: number;
+  offerTotal: number;
+  items: Array<{
+    productId: string;
+    productName: LocalizedText;
+    salesUnit: "piece" | "kg";
+    quantity: number;
+    choices: Array<{ groupIndex: number; choiceIndexes: number[] }>;
+    choiceLabels: Array<{ groupName: LocalizedText; choiceName: LocalizedText; priceDelta: number }>;
+    note: string;
+    unitPrice: number;
+    regularLineTotal: number;
+    discountAmount: number;
+    lineTotal: number;
+  }>;
 };
 
 export type Category = {
@@ -42,7 +71,13 @@ export type Location = {
 
 export type MenuData = {
   tenant: {
-    socialLinks: { facebook?: string; instagram?: string };
+    socialLinks?: {
+      facebook?: string;
+      instagram?: string;
+      tiktok?: string;
+      whatsapp?: string;
+    };
+    orderingWhatsapp?: string;
   };
   branding: {
     businessName: LocalizedText;
@@ -60,6 +95,7 @@ export type MenuData = {
   categories: Category[];
   products: Product[];
   locations: Location[];
+  offers?: Offer[];
 };
 
 export type Translate = (value?: LocalizedText) => string;

@@ -20,7 +20,13 @@ export const Tenant = mongoose.model(
       defaultLocale: { type: String, default: "ar" },
       supportedLocales: { type: [String], default: ["ar", "en"] },
       currency: { type: String, default: "EGP" },
-      socialLinks: { facebook: String, instagram: String, whatsapp: String },
+      orderingWhatsapp: { type: String, default: "" },
+      socialLinks: {
+        facebook: { type: String, default: "" },
+        instagram: { type: String, default: "" },
+        tiktok: { type: String, default: "" },
+        whatsapp: { type: String, default: "" },
+      },
       renewalDate: Date,
     },
     { timestamps: true },
@@ -35,9 +41,13 @@ export const User = mongoose.model(
       email: { type: String, unique: true },
       passwordHash: String,
       role: { type: String, enum: ["owner", "editor", "super-admin"] },
+      active: { type: Boolean, default: true },
+      mustChangePassword: { type: Boolean, default: false },
+      tokenVersion: { type: Number, default: 0 },
+      disabledAt: { type: Date, default: null },
     },
     { timestamps: true },
-  ),
+  ).index({ tenantId: 1, createdAt: -1 }),
 );
 export const Branding = mongoose.model(
   "Branding",
@@ -98,6 +108,7 @@ export const Product = mongoose.model(
       name: L,
       description: L,
       image: String,
+      salesUnit: { type: String, enum: ["piece", "kg"], default: "piece" },
       basePrice: Number,
       oldPrice: Number,
       discount: {
@@ -153,9 +164,15 @@ export const AuditLog = mongoose.model(
     {
       ...base,
       userId: mongoose.Schema.Types.ObjectId,
+      actorName: String,
+      actorEmail: String,
+      actorRole: String,
       action: String,
       entity: String,
       entityId: mongoose.Schema.Types.ObjectId,
+      summary: String,
+      before: mongoose.Schema.Types.Mixed,
+      after: mongoose.Schema.Types.Mixed,
       metadata: mongoose.Schema.Types.Mixed,
     },
     { timestamps: true },
@@ -167,4 +184,128 @@ export const Domain = mongoose.model(
     { ...base, hostname: String, verified: Boolean },
     { timestamps: true },
   ).index({ tenantId: 1, hostname: 1 }, { unique: true }),
+);
+const orderChoiceSnapshot = new mongoose.Schema(
+  {
+    groupName: L,
+    choiceName: L,
+    priceDelta: { type: Number, required: true, default: 0 },
+  },
+  { _id: false },
+);
+const orderItemSnapshot = new mongoose.Schema(
+  {
+    productId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    name: L,
+    salesUnit: { type: String, enum: ["piece", "kg"], required: true },
+    quantity: { type: Number, required: true },
+    basePrice: { type: Number, required: true },
+    unitPrice: { type: Number, required: true },
+    regularLineTotal: { type: Number },
+    discountAmount: { type: Number, default: 0 },
+    lineTotal: { type: Number, required: true },
+    note: { type: String, default: "" },
+    choices: [orderChoiceSnapshot],
+    offerId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    offerTitle: L,
+  },
+  { _id: false },
+);
+export const Order = mongoose.model(
+  "Order",
+  new mongoose.Schema(
+    {
+      ...base,
+      attemptId: { type: String, required: true },
+      reference: { type: String, required: true },
+      locale: { type: String, enum: ["ar", "en"], default: "ar" },
+      status: {
+        type: String,
+        enum: ["whatsapp_opened", "confirmed", "cancelled"],
+        default: "whatsapp_opened",
+      },
+      items: { type: [orderItemSnapshot], required: true },
+      total: { type: Number, required: true },
+      whatsappUrl: { type: String, required: true },
+    },
+    { timestamps: true },
+  )
+    .index({ tenantId: 1, attemptId: 1 }, { unique: true })
+    .index({ tenantId: 1, reference: 1 }, { unique: true })
+    .index({ tenantId: 1, createdAt: -1 }),
+);
+export const AnalyticsBucket = mongoose.model(
+  "AnalyticsBucket",
+  new mongoose.Schema(
+    {
+      ...base,
+      bucketDate: { type: String, required: true },
+      type: {
+        type: String,
+        enum: ["menu_view", "product_view", "add_to_cart", "checkout_click"],
+        required: true,
+      },
+      productId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      count: { type: Number, required: true, default: 0 },
+    },
+    { timestamps: true },
+  )
+    .index({ tenantId: 1, bucketDate: 1, type: 1, productId: 1 }, { unique: true })
+    .index({ tenantId: 1, bucketDate: -1 }),
+);
+export const Feedback = mongoose.model(
+  "Feedback",
+  new mongoose.Schema(
+    {
+      ...base,
+      rating: { type: String, enum: ["better", "same", "worse"], required: true },
+      comment: { type: String, default: "", maxlength: 500 },
+      locale: { type: String, enum: ["ar", "en"], default: "ar" },
+    },
+    { timestamps: true },
+  ).index({ tenantId: 1, createdAt: -1 }),
+);
+const offerChoiceSelection = new mongoose.Schema(
+  {
+    groupIndex: { type: Number, required: true },
+    choiceIndexes: { type: [Number], default: [] },
+  },
+  { _id: false },
+);
+const offerItemSchema = new mongoose.Schema(
+  {
+    productId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    quantity: { type: Number, required: true },
+    choices: { type: [offerChoiceSelection], default: [] },
+    note: { type: String, default: "" },
+  },
+  { _id: false },
+);
+export const Offer = mongoose.model(
+  "Offer",
+  new mongoose.Schema(
+    {
+      ...base,
+      title: L,
+      description: L,
+      badge: L,
+      image: { type: String, default: "" },
+      discount: {
+        type: {
+          type: String,
+          enum: ["none", "percentage", "fixed"],
+          default: "none",
+        },
+        value: { type: Number, default: 0 },
+      },
+      items: { type: [offerItemSchema], required: true },
+      validFrom: { type: Date, default: null },
+      validTo: { type: Date, default: null },
+      active: { type: Boolean, default: true },
+      sortOrder: { type: Number, default: 0 },
+    },
+    { timestamps: true },
+  )
+    .index({ tenantId: 1, sortOrder: 1, createdAt: -1 })
+    .index({ tenantId: 1, active: 1, validFrom: 1, validTo: 1 }),
 );

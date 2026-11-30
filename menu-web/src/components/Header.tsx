@@ -1,4 +1,4 @@
-import { Globe2, Moon, Sun } from "lucide-react";
+import { LuGlobe as Globe2, LuMoon as Moon, LuSun as Sun } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, MenuData, Theme, Translate } from "../types";
 

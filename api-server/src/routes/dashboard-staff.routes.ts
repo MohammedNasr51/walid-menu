@@ -1,0 +1,218 @@
+import crypto from "node:crypto";
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
+import { z } from "zod";
+import { recordAudit } from "../audit.ts";
+import { asyncHandler } from "../middleware/async-handler.ts";
+import { requireAuth, requireOwner, requirePasswordReady } from "../middleware/auth.ts";
+import { User } from "../models.ts";
+import type { AuthenticatedRequest } from "../types.ts";
+
+const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const LOWER = "abcdefghijkmnopqrstuvwxyz";
+const DIGITS = "23456789";
+const SYMBOLS = "!@#$%^&*";
+const ALL = UPPER + LOWER + DIGITS + SYMBOLS;
+
+export function generateTemporaryPassword(length = 14): string {
+  const bytes = crypto.randomBytes(length + 8);
+  const chars = [
+    UPPER[bytes[0] % UPPER.length],
+    LOWER[bytes[1] % LOWER.length],
+    DIGITS[bytes[2] % DIGITS.length],
+    SYMBOLS[bytes[3] % SYMBOLS.length],
+  ];
+  for (let i = 4; i < length; i += 1) {
+    chars.push(ALL[bytes[i] % ALL.length]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = bytes[length + (i % 8)] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+const serializeStaffUser = (user: Record<string, any>) => ({
+  _id: String(user._id),
+  name: user.name || "",
+  email: user.email || "",
+  role: user.role || "editor",
+  active: user.active !== false,
+  mustChangePassword: Boolean(user.mustChangePassword),
+  createdAt: user.createdAt ?? null,
+  disabledAt: user.disabledAt ?? null,
+});
+
+const createStaffSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(150),
+  role: z.literal("editor").default("editor"),
+}).strict();
+
+const updateStaffStatusSchema = z.object({
+  active: z.boolean(),
+}).strict();
+
+export const dashboardStaffRouter = Router();
+dashboardStaffRouter.use("/staff", requireAuth, requirePasswordReady, requireOwner);
+
+const getUser = (request: AuthenticatedRequest) => request.user!;
+
+dashboardStaffRouter.get("/staff", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const users = await User.find({ tenantId: getUser(request).tenantId })
+    .sort({ createdAt: -1 })
+    .lean();
+  response.json({ users: users.map(serializeStaffUser) });
+}));
+
+dashboardStaffRouter.post("/staff", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const parsed = createStaffSchema.parse(request.body);
+  const actor = getUser(request);
+  const email = parsed.email.toLowerCase();
+
+  const existing = await User.findOne({ email }).lean();
+  if (existing) {
+    return void response.status(409).json({ message: "Email is already in use" });
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+
+  let created: any;
+  try {
+    created = await User.create({
+      tenantId: actor.tenantId,
+      name: parsed.name,
+      email,
+      passwordHash,
+      role: "editor",
+      active: true,
+      mustChangePassword: true,
+      tokenVersion: 0,
+      disabledAt: null,
+    });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return void response.status(409).json({ message: "Email is already in use" });
+    }
+    throw error;
+  }
+
+  await recordAudit({
+    user: actor,
+    action: "create",
+    entity: "staff",
+    entityId: created._id,
+    summary: `Created editor account ${email}`,
+    before: null,
+    after: { name: parsed.name, email, role: "editor", active: true, mustChangePassword: true },
+  });
+
+  response.status(201).json({
+    user: serializeStaffUser(created),
+    temporaryPassword,
+  });
+}));
+
+dashboardStaffRouter.patch("/staff/:id/status", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const staffId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(staffId)) {
+    return void response.status(400).json({ message: "Invalid staff user ID" });
+  }
+
+  const parsed = updateStaffStatusSchema.parse(request.body);
+  const actor = getUser(request);
+
+  const target = await User.findOne({ _id: staffId, tenantId: actor.tenantId }).lean();
+  if (!target) {
+    return void response.status(404).json({ message: "Staff member not found" });
+  }
+
+  if (String(target._id) === String(actor._id) || target.role !== "editor") {
+    return void response.status(400).json({ message: "Only editor accounts can be disabled or re-enabled" });
+  }
+
+  const wasActive = target.active !== false;
+  const nextTokenVersion = (typeof target.tokenVersion === "number" ? target.tokenVersion : 0) + (parsed.active ? 0 : 1);
+
+  const updated = await User.findOneAndUpdate(
+    { _id: staffId, tenantId: actor.tenantId },
+    {
+      $set: {
+        active: parsed.active,
+        disabledAt: parsed.active ? null : new Date(),
+        tokenVersion: nextTokenVersion,
+      },
+    },
+    { new: true, runValidators: true },
+  ).lean();
+
+  if (!updated) {
+    return void response.status(404).json({ message: "Staff member not found" });
+  }
+
+  await recordAudit({
+    user: actor,
+    action: parsed.active ? "enable" : "disable",
+    entity: "staff",
+    entityId: updated._id,
+    summary: `${parsed.active ? "Enabled" : "Disabled"} editor account ${updated.email || updated.name}`,
+    before: { active: wasActive },
+    after: { active: parsed.active },
+  });
+
+  response.json({ user: serializeStaffUser(updated) });
+}));
+
+dashboardStaffRouter.post("/staff/:id/reset-password", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const staffId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(staffId)) {
+    return void response.status(400).json({ message: "Invalid staff user ID" });
+  }
+
+  const actor = getUser(request);
+  const target = await User.findOne({ _id: staffId, tenantId: actor.tenantId }).lean();
+  if (!target) {
+    return void response.status(404).json({ message: "Staff member not found" });
+  }
+
+  if (String(target._id) === String(actor._id) || target.role !== "editor") {
+    return void response.status(400).json({ message: "Only editor passwords can be reset by owner" });
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+  const nextTokenVersion = (typeof target.tokenVersion === "number" ? target.tokenVersion : 0) + 1;
+
+  const updated = await User.findOneAndUpdate(
+    { _id: staffId, tenantId: actor.tenantId },
+    {
+      $set: {
+        passwordHash,
+        mustChangePassword: true,
+        tokenVersion: nextTokenVersion,
+      },
+    },
+    { new: true, runValidators: true },
+  ).lean();
+
+  if (!updated) {
+    return void response.status(404).json({ message: "Staff member not found" });
+  }
+
+  await recordAudit({
+    user: actor,
+    action: "password_reset",
+    entity: "staff",
+    entityId: updated._id,
+    summary: `Reset password for editor ${updated.email || updated.name}`,
+    before: { mustChangePassword: Boolean(target.mustChangePassword) },
+    after: { mustChangePassword: true },
+  });
+
+  response.json({
+    user: serializeStaffUser(updated),
+    temporaryPassword,
+  });
+}));
