@@ -115,7 +115,26 @@ async function loadTenantProductsMap(tenantId: unknown, productIds: string[]) {
   );
 }
 
-function validateSchedule(validFrom: Date | null, validTo: Date | null) {
+const PAST_DATE_GRACE_MS = 60_000;
+
+function validateSchedule(
+  validFrom: Date | null,
+  validTo: Date | null,
+  options?: {
+    checkFromNotPast?: boolean;
+    checkToNotPast?: boolean;
+    now?: Date;
+  },
+) {
+  const nowMs = (options?.now ?? new Date()).getTime();
+  const cutoffMs = nowMs - PAST_DATE_GRACE_MS;
+
+  if (options?.checkFromNotPast && validFrom && validFrom.getTime() < cutoffMs) {
+    throw new OrderValidationError("Offer 'validFrom' cannot be in the past");
+  }
+  if (options?.checkToNotPast && validTo && validTo.getTime() < cutoffMs) {
+    throw new OrderValidationError("Offer 'validTo' cannot be in the past");
+  }
   if (validFrom && validTo && validFrom.getTime() > validTo.getTime()) {
     throw new OrderValidationError("Offer 'validFrom' must be on or before 'validTo'");
   }
@@ -157,7 +176,7 @@ dashboardOfferRouter.post("/offers", asyncHandler(async (request: AuthenticatedR
   );
 
   try {
-    validateSchedule(validFrom, validTo);
+    validateSchedule(validFrom, validTo, { checkFromNotPast: true, checkToNotPast: true });
     validateOfferItemsAgainstProducts(parsed.items, productsById);
   } catch (error) {
     if (error instanceof OrderValidationError) {
@@ -328,8 +347,20 @@ dashboardOfferRouter.patch("/offers/:id", asyncHandler(async (request: Authentic
     nextItems.map((item: any) => item.productId),
   );
 
+  const prevValidFromMs = (beforeDoc as any).validFrom ? new Date((beforeDoc as any).validFrom).getTime() : null;
+  const prevValidToMs = (beforeDoc as any).validTo ? new Date((beforeDoc as any).validTo).getTime() : null;
+  const validFromChanged =
+    parsed.validFrom !== undefined &&
+    (nextValidFrom ? nextValidFrom.getTime() : null) !== prevValidFromMs;
+  const validToChanged =
+    parsed.validTo !== undefined &&
+    (nextValidTo ? nextValidTo.getTime() : null) !== prevValidToMs;
+
   try {
-    validateSchedule(nextValidFrom, nextValidTo);
+    validateSchedule(nextValidFrom, nextValidTo, {
+      checkFromNotPast: validFromChanged,
+      checkToNotPast: validToChanged,
+    });
     if (parsed.items !== undefined) {
       validateOfferItemsAgainstProducts(parsed.items, productsById);
     }

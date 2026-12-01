@@ -1,19 +1,30 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  LuArrowUpDown as ArrowUpDown,
   LuCakeSlice as CakeSlice,
   LuCopy as Copy,
   LuPencil as Edit3,
   LuLayers as Layers3,
   LuMapPin as MapPin,
   LuPlus as Plus,
+  LuRotateCcw as RotateCcw,
   LuSearch as Search,
   LuTrash2 as Trash2,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import {
+  DEFAULT_RESOURCE_FILTERS,
+  filterAndSortResources,
+  type ResourceFilterState,
+  type ResourceSort,
+  type ResourceStatusFilter,
+  type ResourceUnitFilter,
+} from "../resourceFilter";
 import type { ResourceItem, ResourceType } from "../types";
 
 const labels = {
@@ -26,8 +37,18 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
   const queryClient = useQueryClient();
   const [formItem, setFormItem] = useState<ResourceItem | "new" | null>(null);
   const [deleteItem, setDeleteItem] = useState<ResourceItem | null>(null);
-  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<ResourceFilterState>(DEFAULT_RESOURCE_FILTERS);
+
+  useEffect(() => {
+    setFilters(DEFAULT_RESOURCE_FILTERS);
+  }, [type]);
+
   const query = useQuery<ResourceItem[]>({ queryKey: [type], queryFn: () => apiRequest(`/dashboard/${type}`) });
+  const categoriesQuery = useQuery<ResourceItem[]>({
+    queryKey: ["categories"],
+    queryFn: () => apiRequest("/dashboard/categories"),
+    enabled: type === "products",
+  });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: [type] });
@@ -43,24 +64,148 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
     onSuccess: refresh,
   });
 
-  const items = (query.data || []).filter((item) =>
-    `${item.name?.ar || item.label?.ar || ""} ${item.name?.en || item.label?.en || ""}`
-      .toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  const allItems = query.data || [];
+  const items = useMemo(
+    () => filterAndSortResources(allItems, type, filters),
+    [allItems, type, filters],
   );
+  const categoryNames = useMemo(
+    () => new Map((categoriesQuery.data || []).map((cat) => [cat._id, cat.name?.ar || cat.name?.en || ""])),
+    [categoriesQuery.data],
+  );
+
+  const hasActiveFilters =
+    Boolean(filters.search.trim()) ||
+    filters.status !== "all" ||
+    filters.sortBy !== "order-asc" ||
+    (type === "products" && (
+      filters.categoryId !== "all" ||
+      filters.salesUnit !== "all" ||
+      filters.featuredOnly ||
+      filters.discountedOnly
+    ));
 
   const itemName = deleteItem?.name?.ar || deleteItem?.label?.ar || labels[type].singular;
 
   return <>
     <PageTitle eyebrow="إدارة المحتوى" title={labels[type].title} action={<button className="primary" onClick={() => setFormItem("new")}><Plus /> إضافة {labels[type].singular}</button>} />
-    <div className="toolbar"><div><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ابحث هنا…" /></div><span>{items.length} عناصر</span></div>
+    <div className="toolbar resource-toolbar">
+      <div className="resource-search">
+        <Search aria-hidden="true" />
+        <input
+          value={filters.search}
+          onChange={(event) => setFilters((cur) => ({ ...cur, search: event.target.value }))}
+          placeholder={type === "products" ? "ابحث باسم المنتج أو وصفه…" : "ابحث هنا…"}
+        />
+      </div>
+
+      <div className="resource-controls">
+        {type === "products" && (
+          <select
+            aria-label="تصفية حسب القسم"
+            value={filters.categoryId}
+            onChange={(event) => setFilters((cur) => ({ ...cur, categoryId: event.target.value }))}
+          >
+            <option value="all">كل الأقسام</option>
+            {(categoriesQuery.data || []).map((cat) => (
+              <option key={cat._id} value={cat._id}>{cat.name?.ar || cat.name?.en}</option>
+            ))}
+          </select>
+        )}
+
+        <select
+          aria-label="تصفية حسب الحالة"
+          value={filters.status}
+          onChange={(event) => setFilters((cur) => ({ ...cur, status: event.target.value as ResourceStatusFilter }))}
+        >
+          <option value="all">كل الحالات</option>
+          <option value="active">{type === "products" ? "متوفر فقط" : "ظاهر فقط"}</option>
+          <option value="inactive">{type === "products" ? "غير متوفر" : "مخفي فقط"}</option>
+        </select>
+
+        {type === "products" && (
+          <select
+            aria-label="تصفية حسب وحدة البيع"
+            value={filters.salesUnit}
+            onChange={(event) => setFilters((cur) => ({ ...cur, salesUnit: event.target.value as ResourceUnitFilter }))}
+          >
+            <option value="all">كل الوحدات</option>
+            <option value="piece">بالقطعة</option>
+            <option value="kg">بالكيلو</option>
+          </select>
+        )}
+
+        <label className="sort-select-wrap">
+          <ArrowUpDown aria-hidden="true" />
+          <select
+            aria-label="ترتيب العناصر"
+            value={filters.sortBy}
+            onChange={(event) => setFilters((cur) => ({ ...cur, sortBy: event.target.value as ResourceSort }))}
+          >
+            <option value="order-asc">الترتيب الافتراضي</option>
+            <option value="name-asc">الاسم (أ - ي)</option>
+            <option value="name-desc">الاسم (ي - أ)</option>
+            {type === "products" && <option value="price-asc">السعر: من الأقل للأعلى</option>}
+            {type === "products" && <option value="price-desc">السعر: من الأعلى للأقل</option>}
+          </select>
+        </label>
+
+        {type === "products" && (
+          <div className="resource-filter-chips">
+            <button
+              type="button"
+              className={`filter-chip ${filters.featuredOnly ? "active" : ""}`}
+              aria-pressed={filters.featuredOnly}
+              onClick={() => setFilters((cur) => ({ ...cur, featuredOnly: !cur.featuredOnly }))}
+            >
+              المميزة
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${filters.discountedOnly ? "active" : ""}`}
+              aria-pressed={filters.discountedOnly}
+              onClick={() => setFilters((cur) => ({ ...cur, discountedOnly: !cur.discountedOnly }))}
+            >
+              عليها خصم
+            </button>
+          </div>
+        )}
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="secondary small-button reset-filters-btn"
+            onClick={() => setFilters(DEFAULT_RESOURCE_FILTERS)}
+          >
+            <RotateCcw aria-hidden="true" /> إعادة ضبط
+          </button>
+        )}
+
+        <span className="resource-count">
+          {items.length === allItems.length
+            ? `${allItems.length} عناصر`
+            : `${items.length} من ${allItems.length}`}
+        </span>
+      </div>
+    </div>
+
     {query.isError && <div className="page-error"><b>تعذر تحميل البيانات</b><button className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button></div>}
     <div className="table"><div className="tr head"><span>الاسم</span><span>{type === "products" ? "السعر" : "التفاصيل"}</span><span>الحالة</span><span>إجراءات</span></div>
       {query.isLoading ? <Skeleton /> : items.map((item) => {
         const active = type === "products" ? item.available : item.visible;
+        const catLabel = type === "products" && item.categoryId ? categoryNames.get(item.categoryId) : "";
         return <div className="tr" key={item._id}>
-          <span className="item"><i>{type === "products" ? <CakeSlice aria-hidden="true" /> : type === "locations" ? <MapPin aria-hidden="true" /> : <Layers3 aria-hidden="true" />}</i><b>{item.name?.ar || item.label?.ar}</b><small>{item.name?.en || item.label?.en}</small></span>
-          <span>{type === "products" ? `${item.basePrice ?? 0} ج.م` : item.phone || item.description?.ar || item.address?.ar || "—"}</span>
-          <span><em className={active ? "ok" : "muted"}>{active ? "نشط" : "مخفي"}</em></span>
+          <span className="item">
+            <i>{type === "products" ? <CakeSlice aria-hidden="true" /> : type === "locations" ? <MapPin aria-hidden="true" /> : <Layers3 aria-hidden="true" />}</i>
+            <b>{item.name?.ar || item.label?.ar}</b>
+            <small>{[item.name?.en || item.label?.en, catLabel].filter(Boolean).join(" · ")}</small>
+          </span>
+          <span>
+            {type === "products"
+              ? `${item.basePrice ?? 0} ج.م${item.salesUnit === "kg" ? " / كجم" : ""}`
+              : item.phone || item.description?.ar || item.address?.ar || "—"}
+          </span>
+          <span><em className={active ? "ok" : "muted"}>{active ? (type === "products" ? "متوفر" : "ظاهر") : (type === "products" ? "غير متوفر" : "مخفي")}</em></span>
           <span className="actions">
             <button onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`}><Edit3 /></button>
             {type === "products" && <button onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label="نسخ المنتج"><Copy /></button>}
@@ -68,7 +213,18 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
           </span>
         </div>;
       })}
-      {!query.isLoading && !query.isError && items.length === 0 && <div className="table-empty">لا توجد عناصر مطابقة</div>}
+      {!query.isLoading && !query.isError && items.length === 0 && (
+        <div className="table-empty">
+          لا توجد عناصر مطابقة
+          {hasActiveFilters && (
+            <div style={{ marginTop: 12 }}>
+              <button type="button" className="secondary small-button" onClick={() => setFilters(DEFAULT_RESOURCE_FILTERS)}>
+                <RotateCcw aria-hidden="true" /> عرض كل العناصر
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
 
     {formItem && <CreateResourceModal type={type} item={formItem === "new" ? undefined : formItem} onClose={() => setFormItem(null)} />}
@@ -76,7 +232,7 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
       title={`حذف ${labels[type].singular}`}
       message={`هل أنت متأكد من حذف «${itemName}»؟ لن يظهر هذا العنصر في القائمة بعد الحذف.`}
       pending={remove.isPending}
-      error={remove.isError ? (remove.error instanceof Error ? remove.error.message : "تعذر حذف العنصر") : undefined}
+      error={remove.isError ? friendlyError(remove.error, "تعذر حذف العنصر") : undefined}
       onConfirm={() => remove.mutate(deleteItem._id)}
       onCancel={() => { remove.reset(); setDeleteItem(null); }}
     />}

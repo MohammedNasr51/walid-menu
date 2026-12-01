@@ -8,9 +8,18 @@ import {
   LuShoppingCart as ShoppingCart,
   LuSparkles as Sparkles,
 } from "react-icons/lu";
+import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
+import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { AnalyticsData } from "../types";
+
+function shortDateLabel(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 function formatUtcDate(date: Date): string {
   const y = date.getUTCFullYear();
@@ -70,7 +79,7 @@ export function AnalyticsPage() {
     {query.isLoading && <Skeleton />}
     {query.isError && (
       <div className="page-error">
-        {query.error instanceof Error ? query.error.message : "تعذر تحميل التحليلات."}
+        {friendlyError(query.error, "تعذر تحميل التحليلات.")}
         <button onClick={() => query.refetch()}>إعادة المحاولة</button>
       </div>
     )}
@@ -79,42 +88,86 @@ export function AnalyticsPage() {
       <>
         <div className="insights-stats">
           <div className="stat">
-            <div><Eye /></div>
+            <div className="stat-icon tone-indigo"><Eye /></div>
             <span>زيارات المنيو</span>
             <strong>{query.data.summary.menuViews.toLocaleString("ar-EG")}</strong>
             <small>مرات فتح صفحة المنيو</small>
           </div>
           <div className="stat">
-            <div><Sparkles /></div>
+            <div className="stat-icon tone-violet"><Sparkles /></div>
             <span>الاهتمام بالمنتجات</span>
             <strong>{query.data.summary.productViews.toLocaleString("ar-EG")}</strong>
             <small>مرات عرض تفاصيل المنتجات</small>
           </div>
           <div className="stat">
-            <div><ShoppingCart /></div>
+            <div className="stat-icon tone-amber"><ShoppingCart /></div>
             <span>إضافات السلة</span>
             <strong>{query.data.summary.addToCart.toLocaleString("ar-EG")}</strong>
             <small>مرات الإضافة إلى سلة العميل</small>
           </div>
           <div className="stat">
-            <div><MousePointerClick /></div>
+            <div className="stat-icon tone-sky"><MousePointerClick /></div>
             <span>نقرات زر الطلب</span>
             <strong>{query.data.summary.checkoutClicks.toLocaleString("ar-EG")}</strong>
             <small>ضغطات زر واتساب (ليست مبيعات مؤكدة)</small>
           </div>
           <div className="stat">
-            <div><ShoppingBag /></div>
+            <div className="stat-icon tone-teal"><ShoppingBag /></div>
             <span>بدايات الطلب المحفوظة</span>
             <strong>{query.data.summary.orderStarts.toLocaleString("ar-EG")}</strong>
             <small>طلبات مسجلة في لوحة التحكم</small>
           </div>
           <div className="stat">
-            <div><CheckCircle2 /></div>
+            <div className="stat-icon tone-emerald"><CheckCircle2 /></div>
             <span>الطلبات المؤكدة من الموظف</span>
             <strong>{query.data.summary.confirmedOrders.toLocaleString("ar-EG")}</strong>
             <small>تم تأكيدها من فريق العمل</small>
           </div>
         </div>
+
+        <section className="order-card chart-card">
+          <div className="chart-head">
+            <div>
+              <h3>حركة التفاعل اليومية</h3>
+              <p className="orders-explain">مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم.</p>
+            </div>
+            <div className="chart-legend">
+              <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
+              <span className="chart-legend-item"><i style={{ background: "#7f47be" }} /> عرض المنتجات</span>
+              <span className="chart-legend-item"><i style={{ background: "#cd914d" }} /> إضافات السلة</span>
+              <span className="chart-legend-item"><i style={{ background: "#186462" }} /> نقرات الطلب</span>
+            </div>
+          </div>
+          {query.data.dailySeries.length === 0 ? (
+            <div className="table-empty">لا توجد بيانات يومية مسجلة خلال الفترة المختارة.</div>
+          ) : (
+            <ChartHost height={260}>
+              <AreaChart
+                data={query.data.dailySeries.map((point) => ({ ...point, label: shortDateLabel(point.date) }))}
+                margin={{ top: 10, right: 14, left: 0, bottom: 4 }}
+              >
+                <defs>
+                  <linearGradient id="anViewsGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#4c5fd5" stopOpacity={0.26} />
+                    <stop offset="95%" stopColor="#4c5fd5" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="anProdGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#7f47be" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#7f47be" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
+                <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }} />
+                <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#anViewsGrad)" />
+                <Area type="monotone" dataKey="productViews" name="عرض المنتجات" stroke="#7f47be" strokeWidth={2.2} fill="url(#anProdGrad)" />
+                <Area type="monotone" dataKey="addToCart" name="إضافات السلة" stroke="#cd914d" strokeWidth={2.2} fill="none" />
+                <Area type="monotone" dataKey="checkoutClicks" name="نقرات زر الطلب" stroke="#186462" strokeWidth={2.2} fill="none" />
+              </AreaChart>
+            </ChartHost>
+          )}
+        </section>
 
         <div className="insights-grid">
           <section className="order-card">
@@ -135,8 +188,8 @@ export function AnalyticsPage() {
                       </small>
                     </div>
                     <div className="staff-badges">
-                      <span className="badge-role">{item.orderCount} طلب</span>
-                      <span className="badge-active">{item.confirmedOrderCount} مؤكد</span>
+                      <span className="tag-pill tone-sky">{item.orderCount} طلب</span>
+                      <span className="tag-pill tone-emerald">{item.confirmedOrderCount} مؤكد</span>
                     </div>
                   </li>
                 ))}
@@ -159,8 +212,8 @@ export function AnalyticsPage() {
                       <b>{item.name.ar || item.name.en || "منتج"}</b>
                     </div>
                     <div className="staff-badges">
-                      <span className="badge-role">{item.productViews} عرض</span>
-                      <span className="badge-warn">{item.addToCart} إضافة للسلة</span>
+                      <span className="tag-pill tone-indigo">{item.productViews} عرض</span>
+                      <span className="tag-pill tone-amber">{item.addToCart} إضافة للسلة</span>
                     </div>
                   </li>
                 ))}

@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  LuCircleAlert as AlertCircle,
+  LuCircleCheck as CheckCircle2,
+  LuExternalLink as ExternalLink,
+  LuShare2 as Share2,
+} from "react-icons/lu";
 import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { User } from "../types";
 
@@ -58,6 +65,9 @@ export function OrderingSettingsPage({ user }: { user: User }) {
     },
   });
 
+  const [whatsappError, setWhatsappError] = useState("");
+  const [socialError, setSocialError] = useState("");
+
   useEffect(() => {
     if (query.data) {
       setNumber(query.data.orderingWhatsapp || "");
@@ -67,13 +77,51 @@ export function OrderingSettingsPage({ user }: { user: User }) {
 
   const submitWhatsapp = (event: FormEvent) => {
     event.preventDefault();
+    setWhatsappError("");
+    const digits = number.replace(/[^\d]/g, "");
+    if (!digits) {
+      setWhatsappError("يرجى إدخال رقم واتساب الخاص بالطلبات.");
+      return;
+    }
+    if (digits.startsWith("0") || digits.length < 8 || digits.length > 15) {
+      setWhatsappError("رقم واتساب غير صحيح. أدخل الرقم بالصيغة الدولية بدون صفر في البداية (من 8 إلى 15 رقمًا، مثل: 201234567890).");
+      return;
+    }
     saveWhatsapp.mutate(number);
   };
 
   const submitSocial = (event: FormEvent) => {
     event.preventDefault();
+    setSocialError("");
+    const urlChecks: Array<[keyof Omit<SocialLinks, "whatsapp">, string]> = [
+      ["facebook", "فيسبوك"],
+      ["instagram", "إنستجرام"],
+      ["tiktok", "تيك توك"],
+    ];
+    for (const [key, label] of urlChecks) {
+      const value = social[key].trim();
+      if (value && !/^https?:\/\/.+/i.test(value)) {
+        setSocialError(`رابط ${label} غير صحيح. يجب أن يبدأ بـ https:// أو اتركه فارغًا لإخفائه.`);
+        return;
+      }
+    }
+    const waValue = social.whatsapp.trim();
+    if (waValue && !/^https?:\/\/.+/i.test(waValue)) {
+      const digits = waValue.replace(/[^\d]/g, "");
+      if (digits.startsWith("0") || digits.length < 8 || digits.length > 15) {
+        setSocialError("حقل واتساب للتواصل غير صحيح. أدخل رابط https://wa.me/... أو الرقم بالصيغة الدولية بدون صفر في البداية.");
+        return;
+      }
+    }
     saveSocial.mutate(social);
   };
+
+  const displayedWhatsappError = whatsappError || (saveWhatsapp.isError ? friendlyError(saveWhatsapp.error, "تعذر حفظ رقم واتساب.") : "");
+  const displayedSocialError = socialError || (saveSocial.isError ? friendlyError(saveSocial.error, "تعذر حفظ روابط التواصل.") : "");
+
+  const cleanWaDigits = number.replace(/[^\d]/g, "");
+  const waPreviewValid = cleanWaDigits.length >= 8 && cleanWaDigits.length <= 15 && !cleanWaDigits.startsWith("0");
+  const activeSocialCount = [social.facebook, social.instagram, social.tiktok, social.whatsapp].filter((v) => v.trim()).length;
 
   return <>
     <PageTitle eyebrow="إعدادات الطلب والتواصل" title="واتساب وروابط التواصل" />
@@ -86,99 +134,170 @@ export function OrderingSettingsPage({ user }: { user: User }) {
 
     {query.data && (
       <div className="settings-stack">
-        <form className="ordering-settings-card" onSubmit={submitWhatsapp}>
-          <h3><FaWhatsapp aria-hidden="true" /> رقم واتساب الطلبات</h3>
-          <p>الطلبات الجديدة ستُحفظ في الداشبورد أولًا، ثم تُفتح رسالة واتساب لهذا الرقم.</p>
-          <label>رقم واتساب بصيغة دولية، مثل 201234567890
+        <form className="ordering-settings-card settings-panel" onSubmit={submitWhatsapp} noValidate>
+          <div className="settings-card-head">
+            <div className="audit-actor">
+              <span className="audit-action-icon tone-emerald" aria-hidden="true"><FaWhatsapp /></span>
+              <div>
+                <h3>رقم واتساب الطلبات</h3>
+                <p>يُحفظ الطلب في لوحة التحكم أولًا ثم تُفتح رسالة واتساب لهذا الرقم.</p>
+              </div>
+            </div>
+            <span className={`tag-pill ${waPreviewValid ? "tone-emerald" : "tone-amber"}`}>
+              {waPreviewValid ? "مُفعّل" : "غير مكتمل"}
+            </span>
+          </div>
+
+          <label className="settings-field">
+            <span>الرقم بالصيغة الدولية</span>
             <input
               dir="ltr"
               type="tel"
               inputMode="tel"
               value={number}
-              onChange={(event) => setNumber(event.target.value)}
+              onChange={(event) => { setWhatsappError(""); setNumber(event.target.value); }}
+              placeholder="201234567890"
               readOnly={!isOwner}
               required
             />
+            <small>أدخل رمز الدولة متبوعًا بالرقم بدون صفر في البداية (مثال: 201234567890).</small>
           </label>
+
+          {waPreviewValid && (
+            <div className="wa-preview-line">
+              <span dir="ltr">wa.me/{cleanWaDigits}</span>
+              <a href={`https://wa.me/${cleanWaDigits}`} target="_blank" rel="noreferrer">
+                تجربة الرابط <ExternalLink aria-hidden="true" />
+              </a>
+            </div>
+          )}
+
+          {saveWhatsapp.isSuccess && !displayedWhatsappError && (
+            <div className="status-message success"><CheckCircle2 aria-hidden="true" /><span>تم حفظ رقم واتساب بنجاح.</span></div>
+          )}
+          {displayedWhatsappError && (
+            <div className="status-message error" role="alert">
+              <AlertCircle aria-hidden="true" /><span>{displayedWhatsappError}</span>
+            </div>
+          )}
+
           {isOwner ? (
-            <button className="primary" disabled={saveWhatsapp.isPending}>
+            <button className="primary settings-submit" disabled={saveWhatsapp.isPending}>
               {saveWhatsapp.isPending ? "جارٍ الحفظ..." : "حفظ رقم الطلبات"}
             </button>
           ) : (
-            <small>مدير الحساب فقط يمكنه تغيير الرقم.</small>
-          )}
-          {saveWhatsapp.isSuccess && <div className="status-message success">تم حفظ رقم واتساب.</div>}
-          {saveWhatsapp.isError && (
-            <div className="status-message error">
-              {saveWhatsapp.error instanceof Error ? saveWhatsapp.error.message : "تعذر حفظ الرقم."}
-            </div>
+            <small className="settings-readonly-note">مدير الحساب فقط يمكنه تعديل رقم الطلبات.</small>
           )}
         </form>
 
-        <form className="ordering-settings-card" onSubmit={submitSocial}>
-          <h3>روابط التواصل الاجتماعي (تذييل المنيو)</h3>
-          <p>الروابط المضافة هنا تظهر كأيقونات في أسفل المنيو العام. اترك أي حقل فارغًا لإخفائه.</p>
+        <form className="ordering-settings-card settings-panel" onSubmit={submitSocial} noValidate>
+          <div className="settings-card-head">
+            <div className="audit-actor">
+              <span className="audit-action-icon tone-indigo" aria-hidden="true"><Share2 /></span>
+              <div>
+                <h3>روابط التواصل الاجتماعي</h3>
+                <p>تظهر الروابط المضافة كأيقونات في تذييل المنيو العام. اترك أي حقل فارغًا لإخفائه.</p>
+              </div>
+            </div>
+          </div>
 
-          <label className="social-field-label">
-            <span><FaFacebookF aria-hidden="true" /> فيسبوك (Facebook)</span>
-            <input
-              dir="ltr"
-              type="url"
-              value={social.facebook}
-              onChange={(e) => setSocial((cur) => ({ ...cur, facebook: e.target.value }))}
-              readOnly={!isOwner}
-              placeholder="https://www.facebook.com/yourpage"
-            />
-          </label>
+          <div className="social-fields-grid">
+            <label className="social-field-label">
+              <div className="social-label-row">
+                <span className="social-brand-title">
+                  <i className="social-icon-dot tone-sky"><FaFacebookF aria-hidden="true" /></i>
+                  فيسبوك (Facebook)
+                </span>
+                <small className={social.facebook.trim() ? "social-state-on" : "social-state-off"}>
+                  {social.facebook.trim() ? "ظاهر" : "مخفي"}
+                </small>
+              </div>
+              <input
+                dir="ltr"
+                type="url"
+                value={social.facebook}
+                onChange={(e) => { setSocialError(""); setSocial((cur) => ({ ...cur, facebook: e.target.value })); }}
+                readOnly={!isOwner}
+                placeholder="https://www.facebook.com/yourpage"
+              />
+            </label>
 
-          <label className="social-field-label">
-            <span><FaInstagram aria-hidden="true" /> إنستجرام (Instagram)</span>
-            <input
-              dir="ltr"
-              type="url"
-              value={social.instagram}
-              onChange={(e) => setSocial((cur) => ({ ...cur, instagram: e.target.value }))}
-              readOnly={!isOwner}
-              placeholder="https://www.instagram.com/yourpage"
-            />
-          </label>
+            <label className="social-field-label">
+              <div className="social-label-row">
+                <span className="social-brand-title">
+                  <i className="social-icon-dot tone-rose"><FaInstagram aria-hidden="true" /></i>
+                  إنستجرام (Instagram)
+                </span>
+                <small className={social.instagram.trim() ? "social-state-on" : "social-state-off"}>
+                  {social.instagram.trim() ? "ظاهر" : "مخفي"}
+                </small>
+              </div>
+              <input
+                dir="ltr"
+                type="url"
+                value={social.instagram}
+                onChange={(e) => { setSocialError(""); setSocial((cur) => ({ ...cur, instagram: e.target.value })); }}
+                readOnly={!isOwner}
+                placeholder="https://www.instagram.com/yourpage"
+              />
+            </label>
 
-          <label className="social-field-label">
-            <span><FaTiktok aria-hidden="true" /> تيك توك (TikTok)</span>
-            <input
-              dir="ltr"
-              type="url"
-              value={social.tiktok}
-              onChange={(e) => setSocial((cur) => ({ ...cur, tiktok: e.target.value }))}
-              readOnly={!isOwner}
-              placeholder="https://www.tiktok.com/@yourpage"
-            />
-          </label>
+            <label className="social-field-label">
+              <div className="social-label-row">
+                <span className="social-brand-title">
+                  <i className="social-icon-dot tone-slate"><FaTiktok aria-hidden="true" /></i>
+                  تيك توك (TikTok)
+                </span>
+                <small className={social.tiktok.trim() ? "social-state-on" : "social-state-off"}>
+                  {social.tiktok.trim() ? "ظاهر" : "مخفي"}
+                </small>
+              </div>
+              <input
+                dir="ltr"
+                type="url"
+                value={social.tiktok}
+                onChange={(e) => { setSocialError(""); setSocial((cur) => ({ ...cur, tiktok: e.target.value })); }}
+                readOnly={!isOwner}
+                placeholder="https://www.tiktok.com/@yourpage"
+              />
+            </label>
 
-          <label className="social-field-label">
-            <span><FaWhatsapp aria-hidden="true" /> واتساب للتواصل في التذييل</span>
-            <input
-              dir="ltr"
-              type="text"
-              value={social.whatsapp}
-              onChange={(e) => setSocial((cur) => ({ ...cur, whatsapp: e.target.value }))}
-              readOnly={!isOwner}
-              placeholder="https://wa.me/201234567890 أو 201234567890"
-            />
-          </label>
+            <label className="social-field-label">
+              <div className="social-label-row">
+                <span className="social-brand-title">
+                  <i className="social-icon-dot tone-emerald"><FaWhatsapp aria-hidden="true" /></i>
+                  واتساب للتواصل في التذييل
+                </span>
+                <small className={social.whatsapp.trim() ? "social-state-on" : "social-state-off"}>
+                  {social.whatsapp.trim() ? "ظاهر" : "مخفي"}
+                </small>
+              </div>
+              <input
+                dir="ltr"
+                type="text"
+                value={social.whatsapp}
+                onChange={(e) => { setSocialError(""); setSocial((cur) => ({ ...cur, whatsapp: e.target.value })); }}
+                readOnly={!isOwner}
+                placeholder="https://wa.me/201234567890 أو 201234567890"
+              />
+            </label>
+          </div>
+
+          {saveSocial.isSuccess && !displayedSocialError && (
+            <div className="status-message success"><CheckCircle2 aria-hidden="true" /><span>تم حفظ روابط التواصل الاجتماعي بنجاح.</span></div>
+          )}
+          {displayedSocialError && (
+            <div className="status-message error" role="alert">
+              <AlertCircle aria-hidden="true" /><span>{displayedSocialError}</span>
+            </div>
+          )}
 
           {isOwner ? (
-            <button className="primary" disabled={saveSocial.isPending}>
+            <button className="primary settings-submit" disabled={saveSocial.isPending}>
               {saveSocial.isPending ? "جارٍ الحفظ..." : "حفظ روابط التواصل"}
             </button>
           ) : (
-            <small>مدير الحساب فقط يمكنه تعديل روابط التواصل.</small>
-          )}
-          {saveSocial.isSuccess && <div className="status-message success">تم حفظ روابط التواصل الاجتماعي.</div>}
-          {saveSocial.isError && (
-            <div className="status-message error">
-              {saveSocial.error instanceof Error ? saveSocial.error.message : "تعذر حفظ الروابط."}
-            </div>
+            <small className="settings-readonly-note">مدير الحساب فقط يمكنه تعديل روابط التواصل.</small>
           )}
         </form>
       </div>

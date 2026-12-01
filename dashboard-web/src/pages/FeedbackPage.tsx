@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuMinus as Minus } from "react-icons/lu";
+import { LuMinus as Minus, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp } from "react-icons/lu";
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
+import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { FeedbackData } from "../types";
 
@@ -16,11 +18,43 @@ const RATING_CLASS: Record<"better" | "same" | "worse", string> = {
   worse: "badge-disabled",
 };
 
+const RATING_COLORS = {
+  better: "#1b8c55",
+  same: "#cd914d",
+  worse: "#c93b44",
+} as const;
+
 export function FeedbackPage() {
   const query = useQuery<FeedbackData>({
     queryKey: ["feedback"],
     queryFn: () => apiRequest("/dashboard/feedback"),
   });
+
+  const chartData = query.data
+    ? [
+        {
+          key: "better",
+          name: RATING_LABELS.better,
+          count: query.data.counts.better,
+          percent: query.data.percentages.better,
+          color: RATING_COLORS.better,
+        },
+        {
+          key: "same",
+          name: RATING_LABELS.same,
+          count: query.data.counts.same,
+          percent: query.data.percentages.same,
+          color: RATING_COLORS.same,
+        },
+        {
+          key: "worse",
+          name: RATING_LABELS.worse,
+          count: query.data.counts.worse,
+          percent: query.data.percentages.worse,
+          color: RATING_COLORS.worse,
+        },
+      ]
+    : [];
 
   return <>
     <PageTitle eyebrow="تقييم التجربة" title="آراء العملاء في المنيو الإلكتروني" />
@@ -39,27 +73,99 @@ export function FeedbackPage() {
       <>
         <div className="feedback-stats">
           <div className="stat">
-            <div><ThumbsUp /></div>
+            <div className="stat-icon tone-emerald"><ThumbsUp /></div>
             <span>أعجبتهم التجربة</span>
             <strong>{query.data.percentages.better}%</strong>
             <small>{query.data.counts.better.toLocaleString("ar-EG")} من {query.data.total.toLocaleString("ar-EG")} تقييم</small>
-            <div className="percent-bar"><i style={{ width: `${query.data.percentages.better}%` }} className="bar-better" /></div>
           </div>
           <div className="stat">
-            <div><Minus /></div>
+            <div className="stat-icon tone-amber"><Minus /></div>
             <span>تجربة جيدة</span>
             <strong>{query.data.percentages.same}%</strong>
             <small>{query.data.counts.same.toLocaleString("ar-EG")} من {query.data.total.toLocaleString("ar-EG")} تقييم</small>
-            <div className="percent-bar"><i style={{ width: `${query.data.percentages.same}%` }} className="bar-same" /></div>
           </div>
           <div className="stat">
-            <div><ThumbsDown /></div>
+            <div className="stat-icon tone-rose"><ThumbsDown /></div>
             <span>تحتاج تحسين</span>
             <strong>{query.data.percentages.worse}%</strong>
             <small>{query.data.counts.worse.toLocaleString("ar-EG")} من {query.data.total.toLocaleString("ar-EG")} تقييم</small>
-            <div className="percent-bar"><i style={{ width: `${query.data.percentages.worse}%` }} className="bar-worse" /></div>
           </div>
         </div>
+
+        <section className="order-card chart-card">
+          <div className="chart-head">
+            <div>
+              <h3>توزيع تقييمات العملاء</h3>
+              <p className="orders-explain">نظرة بصرية سريعة على نسب رضا العملاء عن تجربة المنيو الإلكتروني.</p>
+            </div>
+            <div className="chart-legend">
+              {chartData.map((entry) => (
+                <span key={entry.key} className="chart-legend-item">
+                  <i style={{ background: entry.color }} />
+                  {entry.name} ({entry.percent}%)
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {query.data.total === 0 ? (
+            <div className="table-empty">لا توجد تقييمات كافية لعرض الرسم البياني بعد.</div>
+          ) : (
+            <div className="feedback-charts-grid">
+              <div className="donut-wrap">
+                <ChartHost height={230}>
+                  <PieChart>
+                    <Pie
+                      data={chartData.filter((item) => item.count > 0)}
+                      dataKey="count"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={62}
+                      outerRadius={92}
+                      paddingAngle={3}
+                      cornerRadius={8}
+                    >
+                      {chartData
+                        .filter((item) => item.count > 0)
+                        .map((entry) => (
+                          <Cell key={entry.key} fill={entry.color} stroke="none" />
+                        ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value, name) => [`${Number(value ?? 0).toLocaleString("ar-EG")} تقييم`, String(name)]}
+                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
+                    />
+                  </PieChart>
+                </ChartHost>
+                <div className="donut-center" aria-hidden="true">
+                  <strong>{query.data.total.toLocaleString("ar-EG")}</strong>
+                  <small>إجمالي التقييمات</small>
+                </div>
+              </div>
+
+              <div className="bar-wrap">
+                <ChartHost height={230}>
+                  <BarChart data={chartData} margin={{ top: 12, right: 16, left: 0, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
+                    <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#4b625f" }} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
+                    <Tooltip
+                      formatter={(value) => [`${Number(value ?? 0).toLocaleString("ar-EG")} تقييم`, "العدد"]}
+                      cursor={{ fill: "#f2f7f5" }}
+                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
+                    />
+                    <Bar dataKey="count" radius={[10, 10, 4, 4]} maxBarSize={54}>
+                      {chartData.map((entry) => (
+                        <Cell key={entry.key} fill={entry.color} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ChartHost>
+              </div>
+            </div>
+          )}
+        </section>
 
         <section className="order-card">
           <h3>أحدث التعليقات ({query.data.recentComments.length})</h3>

@@ -1,10 +1,70 @@
-import type { Product } from "./types";
+import type { Language, Product } from "./types";
 
-export function filterProducts(products: Product[], selectedCategoryId: string, search: string): Product[] {
+export type ProductSort = "default" | "price-asc" | "price-desc" | "featured" | "name-asc";
+export type ProductUnitFilter = "all" | "piece" | "kg";
+
+export type ProductFilterOptions = {
+  availableOnly?: boolean;
+  discountedOnly?: boolean;
+  featuredOnly?: boolean;
+  salesUnit?: ProductUnitFilter;
+  sortBy?: ProductSort;
+  language?: Language;
+};
+
+export function hasProductDiscount(product: Product): boolean {
+  if (product.discount && product.discount.type !== "none" && product.discount.value > 0) return true;
+  return typeof product.oldPrice === "number" && product.oldPrice > product.basePrice;
+}
+
+export function filterProducts(
+  products: Product[],
+  selectedCategoryId: string,
+  search: string,
+  options?: ProductFilterOptions,
+): Product[] {
   const query = search.trim().toLocaleLowerCase();
-  return products.filter((product) => {
-    if (!query) return product.categoryId === selectedCategoryId;
-    return `${product.name.ar} ${product.name.en} ${product.description.ar} ${product.description.en}`
-      .toLocaleLowerCase().includes(query);
+  const filtered = products.filter((product) => {
+    if (!query) {
+      if (product.categoryId !== selectedCategoryId) return false;
+    } else {
+      const text = `${product.name.ar} ${product.name.en} ${product.description.ar} ${product.description.en}`.toLocaleLowerCase();
+      if (!text.includes(query)) return false;
+    }
+
+    if (options?.availableOnly && !product.available) return false;
+    if (options?.discountedOnly && !hasProductDiscount(product)) return false;
+    if (options?.featuredOnly && !product.featured) return false;
+    if (options?.salesUnit && options.salesUnit !== "all") {
+      const unit = product.salesUnit === "kg" ? "kg" : "piece";
+      if (unit !== options.salesUnit) return false;
+    }
+    return true;
   });
+
+  const sortBy = options?.sortBy || "default";
+  if (sortBy === "default") return filtered;
+
+  const lang = options?.language || "ar";
+  const sorted = [...filtered];
+  sorted.sort((a, b) => {
+    switch (sortBy) {
+      case "price-asc":
+        return a.basePrice - b.basePrice;
+      case "price-desc":
+        return b.basePrice - a.basePrice;
+      case "featured": {
+        if (a.featured !== b.featured) return a.featured ? -1 : 1;
+        return a.basePrice - b.basePrice;
+      }
+      case "name-asc": {
+        const nameA = (a.name[lang] || a.name.ar || a.name.en).trim();
+        const nameB = (b.name[lang] || b.name.ar || b.name.en).trim();
+        return nameA.localeCompare(nameB, lang);
+      }
+      default:
+        return 0;
+    }
+  });
+  return sorted;
 }

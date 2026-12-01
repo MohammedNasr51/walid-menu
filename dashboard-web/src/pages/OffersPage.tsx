@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LuArrowDown as ArrowDown,
   LuArrowUp as ArrowUp,
+  LuCircleAlert as AlertCircle,
   LuPencil as Edit3,
   LuEye as Eye,
   LuImageUp as ImageUp,
@@ -11,6 +12,8 @@ import {
   LuTrash2 as Trash2,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { DashboardOffer, OfferChoiceSelection, ResourceItem } from "../types";
 
@@ -82,10 +85,13 @@ export function OffersPage() {
   const [discountValue, setDiscountValue] = useState("0");
   const [validFrom, setValidFrom] = useState("");
   const [validTo, setValidTo] = useState("");
+  const [originalValidFrom, setOriginalValidFrom] = useState("");
+  const [originalValidTo, setOriginalValidTo] = useState("");
   const [active, setActive] = useState(true);
   const [items, setItems] = useState<DraftOfferItem[]>([]);
   const [formError, setFormError] = useState("");
   const [imageError, setImageError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<DashboardOffer | null>(null);
 
   const chooseOfferImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -125,6 +131,8 @@ export function OffersPage() {
     setDiscountValue("0");
     setValidFrom("");
     setValidTo("");
+    setOriginalValidFrom("");
+    setOriginalValidTo("");
     setActive(true);
     setItems([]);
     setFormError("");
@@ -141,8 +149,12 @@ export function OffersPage() {
     setImage(offer.image);
     setDiscountType(offer.discount.type);
     setDiscountValue(String(offer.discount.value));
-    setValidFrom(toLocalDatetimeInput(offer.validFrom));
-    setValidTo(toLocalDatetimeInput(offer.validTo));
+    const localFrom = toLocalDatetimeInput(offer.validFrom);
+    const localTo = toLocalDatetimeInput(offer.validTo);
+    setValidFrom(localFrom);
+    setValidTo(localTo);
+    setOriginalValidFrom(localFrom);
+    setOriginalValidTo(localTo);
     setActive(offer.active);
     setItems(
       offer.items.map((item) => ({
@@ -170,7 +182,7 @@ export function OffersPage() {
       queryClient.invalidateQueries({ queryKey: ["offers"] });
       resetForm();
     },
-    onError: (err) => setFormError(err instanceof Error ? err.message : "تعذر حفظ العرض."),
+    onError: (err) => setFormError(friendlyError(err, "تعذر حفظ العرض. يرجى مراجعة البيانات والمحاولة مرة أخرى.")),
   });
 
   const toggleStatus = useMutation({
@@ -193,7 +205,11 @@ export function OffersPage() {
 
   const deleteOffer = useMutation({
     mutationFn: (id: string) => apiRequest(`/dashboard/offers/${id}`, { method: "DELETE" }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["offers"] }),
+    onSuccess: (_data, deletedId) => {
+      setDeleteTarget(null);
+      if (editingId === deletedId) resetForm();
+      queryClient.invalidateQueries({ queryKey: ["offers"] });
+    },
   });
 
   const addDraftItem = () => {
@@ -289,9 +305,62 @@ export function OffersPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setFormError("");
+    if (!titleAr.trim()) {
+      setFormError("يرجى إدخال عنوان العرض بالعربية.");
+      return;
+    }
     if (items.length === 0) {
       setFormError("أضف منتجًا واحدًا على الأقل داخل العرض.");
       return;
+    }
+    const cutoffMs = Date.now() - 60_000;
+    const checkFromNotPast = !editingId || validFrom !== originalValidFrom;
+    const checkToNotPast = !editingId || validTo !== originalValidTo;
+    if (validFrom && checkFromNotPast && new Date(validFrom).getTime() < cutoffMs) {
+      setFormError("تاريخ بداية العرض لا يمكن أن يكون في الماضي.");
+      return;
+    }
+    if (validTo && checkToNotPast && new Date(validTo).getTime() < cutoffMs) {
+      setFormError("تاريخ انتهاء العرض لا يمكن أن يكون في الماضي.");
+      return;
+    }
+    if (validFrom && validTo && new Date(validFrom) > new Date(validTo)) {
+      setFormError("تاريخ بداية العرض يجب أن يكون قبل تاريخ الانتهاء أو مساويًا له.");
+      return;
+    }
+    if (discountType === "percentage") {
+      const numericDiscount = Number(discountValue);
+      if (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100) {
+        setFormError("نسبة الخصم يجب أن تكون رقمًا بين 1% و 100%.");
+        return;
+      }
+    } else if (discountType === "fixed") {
+      const numericDiscount = Number(discountValue);
+      if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) {
+        setFormError("قيمة الخصم الثابتة يجب أن تكون رقمًا أكبر من صفر.");
+        return;
+      }
+    }
+    for (const item of items) {
+      const product = productsById.get(item.productId);
+      if (!product) {
+        setFormError("يرجى اختيار منتج صالح لكل صنف داخل العرض.");
+        return;
+      }
+      if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+        setFormError(`يرجى إدخال كمية صحيحة للمنتج «${product.name?.ar || product.name?.en || ""}».`);
+        return;
+      }
+      const groups = [...(product.variantGroups ?? []), ...(product.extraGroups ?? [])];
+      const missingRequired = groups.some((group, idx) => {
+        if (!group.required) return false;
+        const selected = item.choices.find((c) => c.groupIndex === idx);
+        return !selected || selected.choiceIndexes.length === 0;
+      });
+      if (missingRequired) {
+        setFormError(`المنتج «${product.name?.ar || product.name?.en || ""}» يحتاج تحديد خيار إجباري (مثل الحجم) داخل العرض.`);
+        return;
+      }
     }
     const trimmedImage = image.trim();
     const isValidImage =
@@ -335,7 +404,7 @@ export function OffersPage() {
     </p>
 
     <div className="offers-editor-grid">
-      <form className="order-card offer-form" onSubmit={submit}>
+      <form className="order-card offer-form" onSubmit={submit} noValidate>
         <h3>{editingId ? "تعديل العرض" : "إنشاء عرض جديد"}</h3>
 
         <div className="two">
@@ -394,7 +463,7 @@ export function OffersPage() {
               />
             </div>
           </div>
-          {imageError && <div className="form-error">{imageError}</div>}
+          {imageError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{imageError}</span></div>}
         </div>
 
         <div className="two">
@@ -421,10 +490,26 @@ export function OffersPage() {
 
         <div className="two">
           <label>يبدأ العرض في (اختياري)
-            <input dir="ltr" type="datetime-local" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+            <input
+              dir="ltr"
+              type="datetime-local"
+              min={!editingId ? toLocalDatetimeInput(new Date().toISOString()) : undefined}
+              value={validFrom}
+              onChange={(e) => { setFormError(""); setValidFrom(e.target.value); }}
+            />
           </label>
           <label>ينتهي العرض في (اختياري)
-            <input dir="ltr" type="datetime-local" value={validTo} onChange={(e) => setValidTo(e.target.value)} />
+            <input
+              dir="ltr"
+              type="datetime-local"
+              min={(() => {
+                const nowMin = toLocalDatetimeInput(new Date().toISOString());
+                if (validFrom && validFrom > nowMin) return validFrom;
+                return !editingId ? nowMin : validFrom || undefined;
+              })()}
+              value={validTo}
+              onChange={(e) => { setFormError(""); setValidTo(e.target.value); }}
+            />
           </label>
         </div>
 
@@ -519,7 +604,7 @@ export function OffersPage() {
           })}
         </div>
 
-        {formError && <div className="status-message error" role="alert">{formError}</div>}
+        {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
 
         <div className="offer-form-actions">
           <button className="primary" disabled={saveOffer.isPending}>
@@ -639,7 +724,7 @@ export function OffersPage() {
                   <ArrowDown />
                 </button>
                 <button type="button" className="secondary small-button" onClick={() => loadForEdit(offer)}>
-                  <Edit3 /> تعديل
+                  <Edit3 /> <span>تعديل</span>
                 </button>
                 <button
                   type="button"
@@ -653,15 +738,28 @@ export function OffersPage() {
                   type="button"
                   className="danger small-button"
                   disabled={deleteOffer.isPending}
-                  onClick={() => deleteOffer.mutate(offer._id)}
+                  onClick={() => { deleteOffer.reset(); setDeleteTarget(offer); }}
                 >
-                  <Trash2 /> حذف
+                  <Trash2 /> <span>حذف</span>
                 </button>
               </div>
             </footer>
           </article>
         ))}
       </div>
+    )}
+
+    {deleteTarget && (
+      <ConfirmDialog
+        title="حذف العرض"
+        message={`هل أنت متأكد من حذف العرض «${deleteTarget.title.ar || deleteTarget.title.en}»؟ سيتم حذفه نهائيًا ولن يظهر في المنيو.`}
+        confirmLabel="حذف العرض"
+        pendingLabel="جاري الحذف…"
+        pending={deleteOffer.isPending}
+        error={deleteOffer.isError ? friendlyError(deleteOffer.error, "تعذر حذف العرض.") : undefined}
+        onConfirm={() => deleteOffer.mutate(deleteTarget._id)}
+        onCancel={() => { deleteOffer.reset(); setDeleteTarget(null); }}
+      />
     )}
   </>;
 }

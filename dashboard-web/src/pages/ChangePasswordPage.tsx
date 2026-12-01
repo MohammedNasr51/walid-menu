@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
+import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import type { User } from "../types";
 
 type Props = { user: User; onSuccess: () => void };
@@ -15,12 +16,20 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    if (!currentPassword) {
+      setError("يرجى إدخال كلمة المرور المؤقتة الحالية.");
+      return;
+    }
     if (newPassword.length < 8) {
       setError("يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.");
       return;
     }
+    if (newPassword === currentPassword) {
+      setError("يجب اختيار كلمة مرور جديدة مختلفة عن كلمة المرور المؤقتة.");
+      return;
+    }
     if (newPassword !== confirmPassword) {
-      setError("كلمتا المرور الجديدتان غير متطابقتين.");
+      setError("كلمتا المرور الجديدتان غير متطابقتين. تأكد من كتابتهما بنفس الشكل.");
       return;
     }
     setPending(true);
@@ -31,7 +40,7 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
       });
       onSuccess();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "تعذر تحديث كلمة المرور.");
+      setError(friendlyError(reason, "تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى."));
     } finally {
       setPending(false);
     }
@@ -46,20 +55,20 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
         <span>تأمين الحساب</span>
         <h1>تغيير كلمة المرور المؤقتة</h1>
         <p>مرحباً {user.name}، يُرجى تعيين كلمة مرور جديدة قبل الدخول إلى لوحة التحكم.</p>
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <label>
             كلمة المرور المؤقتة الحالية
-            <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+            <input type="password" value={currentPassword} onChange={(e) => { setError(""); setCurrentPassword(e.target.value); }} required />
           </label>
           <label>
             كلمة المرور الجديدة (8 أحرف على الأقل)
-            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
+            <input type="password" value={newPassword} onChange={(e) => { setError(""); setNewPassword(e.target.value); }} required minLength={8} />
           </label>
           <label>
             تأكيد كلمة المرور الجديدة
-            <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+            <input type="password" value={confirmPassword} onChange={(e) => { setError(""); setConfirmPassword(e.target.value); }} required minLength={8} />
           </label>
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{error}</span></div>}
           <button disabled={pending}>
             <KeyRound /> {pending ? "جارٍ الحفظ..." : "حفظ كلمة المرور والدخول"}
           </button>

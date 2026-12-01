@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LuCheck as Check, LuPlus as Plus, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
+import { LuCheck as Check, LuCircleAlert as AlertCircle, LuPlus as Plus, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import type { ResourceItem, ResourceType } from "../types";
 
 type Props = { type: ResourceType; item?: ResourceItem; onClose: () => void };
@@ -33,6 +34,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const [extraChoices, setExtraChoices] = useState<OptionChoiceDraft[]>(
     existingExtras.length ? existingExtras : [{ name: { ar: "", en: "" }, priceDelta: 0 }],
   );
+  const [validationError, setValidationError] = useState("");
   const effectiveDiscountValue = discountType === "percentage"
     ? Math.min(discountValue, 100)
     : Math.min(discountValue, oldPrice);
@@ -102,17 +104,32 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setValidationError("");
     const form = new FormData(event.currentTarget);
-    const name = { ar: String(form.get("ar") || ""), en: String(form.get("en") || "") };
-    const description = { ar: String(form.get("detailsAr") || ""), en: String(form.get("detailsEn") || "") };
-    const sortOrder = Number(form.get("sortOrder") || 0);
+    const name = { ar: String(form.get("ar") || "").trim(), en: String(form.get("en") || "").trim() };
+    const description = { ar: String(form.get("detailsAr") || "").trim(), en: String(form.get("detailsEn") || "").trim() };
+    const sortOrder = Math.max(0, Number(form.get("sortOrder") || 0));
+
+    if (!name.ar) {
+      setValidationError(`يرجى إدخال اسم ${resourceNames[type]} بالعربية.`);
+      return;
+    }
+    if (!name.en) {
+      setValidationError(`يرجى إدخال اسم ${resourceNames[type]} بالإنجليزية.`);
+      return;
+    }
 
     if (type === "locations") {
+      const phone = String(form.get("phone") || "").trim();
+      if (!phone) {
+        setValidationError("يرجى إدخال رقم هاتف الفرع.");
+        return;
+      }
       save.mutate({
         label: name,
         address: description,
-        openingHours: { ar: String(form.get("hoursAr") || ""), en: String(form.get("hoursEn") || "") },
-        phone: String(form.get("phone") || ""),
+        openingHours: { ar: String(form.get("hoursAr") || "").trim(), en: String(form.get("hoursEn") || "").trim() },
+        phone,
         visible: form.get("active") === "on",
         sortOrder,
       });
@@ -122,6 +139,52 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
     if (type === "categories") {
       save.mutate({ name, description, visible: form.get("active") === "on", sortOrder });
       return;
+    }
+
+    const categoryId = String(form.get("categoryId") || "").trim();
+    if (!categoryId) {
+      setValidationError("يرجى اختيار القسم الذي ينتمي إليه المنتج.");
+      return;
+    }
+    if (!Number.isFinite(calculatedPrice) || calculatedPrice < 0) {
+      setValidationError("يرجى إدخال سعر أساسي صحيح (صفر أو أكثر).");
+      return;
+    }
+    if (hasDiscount) {
+      if (!Number.isFinite(oldPrice) || oldPrice <= 0) {
+        setValidationError("يرجى إدخال السعر القديم قبل الخصم بقيمة أكبر من صفر.");
+        return;
+      }
+      if (discountType === "percentage" && (discountValue <= 0 || discountValue > 100)) {
+        setValidationError("نسبة الخصم يجب أن تكون بين 1% و 100%.");
+        return;
+      }
+      if (discountType === "fixed" && (discountValue <= 0 || discountValue > oldPrice)) {
+        setValidationError("قيمة الخصم الثابتة يجب أن تكون أكبر من صفر وألا تتجاوز السعر القديم.");
+        return;
+      }
+    }
+
+    const image = String(form.get("image") || "").trim();
+    if (image && !image.startsWith("/") && !/^https?:\/\//i.test(image) && !/^data:image\//i.test(image)) {
+      setValidationError("رابط صورة المنتج غير صحيح. يجب أن يبدأ بـ https:// أو / أو اتركه فارغًا.");
+      return;
+    }
+
+    if (hasSizes) {
+      const hasIncompleteSize = sizeChoices.some((choice) => !choice.name.ar.trim() || !choice.name.en.trim());
+      if (hasIncompleteSize) {
+        setValidationError("يرجى كتابة اسم كل حجم بالعربية والإنجليزية، أو حذف الصف الفارغ.");
+        return;
+      }
+    }
+
+    if (hasExtras) {
+      const hasIncompleteExtra = extraChoices.some((choice) => !choice.name.ar.trim() || !choice.name.en.trim());
+      if (hasIncompleteExtra) {
+        setValidationError("يرجى كتابة اسم كل إضافة بالعربية والإنجليزية، أو حذف الصف الفارغ.");
+        return;
+      }
     }
 
     const cleanedSizes = sizeChoices
@@ -140,14 +203,14 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
     save.mutate({
       name,
       description,
-      image: String(form.get("image") || ""),
+      image,
       basePrice: calculatedPrice,
       salesUnit: String(form.get("salesUnit") || "piece"),
       oldPrice: hasDiscount ? oldPrice : null,
       discount: hasDiscount
         ? { type: discountType, value: effectiveDiscountValue }
         : { type: "none", value: 0 },
-      categoryId: String(form.get("categoryId")),
+      categoryId,
       available: form.get("active") === "on",
       featured: form.get("featured") === "on",
       variantGroups: hasSizes && cleanedSizes.length ? [{
@@ -168,9 +231,10 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
 
   const displayName = item?.name || item?.label;
   const details = item?.description || item?.address;
+  const displayedError = validationError || (save.isError ? friendlyError(save.error, "تعذر حفظ التغييرات. يرجى مراجعة الحقول والمحاولة مرة أخرى.") : "");
 
   return <div className="overlay" onMouseDown={() => !save.isPending && onClose()}>
-    <form className="dialog resource-dialog" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+    <form className="dialog resource-dialog" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit} noValidate>
       <button type="button" className="dialog-x" onClick={onClose} disabled={save.isPending} aria-label="إغلاق"><X /></button>
       <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2>{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
       <div className="two"><label>الاسم بالعربية<input name="ar" defaultValue={displayName?.ar} required /></label><label>English name<input name="en" dir="ltr" defaultValue={displayName?.en} required /></label></div>
@@ -211,7 +275,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       </>}
       {type === "locations" && <><label>الهاتف<input name="phone" defaultValue={item?.phone} required /></label><div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div></>}
       <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
-      {save.isError && <div className="form-error">{save.error instanceof Error ? save.error.message : "تعذر حفظ التغييرات"}</div>}
+      {displayedError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{displayedError}</span></div>}
       <button className="primary submit-button" disabled={save.isPending}>{save.isPending ? "جاري الحفظ…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
     </form>
   </div>;

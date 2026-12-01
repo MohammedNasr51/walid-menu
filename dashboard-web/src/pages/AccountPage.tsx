@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
+import { LuCircleAlert as AlertCircle, LuCircleCheck as CheckCircle2, LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import { PageTitle } from "../components/PageTitle";
 import type { User } from "../types";
 
@@ -25,12 +26,20 @@ export function AccountPage({ user }: { user: User }) {
   const submitPassword = async (event: FormEvent) => {
     event.preventDefault();
     setStatus(null);
+    if (!currentPassword) {
+      setStatus({ type: "error", text: "يرجى إدخال كلمة المرور الحالية." });
+      return;
+    }
     if (newPassword.length < 8) {
       setStatus({ type: "error", text: "يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل." });
       return;
     }
+    if (newPassword === currentPassword) {
+      setStatus({ type: "error", text: "يجب اختيار كلمة مرور جديدة مختلفة عن كلمة المرور الحالية." });
+      return;
+    }
     if (newPassword !== confirmPassword) {
-      setStatus({ type: "error", text: "كلمتا المرور الجديدتان غير متطابقتين." });
+      setStatus({ type: "error", text: "كلمتا المرور الجديدتان غير متطابقتين. تأكد من كتابتهما بنفس الشكل." });
       return;
     }
     setPending(true);
@@ -46,7 +55,7 @@ export function AccountPage({ user }: { user: User }) {
     } catch (reason) {
       setStatus({
         type: "error",
-        text: reason instanceof Error ? reason.message : "تعذر تحديث كلمة المرور.",
+        text: friendlyError(reason, "تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى."),
       });
     } finally {
       setPending(false);
@@ -66,18 +75,23 @@ export function AccountPage({ user }: { user: User }) {
         </button>
       </div>
 
-      <form className="ordering-settings-card" onSubmit={submitPassword}>
+      <form className="ordering-settings-card" onSubmit={submitPassword} noValidate>
         <h3><KeyRound /> تغيير كلمة المرور</h3>
         <label>كلمة المرور الحالية
-          <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+          <input type="password" value={currentPassword} onChange={(e) => { setStatus(null); setCurrentPassword(e.target.value); }} required />
         </label>
         <label>كلمة المرور الجديدة
-          <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={8} />
+          <input type="password" value={newPassword} onChange={(e) => { setStatus(null); setNewPassword(e.target.value); }} required minLength={8} />
         </label>
         <label>تأكيد كلمة المرور الجديدة
-          <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required minLength={8} />
+          <input type="password" value={confirmPassword} onChange={(e) => { setStatus(null); setConfirmPassword(e.target.value); }} required minLength={8} />
         </label>
-        {status && <div className={`status-message ${status.type}`}>{status.text}</div>}
+        {status && (
+          <div className={`status-message ${status.type}`} role={status.type === "error" ? "alert" : "status"}>
+            {status.type === "error" ? <AlertCircle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+            <span>{status.text}</span>
+          </div>
+        )}
         <button className="primary" disabled={pending}>
           {pending ? "جارٍ التحديث..." : "تحديث كلمة المرور"}
         </button>

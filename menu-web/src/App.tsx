@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LuMapPin as MapPin, LuSearch as Search, LuShoppingBag as ShoppingBag, LuX as X } from "react-icons/lu";
+import {
+  LuArrowUpDown as ArrowUpDown,
+  LuGrip as Grip,
+  LuList as ListIcon,
+  LuMapPin as MapPin,
+  LuRotateCcw as RotateCcw,
+  LuSearch as Search,
+  LuShoppingBag as ShoppingBag,
+  LuX as X,
+} from "react-icons/lu";
 import { addOfferToCart, addProductToCart, readCart, writeCart, type CartLine } from "./cart";
 import { CartDrawer } from "./components/CartDrawer";
 import { CategorySidebar } from "./components/CategorySidebar";
@@ -16,7 +25,7 @@ import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
 import type { Language, MenuData, Offer, Product, Theme } from "./types";
 import { getTenantSlug, localize } from "./utils";
-import { filterProducts } from "./productSearch";
+import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
@@ -25,6 +34,11 @@ function getInitialTheme(): Theme {
   const savedTheme = localStorage.getItem("menu-theme");
   if (savedTheme === "light" || savedTheme === "dark") return savedTheme;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function getInitialViewMode(): "grid" | "list" {
+  const saved = localStorage.getItem("menu-view-mode");
+  return saved === "list" ? "list" : "grid";
 }
 
 async function fetchMenu(): Promise<MenuData> {
@@ -36,7 +50,13 @@ async function fetchMenu(): Promise<MenuData> {
 export function App() {
   const [language, setLanguage] = useState<Language>("ar");
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const [viewMode, setViewMode] = useState<"grid" | "list">(getInitialViewMode);
   const [search, setSearch] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [discountedOnly, setDiscountedOnly] = useState(false);
+  const [featuredOnly, setFeaturedOnly] = useState(false);
+  const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
+  const [sortBy, setSortBy] = useState<ProductSort>("default");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartLine[]>(readCart);
@@ -64,6 +84,8 @@ export function App() {
     document.documentElement.lang = language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
+
+  useEffect(() => { localStorage.setItem("menu-view-mode", viewMode); }, [viewMode]);
 
   useEffect(() => { writeCart(cart); }, [cart]);
 
@@ -112,7 +134,31 @@ export function App() {
 
   const selectedCategory = menuQuery.data?.categories.find((category) => category._id === selectedCategoryId);
   const searching = Boolean(search.trim());
-  const visibleProducts = useMemo(() => filterProducts(menuQuery.data?.products ?? [], selectedCategoryId, search), [menuQuery.data, search, selectedCategoryId]);
+  const hasAnyFilter = availableOnly || discountedOnly || featuredOnly || salesUnitFilter !== "all";
+  const hasKgProducts = useMemo(
+    () => (menuQuery.data?.products ?? []).some((product) => product.salesUnit === "kg"),
+    [menuQuery.data],
+  );
+  const visibleProducts = useMemo(
+    () =>
+      filterProducts(menuQuery.data?.products ?? [], selectedCategoryId, search, {
+        availableOnly,
+        discountedOnly,
+        featuredOnly,
+        salesUnit: salesUnitFilter,
+        sortBy,
+        language,
+      }),
+    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, salesUnitFilter, sortBy, language],
+  );
+  const resetMenuFilters = () => {
+    setAvailableOnly(false);
+    setDiscountedOnly(false);
+    setFeaturedOnly(false);
+    setSalesUnitFilter("all");
+    setSortBy("default");
+    setSearch("");
+  };
 
   if (menuQuery.isLoading) return <MenuSkeleton theme={theme} language={language} />;
   if (menuQuery.isError || !menuQuery.data) return (
@@ -138,7 +184,7 @@ export function App() {
   };
 
   return (
-    <div className={`menu-app layout-${data.branding.layout || "grid"} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
+    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
       <Header branding={data.branding} language={language} t={t} theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
       <main className="shell">
         <OffersBanner offers={data.offers ?? []} language={language} t={t} onChoose={chooseOffer} error={offerError} />
@@ -147,16 +193,110 @@ export function App() {
           <section className="menu-content" aria-live="polite">
             <div className="category-heading">
               <div><span>{searching ? text.searchAcrossCategories : t(selectedCategory?.description)}</span><h2>{searching ? text.searchResults : t(selectedCategory?.name)}</h2></div>
-              <b>{visibleProducts.length}</b>
+              <div className="category-heading-actions">
+                <div className="view-toggle" role="group" aria-label={language === "ar" ? "طريقة عرض المنتجات" : "Product view mode"}>
+                  <button
+                    type="button"
+                    className={viewMode === "grid" ? "active" : ""}
+                    aria-pressed={viewMode === "grid"}
+                    aria-label={language === "ar" ? "عرض شبكي" : "Grid view"}
+                    title={language === "ar" ? "عرض شبكي" : "Grid view"}
+                    onClick={() => setViewMode("grid")}
+                  >
+                    <Grip aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className={viewMode === "list" ? "active" : ""}
+                    aria-pressed={viewMode === "list"}
+                    aria-label={language === "ar" ? "عرض قائمة" : "List view"}
+                    title={language === "ar" ? "عرض قائمة" : "List view"}
+                    onClick={() => setViewMode("list")}
+                  >
+                    <ListIcon aria-hidden="true" />
+                  </button>
+                </div>
+                <b>{visibleProducts.length}</b>
+              </div>
             </div>
             <div className="search-box">
               <Search aria-hidden="true" /><input aria-label={text.search} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text.search} />
               {search && <button onClick={() => setSearch("")} aria-label={text.close}><X /></button>}
             </div>
+            <div className="menu-controls">
+              <div className="menu-filter-chips" role="group" aria-label={language === "ar" ? "تصفية المنتجات" : "Filter products"}>
+                <button
+                  type="button"
+                  className={`menu-filter-chip ${!hasAnyFilter ? "active" : ""}`}
+                  aria-pressed={!hasAnyFilter}
+                  onClick={() => { setAvailableOnly(false); setDiscountedOnly(false); setFeaturedOnly(false); setSalesUnitFilter("all"); }}
+                >
+                  {language === "ar" ? "الكل" : "All"}
+                </button>
+                <button
+                  type="button"
+                  className={`menu-filter-chip ${availableOnly ? "active" : ""}`}
+                  aria-pressed={availableOnly}
+                  onClick={() => setAvailableOnly((cur) => !cur)}
+                >
+                  {language === "ar" ? "متوفر الآن" : "Available"}
+                </button>
+                <button
+                  type="button"
+                  className={`menu-filter-chip ${discountedOnly ? "active" : ""}`}
+                  aria-pressed={discountedOnly}
+                  onClick={() => setDiscountedOnly((cur) => !cur)}
+                >
+                  {language === "ar" ? "خصومات" : "On sale"}
+                </button>
+                <button
+                  type="button"
+                  className={`menu-filter-chip ${featuredOnly ? "active" : ""}`}
+                  aria-pressed={featuredOnly}
+                  onClick={() => setFeaturedOnly((cur) => !cur)}
+                >
+                  {language === "ar" ? "مميز" : "Featured"}
+                </button>
+                {hasKgProducts && (
+                  <button
+                    type="button"
+                    className={`menu-filter-chip ${salesUnitFilter === "kg" ? "active" : ""}`}
+                    aria-pressed={salesUnitFilter === "kg"}
+                    onClick={() => setSalesUnitFilter((cur) => (cur === "kg" ? "all" : "kg"))}
+                  >
+                    {language === "ar" ? "بالكيلو" : "By kg"}
+                  </button>
+                )}
+              </div>
+
+              <label className="menu-sort-box">
+                <ArrowUpDown aria-hidden="true" />
+                <select
+                  aria-label={language === "ar" ? "ترتيب المنتجات" : "Sort products"}
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value as ProductSort)}
+                >
+                  <option value="default">{language === "ar" ? "الترتيب الافتراضي" : "Default order"}</option>
+                  <option value="price-asc">{language === "ar" ? "السعر: الأقل أولًا" : "Price: Low to High"}</option>
+                  <option value="price-desc">{language === "ar" ? "السعر: الأعلى أولًا" : "Price: High to Low"}</option>
+                  <option value="featured">{language === "ar" ? "المميزة أولًا" : "Featured first"}</option>
+                  <option value="name-asc">{language === "ar" ? "الاسم (أ - ي)" : "Name (A–Z)"}</option>
+                </select>
+              </label>
+            </div>
             {visibleProducts.length ? (
               <div className="product-grid" key={searching ? "search" : selectedCategoryId}>{visibleProducts.map((product, index) => <ProductCard key={product._id} product={product} index={index} language={language} t={t} categoryName={searching ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined} showImage={data.branding.showProductImages} onOpen={() => openProduct(product)} />)}</div>
             ) : (
-              <div className="empty-state"><Search /><h3>{search ? text.noMatches : text.noItems}</h3></div>
+              <div className="empty-state">
+                <Search />
+                <h3>{search || hasAnyFilter ? text.noMatches : text.noItems}</h3>
+                {(search || hasAnyFilter || sortBy !== "default") && (
+                  <button type="button" className="empty-reset-btn" onClick={resetMenuFilters}>
+                    <RotateCcw aria-hidden="true" />
+                    <span>{language === "ar" ? "إعادة ضبط الفلاتر" : "Reset filters"}</span>
+                  </button>
+                )}
+              </div>
             )}
           </section>
         </div>

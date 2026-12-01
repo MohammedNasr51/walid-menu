@@ -263,7 +263,7 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
 
   it("lets owner/editor create, edit, schedule, reorder, disable, and delete offers with audit logs and two-decimal kg quantities", async () => {
     const now = Date.now();
-    const validFrom = new Date(now - 3600_000).toISOString();
+    const validFrom = new Date(now).toISOString();
     const validTo = new Date(now + 86_400_000).toISOString();
 
     // Editor creates offer with two-decimal kg quantity (0.35 kg) and preselected required choice
@@ -372,16 +372,43 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
     expect(missingChoice.status).toBe(400);
 
     // Reject invalid schedule validFrom > validTo
+    const futureFrom = new Date(Date.now() + 10 * 86_400_000).toISOString();
+    const futureTo = new Date(Date.now() + 2 * 86_400_000).toISOString();
     const badSchedule = await request(app)
       .post("/api/dashboard/offers")
       .set("Cookie", ownerACookie)
       .send({
         title: { ar: "توقيت خاطئ", en: "Bad dates" },
-        validFrom: "2026-12-10T00:00:00.000Z",
-        validTo: "2026-12-01T00:00:00.000Z",
+        validFrom: futureFrom,
+        validTo: futureTo,
         items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
       });
     expect(badSchedule.status).toBe(400);
+
+    // Reject start date in the past when creating a new offer
+    const pastStartRes = await request(app)
+      .post("/api/dashboard/offers")
+      .set("Cookie", ownerACookie)
+      .send({
+        title: { ar: "بداية في الماضي", en: "Past start" },
+        validFrom: new Date(Date.now() - 3600_000).toISOString(),
+        validTo: new Date(Date.now() + 3600_000).toISOString(),
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+      });
+    expect(pastStartRes.status).toBe(400);
+    expect(pastStartRes.body.message).toMatch(/validFrom.*past/i);
+
+    // Reject end date in the past when creating a new offer
+    const pastEndRes = await request(app)
+      .post("/api/dashboard/offers")
+      .set("Cookie", ownerACookie)
+      .send({
+        title: { ar: "نهاية في الماضي", en: "Past end" },
+        validTo: new Date(Date.now() - 3600_000).toISOString(),
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+      });
+    expect(pastEndRes.status).toBe(400);
+    expect(pastEndRes.body.message).toMatch(/validTo.*past/i);
 
     // Reject >2 decimal kilo quantity
     const badKilo = await request(app)
