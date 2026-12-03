@@ -20,11 +20,22 @@ export async function recordMenuEvent(type: MenuEvent, locale: Language, product
   }
 }
 
-export async function submitFeedback(rating: FeedbackRating, locale: Language, comment: string): Promise<void> {
+export async function submitFeedback(
+  rating: FeedbackRating,
+  locale: Language,
+  comment: string,
+  contact?: { name?: string; phone?: string },
+): Promise<void> {
+  const payload: Record<string, string> = { rating, comment: comment.trim(), locale };
+  const trimmedName = contact?.name?.trim();
+  const trimmedPhone = contact?.phone?.trim();
+  if (trimmedName) payload.name = trimmedName;
+  if (trimmedPhone) payload.phone = trimmedPhone;
+
   const response = await fetch(`${publicUrl()}/feedback`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ rating, comment: comment.trim(), locale }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw new Error("Feedback could not be saved");
 }

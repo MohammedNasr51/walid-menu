@@ -294,7 +294,24 @@ describe("Phase B: analytics events, feedback, and dashboard insights", () => {
       .send({ rating: "awesome" });
     expect(invalidRating.status).toBe(400);
 
-    // PII fields rejected by strict schema
+    // Optional name & phone accepted for follow-up on issues, while unknown fields like email remain rejected
+    const withContact = await request(app)
+      .post("/api/public/waleed-eltantawy/feedback")
+      .send({
+        rating: "worse",
+        comment: "الموقع بطيء على موبايلي",
+        name: "أحمد محمود",
+        phone: "01012345678",
+        locale: "ar",
+      });
+    expect(withContact.status).toBe(201);
+
+    const invalidPhone = await request(app)
+      .post("/api/public/waleed-eltantawy/feedback")
+      .send({ rating: "worse", phone: "abc" });
+    expect(invalidPhone.status).toBe(400);
+
+    // Unknown fields like email rejected by strict schema
     const piiFeedback = await request(app)
       .post("/api/public/waleed-eltantawy/feedback")
       .send({ rating: "better", email: "user@example.com" });

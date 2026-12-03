@@ -150,7 +150,20 @@ describe("local cart", () => {
     const products = [product(), product({ _id: "p2", salesUnit: "piece", basePrice: 100 })];
     expect(reconcileCart([{ ...packed[0], note: "extra nuts" }], products, [offer()]).lines).toHaveLength(1);
     expect(reconcileCart(packed, products, []).lines).toEqual([]);
-    expect(reconcileCart(packed, products, [], "en").issues[0]).toContain("has changed or ended");
+    const enResult = reconcileCart(packed, products, [], "en");
+    expect(enResult.issues[0]).toContain("Morning offer");
+    expect(enResult.issues[0]).toContain("has changed or ended");
+    expect(enResult.issues[0]).not.toContain("o1");
+
+    const arResult = reconcileCart(packed, products, [], "ar");
+    expect(arResult.issues[0]).toContain("عرض الصباح");
+    expect(arResult.issues[0]).not.toContain("o1");
+
+    // Even a legacy stored cart line without offerTitle never leaks the raw MongoDB ObjectId
+    const legacyPacked = [{ ...packed[0], offerId: "6b0a5e64656955425b30fc2b", productId: "6b0a5e64656955425b30fc2b", offerTitle: undefined }];
+    const legacyAr = reconcileCart(legacyPacked, products, [], "ar");
+    expect(legacyAr.issues[0]).not.toContain("6b0a5e64656955425b30fc2b");
+    expect(legacyAr.issues[0]).toContain("العروض");
   });
 
   it("renews checkout attempt when an offer price changes", () => {

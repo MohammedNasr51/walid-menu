@@ -260,6 +260,8 @@ export const Feedback = mongoose.model(
       ...base,
       rating: { type: String, enum: ["better", "same", "worse"], required: true },
       comment: { type: String, default: "", maxlength: 500 },
+      contactName: { type: String, default: "", maxlength: 100 },
+      contactPhone: { type: String, default: "", maxlength: 30 },
       locale: { type: String, enum: ["ar", "en"], default: "ar" },
     },
     { timestamps: true },

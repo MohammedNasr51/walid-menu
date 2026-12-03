@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa6";
-import { LuShoppingBag as ShoppingBag, LuSparkles as Sparkles, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
+import {
+  LuShoppingBag as ShoppingBag,
+  LuSparkles as Sparkles,
+  LuTrash2 as Trash2,
+  LuTriangleAlert as AlertTriangle,
+  LuX as X,
+} from "react-icons/lu";
 import {
   buildOrderPayload,
   cartLinePrice,
@@ -31,6 +37,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const ar = language === "ar";
   const change = (next: CartLine[]) => { onChange(next); setError(""); };
   const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
+  const validLineIds = new Set(validLines.map((line) => line.id));
 
   useEffect(() => {
     if (!open) return;
@@ -62,17 +69,35 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
     <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
       <div className="cart-head"><h2><ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}</h2><button onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button></div>
-      {issues.length > 0 && <div className="cart-warning">{ar ? "تغيرت بعض الأصناف. راجع السلة قبل الطلب." : "Some items changed. Review your cart before ordering."}<ul>{issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul><button onClick={() => change(validLines)}>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</button></div>}
+      {issues.length > 0 && (
+        <div className="cart-warning" role="alert">
+          <div className="cart-warning-head">
+            <span className="cart-warning-icon" aria-hidden="true"><AlertTriangle /></span>
+            <div className="cart-warning-copy">
+              <strong>{ar ? "تحتاج السلة إلى مراجعة" : "Your cart needs attention"}</strong>
+              <p>{ar ? "تغيّرت بعض الأصناف أو العروض منذ إضافتها. أزل الأصناف غير المتاحة للمتابعة." : "Some items or offers changed since you added them. Remove unavailable items to continue."}</p>
+            </div>
+          </div>
+          <ul className="cart-warning-list">
+            {issues.map((issue, index) => <li key={index}>{issue}</li>)}
+          </ul>
+          <button type="button" className="cart-warning-action" onClick={() => change(validLines)}>
+            <Trash2 aria-hidden="true" />
+            <span>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</span>
+          </button>
+        </div>
+      )}
       {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
       <div className="cart-lines">{lines.map((line) => {
         if (isPackedOfferLine(line)) {
           const offer = offers.find((item) => item._id === line.offerId);
-          const offerTitle = t(offer?.title) || (ar ? "عرض خاص" : "Special offer");
+          const offerTitle = t(offer?.title) || t(line.offerTitle) || (ar ? "عرض خاص" : "Special offer");
           const offerBadge = t(offer?.badge) || (ar ? "عرض خاص" : "Special offer");
           const offerImage = offer?.image || "";
           const totalPrice = offer ? round2(offer.offerTotal * line.quantity) : 0;
           const regularPrice = offer ? round2(offer.regularTotal * line.quantity) : 0;
-          return <article key={line.id} className="cart-offer-card">
+          const offerValid = validLineIds.has(line.id);
+          return <article key={line.id} className={`cart-offer-card${offerValid ? "" : " cart-line-unavailable"}`}>
             <div className="cart-line-top">
               <div className="cart-product-image">{offerImage ? <img src={offerImage} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
               <div className="cart-line-info">
@@ -80,12 +105,14 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   <strong>{offerTitle}</strong>
                   <button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف العرض ${offerTitle}` : `Remove offer ${offerTitle}`}><Trash2 aria-hidden="true" /></button>
                 </div>
-                <small className="cart-offer-label">{offerBadge}</small>
+                <small className={`cart-offer-label${offerValid ? "" : " unavailable"}`}>
+                  {offerValid ? offerBadge : (ar ? "لم يعد متاحًا" : "No longer available")}
+                </small>
                 <div className="cart-offer-contents">
                   {line.offerItems!.map((item, idx) => {
                     const prod = products.find((p) => p._id === item.productId);
                     const offerItemMeta = offer?.items[idx];
-                    const itemName = t(prod?.name) || t(offerItemMeta?.productName) || item.productId;
+                    const itemName = t(prod?.name) || t(offerItemMeta?.productName) || (ar ? "صنف" : "Item");
                     const itemUnit = prod?.salesUnit || offerItemMeta?.salesUnit || "piece";
                     const scaledQty = round2(item.quantity * line.quantity);
                     const unitLabel = itemUnit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : scaledQty === 1 ? "piece" : "pieces");
@@ -93,27 +120,48 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   })}
                 </div>
                 <div className="cart-offer-price-row">
-                  {offer && offer.discountAmount > 0 && <del>{formatMoney(regularPrice, language)}</del>}
-                  <b>{formatMoney(totalPrice, language)}</b>
+                  {offer ? (
+                    <>
+                      {offer.discountAmount > 0 && <del>{formatMoney(regularPrice, language)}</del>}
+                      <b>{formatMoney(totalPrice, language)}</b>
+                    </>
+                  ) : (
+                    <span className="cart-unavailable-price">{ar ? "العرض منتهي أو تم تعديله" : "Offer ended or updated"}</span>
+                  )}
                 </div>
               </div>
             </div>
-            <div className="cart-quantity-row">
-              <span>{ar ? "عدد العروض" : "Offer quantity"}</span>
-              <QuantityStepper
-                value={line.quantity}
-                unit="piece"
-                max={maxOfferQuantity(line.offerItems!)}
-                language={language}
-                onChange={(quantity) => change(updateOfferQuantity(lines, line.id, quantity))}
-              />
-            </div>
-            <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+            {offerValid && (
+              <>
+                <div className="cart-quantity-row">
+                  <span>{ar ? "عدد العروض" : "Offer quantity"}</span>
+                  <QuantityStepper
+                    value={line.quantity}
+                    unit="piece"
+                    max={maxOfferQuantity(line.offerItems!)}
+                    language={language}
+                    onChange={(quantity) => change(updateOfferQuantity(lines, line.id, quantity))}
+                  />
+                </div>
+                <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+              </>
+            )}
           </article>;
         }
 
         const product = products.find((item) => item._id === line.productId);
-        if (!product) return <article key={line.id}><p>{ar ? "صنف لم يعد متاحًا" : "Item no longer available"}</p><button onClick={() => change(removeCartLine(lines, line.id))}>{ar ? "حذف" : "Remove"}</button></article>;
+        if (!product) {
+          const fallbackName = t(line.productName) || (ar ? "صنف غير متاح" : "Unavailable item");
+          return (
+            <article key={line.id} className="cart-line-unavailable">
+              <div className="cart-line-title">
+                <strong>{fallbackName}</strong>
+                <button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف ${fallbackName}` : `Remove ${fallbackName}`}><Trash2 aria-hidden="true" /></button>
+              </div>
+              <small className="cart-offer-label unavailable">{ar ? "لم يعد متاحًا في المنيو" : "No longer available on the menu"}</small>
+            </article>
+          );
+        }
         const unit = product.salesUnit || "piece";
         const groups = [...(product.variantGroups || []), ...(product.extraGroups || [])];
         return <article key={line.id}>
@@ -131,7 +179,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
       })}</div>
       <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
         {!whatsapp && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
-        {error && <div role="alert" className="cart-error">{error}</div>}
+        {error && <div role="alert" className="cart-error"><AlertTriangle aria-hidden="true" /><span>{error}</span></div>}
         <button className="order-add" disabled={pending || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</button>
         <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>
       </div>

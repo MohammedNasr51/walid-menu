@@ -9,6 +9,7 @@ import {
   type AuditEntity,
 } from "../audit.ts";
 import { env } from "../config.ts";
+import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
 import { Branding, Category, Location, MenuPublication, Product } from "../models.ts";
@@ -60,6 +61,11 @@ dashboardRouter.patch("/branding", asyncHandler(async (request: AuthenticatedReq
     { tenantId: user.tenantId }, { $set: data }, { new: true, runValidators: true },
   );
   const afterDoc = branding && typeof (branding as any).toObject === "function" ? (branding as any).toObject() : branding;
+  const previousLogo = (beforeDoc as any)?.logo;
+  const nextLogo = (afterDoc as any)?.logo;
+  if (previousLogo && previousLogo !== nextLogo) {
+    await cleanupUnusedTenantImage({ tenantId: user.tenantId, imageUrl: previousLogo });
+  }
   const diff = diffAuditFields(beforeDoc as any, afterDoc as any, ENTITY_AUDIT_FIELDS.branding);
   await recordAudit({
     user,
@@ -142,6 +148,17 @@ for (const [path, config] of Object.entries(resources)) {
     if (!document) return void response.status(404).json({ message: "Not found" });
 
     const afterDoc = typeof document.toObject === "function" ? document.toObject() : document;
+    if (path === "products") {
+      const previousImage = (beforeDoc as any)?.image;
+      const nextImage = (afterDoc as any)?.image;
+      if (previousImage && previousImage !== nextImage) {
+        await cleanupUnusedTenantImage({
+          tenantId: user.tenantId,
+          imageUrl: previousImage,
+          excludeProductId: document._id,
+        });
+      }
+    }
     const diff = diffAuditFields(beforeDoc as any, afterDoc, config.fields);
     await recordAudit({
       user,
@@ -169,6 +186,19 @@ for (const [path, config] of Object.entries(resources)) {
     if (!document) return void response.status(404).json({ message: "Not found" });
 
     const afterDoc = typeof document.toObject === "function" ? document.toObject() : document;
+    if (path === "products" && (beforeDoc as any)?.image) {
+      const deletedFromR2 = await cleanupUnusedTenantImage({
+        tenantId: user.tenantId,
+        imageUrl: (beforeDoc as any).image,
+        excludeProductId: document._id,
+      });
+      if (deletedFromR2) {
+        await Product.findOneAndUpdate(
+          { _id: document._id, tenantId: user.tenantId },
+          { $set: { image: "" } },
+        );
+      }
+    }
     const diff = diffAuditFields(beforeDoc as any, afterDoc, config.fields);
     await recordAudit({
       user,

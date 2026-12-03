@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FaWhatsapp as MessageCircle } from "react-icons/fa6";
 import {
   LuChartColumn as BarChart3,
@@ -61,6 +61,8 @@ type Props = { user: User; page: PageId; onNavigate: (page: PageId) => void; chi
 
 export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const hambRef = useRef<HTMLButtonElement>(null);
   const logout = () => apiRequest("/auth/logout", { method: "POST" }).then(() => window.location.reload());
   const navigation = [
     ...baseNavigation,
@@ -68,14 +70,40 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
     ...accountNavigation,
   ];
 
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarOpen(false);
+    };
+    const onPointerDown = (event: PointerEvent | MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (asideRef.current?.contains(target)) return;
+      if (hambRef.current?.contains(target)) return;
+      setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [sidebarOpen]);
+
   return <div className="app" dir="rtl">
-    <aside className={sidebarOpen ? "open" : ""}>
-      <div className="brand"><img src="/logo.png" alt="وليد الطنطاوي" /><div><b>وليد الطنطاوي</b><small>إدارة المنيو</small></div><button onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X /></button></div>
-      <nav>{navigation.map(([id, label, Icon]) => <button className={page === id ? "active" : ""} onClick={() => { onNavigate(id); setSidebarOpen(false); }} key={id}><Icon />{label}</button>)}</nav>
-      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{roleLabel(user.role)}</small></div><button onClick={logout} aria-label="تسجيل الخروج"><LogOut /></button></div>
+    <div
+      className={`sidebar-backdrop${sidebarOpen ? " open" : ""}`}
+      aria-hidden="true"
+      onPointerDown={(event) => { event.preventDefault(); setSidebarOpen(false); }}
+      onClick={() => setSidebarOpen(false)}
+    />
+    <aside ref={asideRef} className={sidebarOpen ? "open" : ""}>
+      <div className="brand"><img src="/logo.png" alt="وليد الطنطاوي" /><div><b>وليد الطنطاوي</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X /></button></div>
+      <nav>{navigation.map(([id, label, Icon]) => <button type="button" className={page === id ? "active" : ""} onClick={() => { onNavigate(id); setSidebarOpen(false); }} key={id}><Icon />{label}</button>)}</nav>
+      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{roleLabel(user.role)}</small></div><button type="button" onClick={logout} aria-label="تسجيل الخروج"><LogOut /></button></div>
     </aside>
     <div className="content">
-      <header><button className="hamb" onClick={() => setSidebarOpen(true)} aria-label="فتح القائمة"><Menu /></button><div><small>مساء الخير،</small><b>{user.name}</b></div><a href={publicMenuUrl} target="_blank" rel="noreferrer">معاينة المنيو <ExternalLink /></a></header>
+      <header><button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu /></button><div><small>مساء الخير،</small><b>{user.name}</b></div><a href={publicMenuUrl} target="_blank" rel="noreferrer">معاينة المنيو <ExternalLink /></a></header>
       <main>{children}</main>
     </div>
   </div>;

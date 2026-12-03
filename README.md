@@ -13,8 +13,9 @@ The repository includes polished bilingual demo content and generated product ph
 - Arabic and English public menu with search across all categories, product options, and piece or kilogram quantities. Kilogram quantities accept up to two decimal places.
 - Local cart with preparation notes. Checkout saves an order before opening a prefilled WhatsApp conversation. A saved order or WhatsApp click is not a confirmed sale; staff confirm orders in the dashboard.
 - Dashboard staff accounts with owner/editor permissions and an owner-only audit log.
-- Anonymous menu usage events and digital-versus-paper feedback, with dashboard summaries. The feedback form does not request customer contact details.
-- Dashboard-managed offers with schedule, image, contents and discount. Active offers appear in a moving public banner and add their full bundle to the cart. The API validates and prices the offer again at checkout.
+- Anonymous menu usage events and digital-versus-paper feedback with optional customer name and phone number (for follow-up on issues) and dashboard summaries + charts.
+- Dashboard-managed offers with schedule, HD Cloudflare R2 image upload, contents and discount. Active offers appear in a moving public banner and add their full bundle to the cart. The API validates and prices the offer again at checkout.
+- Direct HD image uploads (up to 8 MB, magic-byte validated) stored in Cloudflare R2 across products, offers, and branding logo, with only public image URLs saved in MongoDB.
 
 ## Requirements
 
@@ -57,10 +58,11 @@ Set the real WhatsApp ordering number from the owner account before testing chec
 
 Dashboard requests never accept a trusted tenant ID from the browser. Authentication middleware resolves the user and every tenant-owned query includes that user's server-resolved `tenantId`. Public requests resolve the tenant by slug. Models include tenant-first compound indexes. Authentication uses a signed HTTP-only, SameSite cookie; production cookies are Secure. Login is rate limited and the API uses Helmet, restricted CORS, Zod validation, bcrypt, centralized errors, audit logs, and soft deletion.
 
-The prototype uses URL-based image abstraction and a local branded placeholder treatment. Real product photography can later be connected through Cloudinary or another image service without changing the menu data shape.
+Images uploaded from the dashboard (Products, Offers, Branding Logo) are validated by MIME type and binary magic bytes (up to 8 MB) and stored in **Cloudflare R2**, while MongoDB stores only the public image URLs. See `api-server/.env.example` for the `CF_*` environment variables.
 
 ## Production notes
 
-Set a strong `JWT_SECRET`, configure exact production `CLIENT_ORIGINS`, use MongoDB Atlas with backups, serve all apps over HTTPS, and replace demo data before deployment. Google Fonts are loaded remotely; self-host them when offline guarantees are required.
+Set a strong `JWT_SECRET`, configure exact production `CLIENT_ORIGINS` (HTTPS, no trailing slashes), configure Cloudflare R2 (`CF_ACCOUNT_ID`, `CF_R2_BUCKET`, `CF_R2_PUBLIC_URL`, `CF_R2_API_TOKEN`), use MongoDB Atlas with backups, serve all apps over HTTPS, and replace demo data before deployment. Google Fonts are loaded remotely; self-host them when offline guarantees are required.
 
-For the prepared Vercel + Deno Deploy flow, required environment variables, MongoDB Atlas setup, and the demo safety checklist, see [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+- For the prepared Vercel + Deno Deploy flow, required environment variables, MongoDB Atlas setup, and the demo safety checklist, see [`DEPLOYMENT.md`](./DEPLOYMENT.md).
+- For the complete up-to-date architecture, live deployment details, Cloudflare R2 setup, and agent continuation handoff, see [`docs/antigravity-final-handoff.md`](./docs/antigravity-final-handoff.md).

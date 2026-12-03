@@ -76,6 +76,8 @@ export type FeedbackData = {
     _id: string;
     rating: "better" | "same" | "worse";
     comment: string;
+    contactName?: string;
+    contactPhone?: string;
     locale: "ar" | "en";
     createdAt: string | null;
   }>;

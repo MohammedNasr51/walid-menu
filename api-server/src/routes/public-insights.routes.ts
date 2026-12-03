@@ -25,6 +25,8 @@ const publicEventSchema = z.object({
 const publicFeedbackSchema = z.object({
   rating: z.enum(FEEDBACK_RATINGS),
   comment: z.string().max(500).optional(),
+  name: z.string().max(100).optional(),
+  phone: z.string().max(30).optional(),
   locale: z.enum(["ar", "en"]).default("ar"),
 }).strict();
 
@@ -119,11 +121,26 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
     const cleanedComment = typeof parsed.comment === "string"
       ? parsed.comment.replace(/[<>]/g, "").trim()
       : "";
+    const cleanedName = typeof parsed.name === "string"
+      ? parsed.name.replace(/[<>]/g, "").trim()
+      : "";
+    const cleanedPhone = typeof parsed.phone === "string"
+      ? parsed.phone.replace(/[<>]/g, "").trim()
+      : "";
+
+    if (cleanedPhone) {
+      const digitsOnly = cleanedPhone.replace(/[^\d]/g, "");
+      if (!/^[\d+\-\s()]+$/.test(cleanedPhone) || digitsOnly.length < 6 || digitsOnly.length > 20) {
+        return void response.status(400).json({ message: "Invalid phone number" });
+      }
+    }
 
     const created = await Feedback.create({
       tenantId: tenant._id,
       rating: parsed.rating,
       comment: cleanedComment,
+      contactName: cleanedName,
+      contactPhone: cleanedPhone,
       locale: parsed.locale,
     });
 

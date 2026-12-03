@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LuCheck as Check, LuCircleAlert as AlertCircle, LuPlus as Plus, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
+import { ImageUploadField } from "./ImageUploadField";
 import type { ResourceItem, ResourceType } from "../types";
 
 type Props = { type: ResourceType; item?: ResourceItem; onClose: () => void };
@@ -34,6 +35,8 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const [extraChoices, setExtraChoices] = useState<OptionChoiceDraft[]>(
     existingExtras.length ? existingExtras : [{ name: { ar: "", en: "" }, priceDelta: 0 }],
   );
+  const [productImage, setProductImage] = useState(item?.image || "");
+  const [imageUploading, setImageUploading] = useState(false);
   const [validationError, setValidationError] = useState("");
   const effectiveDiscountValue = discountType === "percentage"
     ? Math.min(discountValue, 100)
@@ -165,9 +168,9 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       }
     }
 
-    const image = String(form.get("image") || "").trim();
-    if (image && !image.startsWith("/") && !/^https?:\/\//i.test(image) && !/^data:image\//i.test(image)) {
-      setValidationError("رابط صورة المنتج غير صحيح. يجب أن يبدأ بـ https:// أو / أو اتركه فارغًا.");
+    const image = productImage.trim();
+    if (imageUploading) {
+      setValidationError("يرجى الانتظار حتى يكتمل رفع صورة المنتج.");
       return;
     }
 
@@ -242,7 +245,15 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       {type === "products" && <>
         <label>وحدة البيع<select name="salesUnit" defaultValue={item?.salesUnit || "piece"}><option value="piece">بالقطعة</option><option value="kg">بالكيلو (يمكن طلب ربع أو نصف كيلو)</option></select></label>
         <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" value={calculatedPrice} onChange={(event) => setPrice(Number(event.target.value))} readOnly={hasDiscount} required /></label></div>
-        <label>رابط صورة المنتج<input name="image" dir="ltr" defaultValue={item?.image} placeholder="/products/desserts.jpg أو https://..." /></label>
+        <ImageUploadField
+          label="صورة المنتج (عالية الدقة)"
+          folder="products"
+          value={productImage}
+          onChange={(url) => { setValidationError(""); setProductImage(url); }}
+          onUploadingChange={setImageUploading}
+          previewShape="square"
+          hint="ارفع صورة واضحة للمنتج (JPG أو PNG أو WebP أو AVIF، بحد أقصى 8 ميجابايت)"
+        />
         <div className="option-switches">
           <label className="check-field"><input name="featured" type="checkbox" defaultChecked={item?.featured} /> منتج مميز</label>
           <label className="check-field"><input type="checkbox" checked={hasDiscount} onChange={(event) => { const enabled = event.target.checked; if (enabled && oldPrice <= 0) setOldPrice(price); if (!enabled) setPrice(calculatedPrice); setHasDiscount(enabled); }} /> إضافة خصم</label>
@@ -276,7 +287,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       {type === "locations" && <><label>الهاتف<input name="phone" defaultValue={item?.phone} required /></label><div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div></>}
       <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
       {displayedError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{displayedError}</span></div>}
-      <button className="primary submit-button" disabled={save.isPending}>{save.isPending ? "جاري الحفظ…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
+      <button className="primary submit-button" disabled={save.isPending || imageUploading}>{save.isPending ? "جاري الحفظ…" : imageUploading ? "بانتظار اكتمال رفع الصورة…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
     </form>
   </div>;
 }

@@ -1,0 +1,71 @@
+import express, { Router } from "express";
+import { asyncHandler } from "../middleware/async-handler.ts";
+import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { ImageUploadError, uploadImageToCloudflare, type UploadFolder } from "../cloudflare-storage.ts";
+import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
+import type { AuthenticatedRequest } from "../types.ts";
+
+const ALLOWED_FOLDERS = new Set<UploadFolder>(["products", "offers", "branding"]);
+
+export const dashboardUploadRouter = Router();
+
+dashboardUploadRouter.post(
+  "/uploads/image",
+  requireAuth,
+  requirePasswordReady,
+  express.raw({
+    type: () => true,
+    limit: "9mb",
+  }),
+  asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const rawFolder = String(request.query.folder || "products").trim().toLowerCase();
+    const folder: UploadFolder = ALLOWED_FOLDERS.has(rawFolder as UploadFolder)
+      ? (rawFolder as UploadFolder)
+      : "products";
+
+    const rawBody = request.body;
+    const buffer =
+      rawBody instanceof Uint8Array
+        ? rawBody
+        : Buffer.isBuffer(rawBody)
+          ? rawBody
+          : new Uint8Array(0);
+
+    try {
+      const uploaded = await uploadImageToCloudflare({
+        tenantId: String(request.user!.tenantId),
+        folder,
+        buffer,
+        declaredContentType: request.headers["content-type"],
+      });
+      response.status(201).json(uploaded);
+    } catch (error) {
+      if (error instanceof ImageUploadError) {
+        return void response.status(error.status).json({ message: error.message });
+      }
+      throw error;
+    }
+  }),
+);
+
+dashboardUploadRouter.delete(
+  "/uploads/image",
+  requireAuth,
+  requirePasswordReady,
+  asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const imageUrl = typeof request.body?.url === "string"
+      ? request.body.url
+      : typeof request.query.url === "string"
+        ? request.query.url
+        : "";
+    if (!imageUrl.trim()) {
+      return void response.status(400).json({ message: "Image URL is required" });
+    }
+
+    const deleted = await cleanupUnusedTenantImage({
+      tenantId: request.user!.tenantId,
+      imageUrl,
+    });
+    response.json({ deleted });
+  }),
+);

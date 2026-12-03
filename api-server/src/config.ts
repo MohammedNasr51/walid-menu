@@ -1,3 +1,5 @@
+export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB for HD product & offer photography
+
 export const env = {
   port: Number(process.env.PORT || 4000),
   mongoUri: process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/waleed_menu",
@@ -6,6 +8,11 @@ export const env = {
   publicMenuUrl: process.env.PUBLIC_MENU_URL || "http://localhost:5173/waleed-eltantawy",
   isProduction: process.env.NODE_ENV === "production",
   cookieSameSite: (process.env.COOKIE_SAME_SITE || (process.env.NODE_ENV === "production" ? "none" : "lax")) as "lax" | "none" | "strict",
+  cfAccountId: (process.env.CF_ACCOUNT_ID || "").trim(),
+  cfR2Bucket: (process.env.CF_R2_BUCKET || "").trim(),
+  cfR2ApiToken: (process.env.CF_R2_API_TOKEN || process.env.CF_API_TOKEN || "").trim(),
+  cfR2PublicUrl: (process.env.CF_R2_PUBLIC_URL || "").trim().replace(/\/+$/, ""),
+  cfImagesApiToken: (process.env.CF_IMAGES_API_TOKEN || "").trim(),
 };
 
 export function validateProductionEnvironment() {

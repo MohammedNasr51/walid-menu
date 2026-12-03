@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { diffAuditFields, ENTITY_AUDIT_FIELDS, pickAuditFields, recordAudit } from "../audit.ts";
+import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
 import { Offer, Product } from "../models.ts";
@@ -399,6 +400,16 @@ dashboardOfferRouter.patch("/offers/:id", asyncHandler(async (request: Authentic
     return void response.status(404).json({ message: "Offer not found" });
   }
 
+  const previousOfferImage = (beforeDoc as any)?.image;
+  const nextOfferImage = (updated as any)?.image;
+  if (previousOfferImage && previousOfferImage !== nextOfferImage) {
+    await cleanupUnusedTenantImage({
+      tenantId: user.tenantId,
+      imageUrl: previousOfferImage,
+      excludeOfferId: updated._id,
+    });
+  }
+
   const diff = diffAuditFields(beforeDoc as any, updated as any, ENTITY_AUDIT_FIELDS.offer);
   await recordAudit({
     user,
@@ -423,6 +434,14 @@ dashboardOfferRouter.delete("/offers/:id", asyncHandler(async (request: Authenti
   const deleted = await Offer.findOneAndDelete({ _id: offerId, tenantId: user.tenantId }).lean();
   if (!deleted) {
     return void response.status(404).json({ message: "Offer not found" });
+  }
+
+  if ((deleted as any)?.image) {
+    await cleanupUnusedTenantImage({
+      tenantId: user.tenantId,
+      imageUrl: (deleted as any).image,
+      excludeOfferId: deleted._id,
+    });
   }
 
   await recordAudit({

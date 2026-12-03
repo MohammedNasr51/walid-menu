@@ -54,4 +54,20 @@ describe("ProductModal extras trigger", () => {
     expect(html).toContain("aria-expanded=\"false\"");
     expect(html).not.toContain("صوص شوكولاتة");
   });
+
+  it("spotlights the HD product photo with a full-photo zoom button and discount badge", () => {
+    const html = renderToStaticMarkup(
+      <ProductModal
+        product={{ ...productWithExtras, image: "https://cdn.example.com/kunafa-hd.webp", oldPrice: 100 }}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onClose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    expect(html).toContain("modal-art has-photo");
+    expect(html).toContain("modal-zoom-btn");
+    expect(html).toContain("عرض كاملة");
+    expect(html).toContain("-20%");
+  });
 });

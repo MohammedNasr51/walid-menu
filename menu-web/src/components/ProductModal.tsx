@@ -3,6 +3,7 @@ import {
   LuCheck as Check,
   LuChevronDown as ChevronDown,
   LuCirclePlus as CirclePlus,
+  LuMaximize2 as Maximize2,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
   LuX as X,
@@ -27,8 +28,14 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
   const [extrasOpen, setExtrasOpen] = useState(() => extraGroups.some((group) => group.required));
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const ar = language === "ar";
   const unit = product.salesUnit || "piece";
+  const productTitle = t(product.name);
+  const hasDiscount = Boolean(product.oldPrice && product.oldPrice > product.basePrice);
+  const discountPercent = hasDiscount && product.oldPrice
+    ? Math.round(((product.oldPrice - product.basePrice) / product.oldPrice) * 100)
+    : 0;
   const priceDelta = choices.reduce(
     (sum, selection) =>
       sum + selection.choiceIndexes.reduce((part, index) => part + (groups[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0),
@@ -51,7 +58,11 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
   const text = getCopy(language);
 
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (lightboxOpen) setLightboxOpen(false);
+      else onClose();
+    };
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     document.addEventListener("keydown", closeOnEscape);
@@ -62,7 +73,7 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
     };
-  }, [onClose]);
+  }, [onClose, lightboxOpen]);
 
   const toggleChoice = (groupIndex: number, choiceIndex: number, type: "single" | "multi") => {
     setChoices((current) =>
@@ -91,8 +102,32 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
         <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
-        <div className="modal-art">
-          {product.image ? <img src={product.image} alt="" /> : <Sparkles aria-hidden="true" />}
+        <div className={`modal-art${product.image ? " has-photo" : ""}`}>
+          {product.image ? (
+            <>
+              <img
+                src={product.image}
+                alt={productTitle}
+                decoding="async"
+                fetchPriority="high"
+                onClick={() => setLightboxOpen(true)}
+              />
+              <button
+                type="button"
+                className="modal-zoom-btn"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={ar ? "تكبير صورة المنتج" : "View full product photo"}
+              >
+                <Maximize2 aria-hidden="true" />
+                <span>{ar ? "عرض كاملة" : "Full photo"}</span>
+              </button>
+            </>
+          ) : (
+            <Sparkles aria-hidden="true" />
+          )}
+          {hasDiscount && discountPercent > 0 && (
+            <span className="modal-discount-badge">-{discountPercent}%</span>
+          )}
           {!product.available && <span className="modal-unavailable">{text.unavailable}</span>}
         </div>
         <div className="modal-body">
@@ -211,6 +246,7 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
                 onAdd({
                   id: crypto.randomUUID(),
                   productId: product._id,
+                  productName: { ar: product.name.ar || "", en: product.name.en || "" },
                   quantity,
                   choices: choices.filter((selection) => selection.choiceIndexes.length),
                   note: note.trim(),
@@ -224,6 +260,28 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
           </div>
         </div>
       </div>
+      {lightboxOpen && product.image && (
+        <div
+          className="photo-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={productTitle}
+          onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
+        >
+          <button
+            type="button"
+            className="photo-lightbox-close"
+            onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
+            aria-label={text.close}
+          >
+            <X />
+          </button>
+          <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
+            <img src={product.image} alt={productTitle} />
+            <figcaption>{productTitle}</figcaption>
+          </figure>
+        </div>
+      )}
     </div>
   );
 }

@@ -257,6 +257,8 @@ dashboardInsightsRouter.get("/feedback", asyncHandler(async (request: Authentica
     _id: string;
     rating: "better" | "same" | "worse";
     comment: string;
+    contactName: string;
+    contactPhone: string;
     locale: "ar" | "en";
     createdAt: unknown;
   }> = [];
@@ -267,11 +269,15 @@ dashboardInsightsRouter.get("/feedback", asyncHandler(async (request: Authentica
     else if (entry.rating === "worse") counts.worse += 1;
 
     const comment = typeof entry.comment === "string" ? entry.comment.trim() : "";
-    if (comment && recentComments.length < query.limit) {
+    const contactName = typeof entry.contactName === "string" ? entry.contactName.trim() : "";
+    const contactPhone = typeof entry.contactPhone === "string" ? entry.contactPhone.trim() : "";
+    if ((comment || contactName || contactPhone) && recentComments.length < query.limit) {
       recentComments.push({
         _id: String(entry._id),
         rating: entry.rating,
         comment,
+        contactName,
+        contactPhone,
         locale: entry.locale === "en" ? "en" : "ar",
         createdAt: entry.createdAt ?? null,
       });

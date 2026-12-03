@@ -22,6 +22,8 @@ describe("public offers banner", () => {
     expect(html).toContain("Add offer to cart");
     expect(html).toContain("175");
     expect(html).toContain('src="/offer.jpg"');
+    expect(html).toContain("offer-zoom-btn");
+    expect(html).toContain("Full photo");
   });
 
   it("renders a Swiper slider with navigation controls when multiple offers exist", () => {

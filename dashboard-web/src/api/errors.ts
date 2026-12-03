@@ -167,8 +167,23 @@ function translateExactOrPatternMessage(raw: string): string | null {
   if (lower.includes("only one choice may be selected")) {
     return "يمكن اختيار خيار واحد فقط في هذه المجموعة.";
   }
+  if (lower.includes("cloudflare image storage is not configured")) {
+    return "خدمة تخزين الصور (Cloudflare R2) غير مُعدّة على الخادم بعد. يرجى إضافة بيانات R2 في إعدادات الخادم.";
+  }
+  if (lower.includes("cloudflare r2 upload failed") || lower.includes("cloudflare images upload failed")) {
+    return "تعذر رفع الصورة إلى Cloudflare R2 حاليًا. يرجى المحاولة مرة أخرى بعد لحظات.";
+  }
+  if (lower.includes("image size must be")) {
+    return "حجم الصورة كبير جدًا؛ الحد الأقصى المسموح به هو 8 ميجابايت.";
+  }
+  if (lower.includes("unsupported image format") || lower.includes("invalid image file")) {
+    return "صيغة الصورة غير مدعومة أو الملف تالف. اختر صورة صالحة بصيغة JPG أو PNG أو WebP أو AVIF.";
+  }
+  if (lower.includes("image file is empty")) {
+    return "ملف الصورة المختار فارغ. يرجى اختيار صورة أخرى.";
+  }
   if (lower.includes("image must be") || lower.includes("data:image")) {
-    return "صورة العرض أو الرابط غير صالح. ارفع صورة PNG/JPG/WebP بحجم أقصى 1.5 ميجابايت أو أدخل رابطًا يبدأ بـ https:// أو /.";
+    return "صورة العرض أو المنتج غير صالحة. يرجى رفع صورة JPG أو PNG أو WebP أو AVIF بحجم أقصى 8 ميجابايت.";
   }
 
   // Not found / invalid IDs

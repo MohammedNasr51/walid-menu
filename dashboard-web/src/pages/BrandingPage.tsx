@@ -1,8 +1,9 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LuCircleAlert as AlertCircle, LuCircleCheck as CheckCircle2, LuImageUp as ImageUp, LuSparkles as Sparkles } from "react-icons/lu";
+import { LuCircleAlert as AlertCircle, LuCircleCheck as CheckCircle2, LuSparkles as Sparkles } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
+import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { LocalizedText } from "../types";
 
@@ -30,7 +31,7 @@ export function BrandingPage() {
   const queryClient = useQueryClient();
   const query = useQuery<Branding>({ queryKey: ["branding"], queryFn: () => apiRequest("/dashboard/branding") });
   const [branding, setBranding] = useState<Branding>(defaultBranding);
-  const [fileError, setFileError] = useState("");
+  const [logoUploading, setLogoUploading] = useState(false);
   const [validationError, setValidationError] = useState("");
   const save = useMutation({
     mutationFn: (body: Branding) => apiRequest<Branding>("/dashboard/branding", { method: "PATCH", body: JSON.stringify(body) }),
@@ -55,18 +56,9 @@ export function BrandingPage() {
     setBranding((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   };
 
-  const chooseLogo = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return setFileError("الملف المختار ليس صورة. يرجى اختيار صورة بصيغة PNG أو JPG أو WebP.");
-    if (file.size > 1_500_000) return setFileError("حجم صورة الشعار كبير جدًا؛ يجب ألا يتجاوز 1.5 ميجابايت.");
-    const reader = new FileReader();
-    reader.onload = () => { setFileError(""); update("logo", String(reader.result)); };
-    reader.readAsDataURL(file);
-  };
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (logoUploading) return;
     setValidationError("");
     if (!branding.businessName.ar.trim()) {
       setValidationError("يرجى إدخال اسم النشاط بالعربية.");
@@ -88,9 +80,16 @@ export function BrandingPage() {
       <div className="two"><label>الشعار التعريفي بالعربية<input value={branding.slogan.ar} onChange={(event) => updateText("slogan", "ar", event.target.value)} /></label><label>English slogan<input dir="ltr" value={branding.slogan.en} onChange={(event) => updateText("slogan", "en", event.target.value)} /></label></div>
 
       <h3>الشعار والألوان</h3>
-      <div className="logo-field"><img src={branding.logo || "/logo.png"} alt="معاينة الشعار" /><div><label className="upload-button"><ImageUp /> اختيار صورة<input type="file" accept="image/*" onChange={chooseLogo} /></label><small>PNG أو JPG أو WebP، بحد أقصى 1.5 ميجابايت</small></div></div>
-      {fileError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{fileError}</span></div>}
-      <label>رابط الشعار أو مساره<input dir="ltr" value={branding.logo} onChange={(event) => update("logo", event.target.value)} placeholder="/logo.png" /></label>
+      <ImageUploadField
+        label="شعار النشاط"
+        folder="branding"
+        value={branding.logo}
+        onChange={(url) => update("logo", url || "/logo.png")}
+        onUploadingChange={setLogoUploading}
+        allowRemove={false}
+        previewShape="circle"
+        hint="ارفع شعارًا بدقة عالية (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
+      />
       <div className="three color-fields"><label>اللون الرئيسي<input type="color" value={branding.primaryColor} onChange={(event) => update("primaryColor", event.target.value)} /><small>{branding.primaryColor}</small></label><label>اللون المساعد<input type="color" value={branding.secondaryColor} onChange={(event) => update("secondaryColor", event.target.value)} /><small>{branding.secondaryColor}</small></label><label>لون الخلفية<input type="color" value={branding.backgroundColor} onChange={(event) => update("backgroundColor", event.target.value)} /><small>{branding.backgroundColor}</small></label></div>
 
       <h3>أسلوب العرض</h3>
@@ -99,7 +98,7 @@ export function BrandingPage() {
       <label className="check-field identity-check"><input type="checkbox" checked={branding.showProductImages} onChange={(event) => update("showProductImages", event.target.checked)} /> عرض صور المنتجات</label>
       {save.isSuccess && <div className="status-message success"><CheckCircle2 /> تم حفظ إعدادات الهوية بنجاح.</div>}
       {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
-      <button className="primary identity-save" disabled={save.isPending}>{save.isPending ? "جاري الحفظ…" : "حفظ التغييرات"}</button>
+      <button className="primary identity-save" disabled={save.isPending || logoUploading}>{save.isPending ? "جاري الحفظ…" : logoUploading ? "بانتظار اكتمال رفع الشعار…" : "حفظ التغييرات"}</button>
     </form>
 
     <div className="preview"><span>معاينة حية</span><div className={`identity-preview card-${branding.cardStyle}`} style={{ background: branding.backgroundColor, fontFamily: previewFont }}>

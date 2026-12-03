@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LuMinus as Minus, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp } from "react-icons/lu";
+import { LuMinus as Minus, LuPhone as Phone, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuUser as UserIcon } from "react-icons/lu";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
@@ -59,7 +59,7 @@ export function FeedbackPage() {
   return <>
     <PageTitle eyebrow="تقييم التجربة" title="آراء العملاء في المنيو الإلكتروني" />
     <p className="orders-explain">
-      ملخص تقييمات العملاء لتجربة المنيو الإلكتروني. تُجمع الآراء بشكل مجهول بالكامل دون حفظ أي بيانات شخصية للعميل.
+      ملخص تقييمات العملاء لتجربة المنيو الإلكتروني. تُجمع الآراء بشكل مجهول بالكامل، ولا يظهر الاسم أو رقم الهاتف إلا إذا اختار العميل تركهما للتواصل معه بخصوص مشكلة.
     </p>
 
     {query.isLoading && <Skeleton />}
@@ -181,7 +181,25 @@ export function FeedbackPage() {
                       {item.createdAt ? new Date(item.createdAt).toLocaleString("ar-EG") : ""}
                     </small>
                   </header>
-                  <p>{item.comment}</p>
+                  {item.comment && <p>{item.comment}</p>}
+                  {(item.contactName || item.contactPhone) && (
+                    <div className="feedback-contact-bar">
+                      {item.contactName && (
+                        <span className="feedback-contact-chip">
+                          <UserIcon aria-hidden="true" /> {item.contactName}
+                        </span>
+                      )}
+                      {item.contactPhone && (
+                        <a
+                          className="feedback-contact-chip phone"
+                          href={`tel:${item.contactPhone.replace(/\s+/g, "")}`}
+                          dir="ltr"
+                        >
+                          <Phone aria-hidden="true" /> {item.contactPhone}
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

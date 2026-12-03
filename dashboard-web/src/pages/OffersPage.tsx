@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LuArrowDown as ArrowDown,
@@ -6,7 +6,6 @@ import {
   LuCircleAlert as AlertCircle,
   LuPencil as Edit3,
   LuEye as Eye,
-  LuImageUp as ImageUp,
   LuPlus as Plus,
   LuShoppingBag as ShoppingBag,
   LuTrash2 as Trash2,
@@ -14,6 +13,7 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import type { DashboardOffer, OfferChoiceSelection, ResourceItem } from "../types";
 
@@ -90,27 +90,8 @@ export function OffersPage() {
   const [active, setActive] = useState(true);
   const [items, setItems] = useState<DraftOfferItem[]>([]);
   const [formError, setFormError] = useState("");
-  const [imageError, setImageError] = useState("");
+  const [imageUploading, setImageUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DashboardOffer | null>(null);
-
-  const chooseOfferImage = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
-      setImageError("اختر صورة بصيغة PNG أو JPG أو WebP أو GIF.");
-      return;
-    }
-    if (file.size > 1_500_000) {
-      setImageError("حجم الصورة يجب ألا يتجاوز 1.5 ميجابايت.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setImageError("");
-      setImage(String(reader.result || ""));
-    };
-    reader.readAsDataURL(file);
-  };
 
   const products = productsQuery.data ?? [];
   const productsById = useMemo(
@@ -434,37 +415,15 @@ export function OffersPage() {
           </label>
         </div>
 
-        <div className="offer-image-section">
-          <div className="offer-image-row">
-            {image ? (
-              <img src={image} alt="معاينة صورة العرض" className="offer-image-thumb" />
-            ) : (
-              <div className="offer-image-placeholder">بدون صورة</div>
-            )}
-            <div className="offer-image-controls">
-              <div className="offer-image-buttons">
-                <label className="upload-button">
-                  <ImageUp /> رفع صورة للعرض
-                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={chooseOfferImage} />
-                </label>
-                {image && (
-                  <button type="button" className="secondary small-button" onClick={() => setImage("")}>
-                    إزالة الصورة
-                  </button>
-                )}
-              </div>
-              <small>PNG أو JPG أو WebP بحد أقصى 1.5 ميجابايت — أو أدخل رابطًا أدناه:</small>
-              <input
-                dir="ltr"
-                value={image.startsWith("data:image/") ? "" : image}
-                onChange={(e) => { setImageError(""); setImage(e.target.value); }}
-                maxLength={500}
-                placeholder="/products/seasonal-offers.jpg أو https://..."
-              />
-            </div>
-          </div>
-          {imageError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{imageError}</span></div>}
-        </div>
+        <ImageUploadField
+          label="صورة العرض (عالية الدقة)"
+          folder="offers"
+          value={image}
+          onChange={(url) => { setFormError(""); setImage(url); }}
+          onUploadingChange={setImageUploading}
+          previewShape="wide"
+          hint="ارفع صورة عالية الجودة لبنر العرض (JPG أو PNG أو WebP أو AVIF، بحد أقصى 8 ميجابايت)"
+        />
 
         <div className="two">
           <label>نوع الخصم على العرض
@@ -607,8 +566,8 @@ export function OffersPage() {
         {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
 
         <div className="offer-form-actions">
-          <button className="primary" disabled={saveOffer.isPending}>
-            {saveOffer.isPending ? "جارٍ الحفظ..." : editingId ? "حفظ التعديلات" : "إنشاء العرض"}
+          <button className="primary" disabled={saveOffer.isPending || imageUploading}>
+            {saveOffer.isPending ? "جارٍ الحفظ..." : imageUploading ? "بانتظار اكتمال رفع الصورة…" : editingId ? "حفظ التعديلات" : "إنشاء العرض"}
           </button>
           {editingId && (
             <button type="button" className="secondary" onClick={resetForm}>إلغاء التعديل</button>

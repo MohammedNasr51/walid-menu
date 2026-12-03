@@ -58,4 +58,25 @@ describe("cart presentation", () => {
     expect(html).toContain("1 قطعة كنافة");
     expect(html).toContain("زيادة الكمية");
   });
+
+  it("shows the offer name instead of its raw ID in the styled warning banner when an offer ends", () => {
+    const offerLines = addOfferToCart([], { ...offer, _id: "6b0a5e64656955425b30fc2b" });
+    const html = renderToStaticMarkup(
+      <CartDrawer
+        open
+        lines={offerLines}
+        products={[product, product2]}
+        offers={[]}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        whatsapp="201234567890"
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain("بوكس السعادة");
+    expect(html).not.toContain("6b0a5e64656955425b30fc2b");
+    expect(html).toContain("cart-warning-action");
+    expect(html).toContain("لم يعد متاحًا");
+  });
 });

@@ -1,4 +1,4 @@
-import type { Language, Offer, Product } from "./types";
+import type { Language, LocalizedText, Offer, Product } from "./types";
 import { isValidQuantity } from "./quantity";
 
 export type CartChoice = { groupIndex: number; choiceIndexes: number[] };
@@ -11,10 +11,12 @@ export type CartOfferItem = {
 export type CartLine = {
   id: string;
   productId: string;
+  productName?: LocalizedText;
   quantity: number;
   choices: CartChoice[];
   note: string;
   offerId?: string;
+  offerTitle?: LocalizedText;
   offerBundleId?: string;
   offerItemIndex?: number;
   offerItems?: CartOfferItem[];
@@ -43,13 +45,22 @@ function isCartOfferItem(item: unknown): item is CartOfferItem {
     typeof candidate.note === "string";
 }
 
+function isOptionalLocalizedText(value: unknown): value is LocalizedText | undefined {
+  if (value === undefined) return true;
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Partial<LocalizedText>;
+  return typeof candidate.ar === "string" && typeof candidate.en === "string";
+}
+
 function isCartLine(line: unknown): line is CartLine {
   if (!line || typeof line !== "object") return false;
   const item = line as Partial<CartLine>;
   return typeof item.id === "string" && typeof item.productId === "string" &&
+    isOptionalLocalizedText(item.productName) &&
     typeof item.quantity === "number" && typeof item.note === "string" &&
     isValidChoiceList(item.choices) &&
     (item.offerId === undefined || typeof item.offerId === "string") &&
+    isOptionalLocalizedText(item.offerTitle) &&
     (item.offerBundleId === undefined || typeof item.offerBundleId === "string") &&
     (item.offerItemIndex === undefined || Number.isInteger(item.offerItemIndex)) &&
     (item.offerItems === undefined || (Array.isArray(item.offerItems) && item.offerItems.every(isCartOfferItem)));
@@ -189,6 +200,7 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
       choices: [],
       note: "",
       offerId: offer._id,
+      offerTitle: { ar: offer.title.ar || "", en: offer.title.en || "" },
       offerItems: nextOfferItems,
     },
   ];
@@ -247,6 +259,11 @@ function isProductSelectionValid(
   }) && options.every((group, index) => !group.required || choices.some((selection) => selection.groupIndex === index && selection.choiceIndexes.length));
 }
 
+function pickLocalizedLabel(text: LocalizedText | undefined, language: Language): string {
+  if (!text) return "";
+  return text[language]?.trim() || text.ar?.trim() || text.en?.trim() || "";
+}
+
 export function reconcileCart(lines: CartLine[], products: Product[], offers: Offer[] = [], language: Language = "ar"): { lines: CartLine[]; issues: string[] } {
   const issues: string[] = [];
   const valid: CartLine[] = [];
@@ -265,9 +282,14 @@ export function reconcileCart(lines: CartLine[], products: Product[], offers: Of
         }),
       );
       if (!allItemsValid) {
+        const offerName = pickLocalizedLabel(offer?.title, language) || pickLocalizedLabel(line.offerTitle, language);
         issues.push(language === "ar"
-          ? `العرض ${offer?.title.ar || line.offerId} لم يعد متاحًا كما كان. احذفه من السلة وأضفه مجددًا.`
-          : `The offer ${offer?.title.en || line.offerId} has changed or ended. Remove it and add it again.`);
+          ? (offerName
+            ? `العرض «${offerName}» لم يعد متاحًا أو تم تعديله. احذفه من السلة للمتابعة.`
+            : "أحد العروض الخاصة في السلة لم يعد متاحًا أو تم تعديله. احذفه من السلة للمتابعة.")
+          : (offerName
+            ? `The offer "${offerName}" has changed or ended. Remove it from your cart to continue.`
+            : "A special offer in your cart has changed or ended. Remove it from your cart to continue."));
         continue;
       }
       valid.push(line);
@@ -281,9 +303,14 @@ export function reconcileCart(lines: CartLine[], products: Product[], offers: Of
 
     const product = products.find((item) => item._id === line.productId);
     if (!isProductSelectionValid(product, line.quantity, line.choices)) {
+      const productName = pickLocalizedLabel(product?.name, language) || pickLocalizedLabel(line.productName, language);
       issues.push(language === "ar"
-        ? `راجع الصنف ${product?.name.ar || line.productId} قبل إتمام الطلب.`
-        : `Review ${product?.name.en || line.productId} before ordering.`);
+        ? (productName
+          ? `الصنف «${productName}» لم يعد متاحًا أو تغيّرت خياراته. راجعه قبل إتمام الطلب.`
+          : "أحد الأصناف في السلة لم يعد متاحًا. احذفه للمتابعة.")
+        : (productName
+          ? `"${productName}" is no longer available or its options changed. Review it before ordering.`
+          : "An item in your cart is no longer available. Remove it to continue."));
       continue;
     }
     valid.push(line);

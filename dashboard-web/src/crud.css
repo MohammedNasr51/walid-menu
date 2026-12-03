@@ -195,7 +195,7 @@
 
 .size-row {
   display: grid;
-  grid-template-columns: 1fr 1fr .75fr 38px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .75fr) 38px;
   align-items: end;
   gap: 9px;
   padding-bottom: 10px;
@@ -209,6 +209,12 @@
 
 .size-row label {
   margin: 0;
+  min-width: 0;
+}
+
+.size-row input {
+  width: 100%;
+  min-width: 0;
 }
 
 .remove-size {
@@ -434,12 +440,12 @@ button:disabled {
   }
 
   .size-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .size-row .remove-size {
     width: 100%;
-    height: 38px;
+    height: 42px;
   }
 }
 
@@ -1395,4 +1401,307 @@ svg.recharts-surface {
 @media (max-width: 720px) {
   .welcome { padding: 22px 20px; }
   .welcome-emblem { display: none; }
+}
+
+/* Cloudflare R2 HD Image Uploader */
+.r2-upload-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  margin: 10px 0 14px;
+  border: 1.5px dashed #c8dad5;
+  border-radius: 14px;
+  background: #f8fbfa;
+  transition: border-color .2s, background-color .2s;
+}
+.r2-upload-box.dragging {
+  border-color: #186462;
+  background: #edf5f2;
+}
+.r2-upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.r2-upload-head strong { font-size: 13.5px; color: #18302f; }
+.r2-upload-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e6f6ee;
+  color: #147244;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.r2-upload-badge.muted { background: #edf3f1; color: #4d6461; }
+.r2-upload-badge svg { width: 13px; height: 13px; }
+.r2-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.r2-upload-preview {
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1px solid #d7e4df;
+  background: #fff;
+  display: grid;
+  place-items: center;
+}
+.r2-upload-preview.shape-wide { width: 132px; height: 86px; }
+.r2-upload-preview.shape-circle { width: 84px; height: 84px; border-radius: 50%; }
+.r2-upload-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.r2-upload-empty {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  color: #849692;
+  font-size: 11px;
+  text-align: center;
+}
+.r2-upload-empty svg { width: 22px; height: 22px; }
+.r2-upload-controls { flex: 1; min-width: 190px; display: grid; gap: 8px; }
+.r2-upload-controls small { color: #677b77; font-size: 12px; line-height: 1.55; }
+.r2-upload-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.r2-upload-trigger {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 7px;
+  margin: 0 !important;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: #186462;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color .18s, opacity .18s;
+}
+.r2-upload-trigger:hover:not(.disabled) { background: #13504e; }
+.r2-upload-trigger.disabled { opacity: .65; cursor: wait; }
+.r2-upload-trigger input { display: none; }
+.r2-upload-trigger svg { width: 16px; height: 16px; }
+.feedback-contact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #dde7e4;
+}
+.feedback-contact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid #d5e4df;
+  color: #18302f;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.feedback-contact-chip.phone {
+  background: #e6f6ee;
+  border-color: #bfe6d3;
+  color: #147244;
+}
+.feedback-contact-chip.phone:hover { background: #d6f0e3; }
+.feedback-contact-chip svg { width: 14px; height: 14px; }
+
+/* Mobile sidebar backdrop + strict small-screen overflow guards */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+.app, .content, .content main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+.overlay {
+  z-index: 60;
+}
+.sidebar-backdrop {
+  display: none;
+}
+@media (max-width: 900px) {
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    background: #081e1d80;
+    backdrop-filter: blur(2px);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .22s ease, visibility .22s ease;
+  }
+  .sidebar-backdrop.open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+  .app > aside {
+    z-index: 40;
+    right: 0;
+    left: auto;
+    width: min(272px, 82vw);
+    max-width: 82vw;
+    box-shadow: -12px 0 36px #071d1c4d;
+  }
+}
+
+/* Explicit minmax(0, 1fr) tracks on all single-column grids so intrinsic input/select widths never push containers wider than the viewport (e.g. iPhone X 375px) */
+.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.offer-form,
+.order-list,
+.offer-item-row,
+.offer-choice-group,
+.offer-banner-mock,
+.offer-preview-totals,
+.ranking-list,
+.ranking-list li > div:first-child,
+.size-list,
+.quick-extras,
+.r2-upload-box,
+.r2-upload-controls,
+.dialog label,
+.offer-form label,
+.editor label,
+.ordering-settings-card,
+.ordering-settings-card label,
+.order-card header > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.two > *,
+.three > *,
+.offers-editor-grid > *,
+.order-list > *,
+.order-card,
+.offer-form,
+.offer-preview-panel,
+.offer-item-row,
+.product-options,
+.size-list,
+.size-row,
+.size-row > *,
+.offer-form label,
+.dialog label,
+.editor label,
+.order-card header > div,
+.r2-upload-box,
+.r2-upload-row,
+.r2-upload-controls {
+  min-width: 0;
+  max-width: 100%;
+}
+.offer-form input:not([type="checkbox"]):not([type="radio"]),
+.offer-form select,
+.offer-form textarea,
+.dialog input:not([type="checkbox"]):not([type="radio"]),
+.dialog select,
+.dialog textarea,
+.editor input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.editor select,
+.editor textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.product-options,
+.order-card,
+.offer-form,
+.offer-preview-panel {
+  overflow: hidden;
+}
+.offers-editor-grid {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr);
+}
+.offer-item-foot {
+  grid-template-columns: minmax(0, 1fr) 40px;
+}
+.offer-form-actions {
+  flex-wrap: wrap;
+}
+.option-heading {
+  flex-wrap: wrap;
+}
+.order-card {
+  overflow-wrap: anywhere;
+}
+.order-card footer div {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.r2-upload-controls {
+  min-width: 0;
+  flex: 1 1 180px;
+}
+@media (max-width: 960px) {
+  .offers-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .three {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .size-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .size-row .remove-size {
+    width: 100%;
+    height: 42px;
+  }
+}
+@media (max-width: 600px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overlay:has(.resource-dialog) {
+    padding: 0;
+    align-items: end;
+  }
+  .resource-dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 22px 16px max(24px, env(safe-area-inset-bottom));
+    overflow-x: hidden;
+  }
+  .product-options {
+    padding: 13px;
+  }
+  .confirm-dialog {
+    align-self: center;
+    max-width: calc(100vw - 28px);
+  }
+  .order-card {
+    padding: 15px;
+  }
+  .offer-banner-mock {
+    padding: 14px;
+  }
+  .ranking-list li {
+    flex-wrap: wrap;
+  }
 }
