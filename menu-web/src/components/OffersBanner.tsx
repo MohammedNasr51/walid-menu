@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   LuChevronLeft as ChevronLeft,
   LuChevronRight as ChevronRight,
@@ -159,45 +160,49 @@ export function OffersBanner({ offers, language, t, onChoose, error }: Props) {
 
       {error && <p className="offer-error" role="alert">{error}</p>}
 
-      {lightboxOffer && lightboxOffer.image && (
-        <div
-          className="photo-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={t(lightboxOffer.title)}
-          onClick={() => setLightboxOffer(null)}
-        >
-          <button
-            type="button"
-            className="photo-lightbox-close"
+      {lightboxOffer && lightboxOffer.image && (() => {
+        const lightbox = (
+          <div
+            className="photo-lightbox"
+            dir={ar ? "rtl" : "ltr"}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(lightboxOffer.title)}
             onClick={() => setLightboxOffer(null)}
-            aria-label={ar ? "إغلاق" : "Close"}
           >
-            <X />
-          </button>
-          <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
-            <img src={lightboxOffer.image} alt={t(lightboxOffer.title)} />
-            <figcaption className="photo-lightbox-meta">
-              <div className="photo-lightbox-title">
-                <strong>{t(lightboxOffer.title)}</strong>
-                <span>{formatMoney(lightboxOffer.offerTotal, language)}</span>
-              </div>
-              <button
-                type="button"
-                className="photo-lightbox-cta"
-                onClick={() => {
-                  const chosen = lightboxOffer;
-                  setLightboxOffer(null);
-                  onChoose(chosen);
-                }}
-              >
-                <ShoppingBag aria-hidden="true" />
-                <span>{ar ? "أضف العرض للسلة" : "Add offer to cart"}</span>
-              </button>
-            </figcaption>
-          </figure>
-        </div>
-      )}
+            <button
+              type="button"
+              className="photo-lightbox-close"
+              onClick={() => setLightboxOffer(null)}
+              aria-label={ar ? "إغلاق" : "Close"}
+            >
+              <X />
+            </button>
+            <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
+              <img src={lightboxOffer.image} alt={t(lightboxOffer.title)} />
+              <figcaption className="photo-lightbox-meta">
+                <div className="photo-lightbox-title">
+                  <strong>{t(lightboxOffer.title)}</strong>
+                  <span>{formatMoney(lightboxOffer.offerTotal, language)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="photo-lightbox-cta"
+                  onClick={() => {
+                    const chosen = lightboxOffer;
+                    setLightboxOffer(null);
+                    onChoose(chosen);
+                  }}
+                >
+                  <ShoppingBag aria-hidden="true" />
+                  <span>{ar ? "أضف العرض للسلة" : "Add offer to cart"}</span>
+                </button>
+              </figcaption>
+            </figure>
+          </div>
+        );
+        return typeof document !== "undefined" ? createPortal(lightbox, document.body) : lightbox;
+      })()}
     </section>
   );
 }

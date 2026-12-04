@@ -1079,7 +1079,9 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
 .photo-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 120;
   display: grid;
   place-items: center;
   padding: 20px;

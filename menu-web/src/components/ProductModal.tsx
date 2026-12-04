@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   LuCheck as Check,
   LuChevronDown as ChevronDown,
@@ -297,28 +298,32 @@ export function ProductModal({ product, productSlug, language, t, onClose, onAdd
           </div>
         </div>
       </div>
-      {lightboxOpen && product.image && (
-        <div
-          className="photo-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={productTitle}
-          onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
-        >
-          <button
-            type="button"
-            className="photo-lightbox-close"
+      {lightboxOpen && product.image && (() => {
+        const lightbox = (
+          <div
+            className="photo-lightbox"
+            dir={ar ? "rtl" : "ltr"}
+            role="dialog"
+            aria-modal="true"
+            aria-label={productTitle}
             onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
-            aria-label={text.close}
           >
-            <X />
-          </button>
-          <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
-            <img src={product.image} alt={productTitle} />
-            <figcaption>{productTitle}</figcaption>
-          </figure>
-        </div>
-      )}
+            <button
+              type="button"
+              className="photo-lightbox-close"
+              onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
+              aria-label={text.close}
+            >
+              <X />
+            </button>
+            <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
+              <img src={product.image} alt={productTitle} />
+              <figcaption>{productTitle}</figcaption>
+            </figure>
+          </div>
+        );
+        return typeof document !== "undefined" ? createPortal(lightbox, document.body) : lightbox;
+      })()}
     </div>
   );
 }
