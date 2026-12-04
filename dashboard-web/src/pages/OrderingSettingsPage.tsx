@@ -10,6 +10,7 @@ import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6"
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { canEditSection } from "../permissions";
 import type { User } from "../types";
 
 type SocialLinks = {
@@ -28,7 +29,7 @@ const emptySocial: SocialLinks = { facebook: "", instagram: "", tiktok: "", what
 
 export function OrderingSettingsPage({ user }: { user: User }) {
   const queryClient = useQueryClient();
-  const isOwner = user.role === "owner";
+  const isOwner = canEditSection(user, "ordering_settings");
 
   const query = useQuery<Settings>({
     queryKey: ["ordering-settings"],

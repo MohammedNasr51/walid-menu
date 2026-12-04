@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-04
+- **Last Updated:** 2026-12-05
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -170,29 +170,57 @@
   - Simplified `ImageUploadField.tsx` upload feedback to a plain employee-friendly **تم رفع الصورة بنجاح** badge (removed technical "Cloudflare R2" labels).
   - Added compound MongoDB indexes (`{ tenantId: 1, deletedAt: 1, sortOrder: 1 }` on `Product` & `Category`, `{ tenantId: 1, visible: 1, sortOrder: 1 }` on `Location`) and weak `ETag` / `304 Not Modified` support on `GET /api/public/:slug/menu`.
 
+### 1.11 PWA Branded Splash, Identity Defaults & Configurable Footer, Super-Admin Roles/RBAC & Role-Prominent Audit Logs (2026-12-04)
+- **PWA Branded Green Splash (`menu-web/public/manifest.webmanifest`, `menu-web/index.html`, `menu-web/src/pwa.ts`, `menu-web/src/App.tsx`):**
+  - Set `background_color` and `theme_color` to `#186462` (exact corner match to `public/logo.png`).
+  - Added a CSP-safe standalone-only `#pwa-splash` overlay (`@media (display-mode: standalone)` + `html.pwa-standalone` for iOS Safari) displaying the logo on `#186462` with 3 white bouncing loading dots only, dismissed smoothly once initial menu data resolves.
+- **Identity Defaults & Configurable Footer (`api-server/src/branding-defaults.ts`, `dashboard.routes.ts`, `dashboard-web/src/pages/BrandingPage.tsx`, `menu-web/src/components/Footer.tsx`):**
+  - Added `GET /api/dashboard/branding/defaults` and a confirmed **استعادة البيانات الافتراضية** action in `BrandingPage.tsx` so admins can restore default business info, logo, colors, fonts, and footer copy into the form before saving.
+  - Added `Branding.footer` (`tagline`, `note`, `showLogo`, `showShareButton`) editable in `BrandingPage.tsx` (with a live preview and explicit pointer to **واتساب والتواصل** so social media links are never duplicated, while keeping the developer attribution strip untouched in `Footer.tsx`).
+- **Super-Admin Roles/Rules, Staff Role Assignment & Prominent Role in Audit Logs (`api-server/src/models.ts`, `permissions.ts`, `routes/dashboard-roles.routes.ts`, `dashboard-web/src/pages/RolesPage.tsx`, `StaffPage.tsx`, `AuditLogsPage.tsx`):**
+  - Added `Role` model and section-level RBAC (`none` / `view` / `edit`) across all 13 dashboard sections (`overview`, `branding`, `categories`, `products`, `offers`, `orders`, `ordering_settings`, `analytics`, `feedback`, `locations`, `qr`, `staff`, `audit_logs`), enforced via `requirePermission` / `requireAnyPermission` across backend routes and `canViewSection` / `canEditSection` across dashboard navigation and pages.
+  - Added Super-Admin-only **الأدوار والصلاحيات** page (`RolesPage.tsx` + `GET/POST/PATCH/DELETE /api/dashboard/roles`) with quick presets and a per-section permission matrix.
+  - Updated `StaffPage.tsx` (`POST /api/dashboard/staff` + `PATCH /api/dashboard/staff/:id/role`) so admins assign a role when creating an employee and can change an employee's role later.
+  - Updated `AuditLog` (`actorRoleName`) and `AuditLogsPage.tsx` / `auditFormat.ts` to show a prominent styled **الدور: ...** pill on every log entry and a role filter dropdown in the audit toolbar.
+
+### 1.12 Audit Pagination & Calendar Periods, UI Polish, Interactive Demo Sandbox & Dashboard PWA (2026-12-05)
+- **Dashboard UI Polish (`dashboard-web/src/crud.css`, `StaffPage.tsx`, `OverviewPage.tsx`, `FeedbackPage.tsx`):**
+  - Fixed mobile audit toolbar grid wrapping, prevented `.staff-avatar` 2-letter initials from splitting across lines, replaced the long permission text under the Staff role selector with compact `.staff-role-chips` pills, styled `.ordering-settings-card select` / `.staff-role-select` consistently, and layered Recharts donut `<Tooltip>` above `.donut-center`.
+- **Audit Log Date/Role Filtering, Infinite Scroll & Go-to-Top (`api-server/src/routes/dashboard-audit.routes.ts`, `AuditLogsPage.tsx`, `ScrollToTop.tsx`):**
+  - Added server-side `from`/`to` calendar filtering, `role` filtering, and `skip`/`limit` pagination (`{ logs, hasMore, nextSkip }`).
+  - Converted `AuditLogsPage.tsx` to `useInfiniteQuery` (25 logs per page) with an `IntersectionObserver` auto-load sentinel and added a floating `ScrollToTop` progress button inside `DashboardLayout.tsx`.
+- **Calendar Timeframes & Monthly Chart Aggregation (`dashboard-web/src/dateRange.ts`, `components/PeriodFilter.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `OverviewPage.tsx`):**
+  - Added `PeriodFilter` supporting `اليوم`, `هذا الأسبوع`, `هذا الشهر`, `آخر 30 يومًا`, `هذه السنة`, and `فترة محددة` (specific Day / Week / Month / Year / custom From–To range), plus `aggregateSeries` to automatically aggregate spans > 62 days by month across Analytics and Overview.
+  - Added `<PeriodFilter>` (`كل الفترات` by default) to `FeedbackPage.tsx` and quick timeframe tabs (`اليوم`, `آخر 7 أيام`, `هذا الشهر`, `هذه السنة`) to `OverviewPage.tsx`.
+- **Interactive Demo Sandbox & Clean Employee Login (`dashboard-web/src/demo/demoSandbox.ts`, `api/client.ts`, `LoginPage.tsx`, `DashboardLayout.tsx`):**
+  - Added a one-click **جرّب لوحة التحكم (وضع تجريبي تفاعلي)** button on `LoginPage.tsx` (and direct `?demo=1` URL activation for LinkedIn/portfolio sharing) that runs all CRUD operations, role management, local image uploads (`URL.createObjectURL`), and audit logging purely in memory with zero MongoDB or Cloudflare R2 writes, alongside a top sandbox banner with **إعادة ضبط البيانات** and **خروج**.
+  - Cleared pre-filled admin credentials from `LoginPage.tsx` so real login is strictly for staff/admin accounts.
+- **Dashboard PWA (`dashboard-web/public/manifest.webmanifest`, `dashboard-web/index.html`, `dashboard-web/src/pwa.ts`, `dashboard-web/src/App.tsx`):**
+  - Made `dashboard-web` an installable standalone PWA with `#186462` background/theme color and a CSP-safe standalone `#pwa-splash` overlay (logo + 3 animated white dots).
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
-| **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
-| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `staff-and-audit.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css` |
-| **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
+| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 
 ---
 
-## 3. Verified Test & Build Status (as of 2026-12-04)
+## 3. Verified Test & Build Status (as of 2026-12-05)
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 8 files / 60 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 8 files / 20 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`234.45 kB` main + lazy pages) |
-| `menu-web` | 10 files / 39 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`238.59 kB` main + lazy chunks) |
+| `api-server` | 9 files / 63 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`276.43 kB` main + lazy pages) |
+| `menu-web` | 11 files / 44 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`240.03 kB` main + lazy chunks) |
 
 ---
 

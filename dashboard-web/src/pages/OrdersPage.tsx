@@ -18,6 +18,8 @@ import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { canEditSection } from "../permissions";
+import type { User } from "../types";
 
 type Localized = { ar: string; en: string };
 type OrderItem = {
@@ -51,8 +53,9 @@ const STATUS_META: Record<Order["status"], { label: string; tone: "amber" | "eme
   cancelled: { label: "ملغي", tone: "rose", Icon: XCircle },
 };
 
-export function OrdersPage() {
+export function OrdersPage({ user }: { user?: User }) {
   const queryClient = useQueryClient();
+  const canEdit = user ? canEditSection(user, "orders") : true;
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
@@ -360,7 +363,7 @@ export function OrdersPage() {
                 <small>الإجمالي</small>
                 <strong>{order.total.toLocaleString("ar-EG")} ج.م</strong>
               </div>
-              {order.status === "whatsapp_opened" ? (
+              {order.status === "whatsapp_opened" && canEdit ? (
                 <div className="order-ticket-actions">
                   <button
                     type="button"
@@ -381,7 +384,11 @@ export function OrdersPage() {
                 </div>
               ) : (
                 <span className={`order-final-note tone-${meta.tone}`}>
-                  {order.status === "confirmed" ? "تم تأكيد هذا الطلب وحفظه في المبيعات المؤكدة" : "تم إلغاء هذا الطلب"}
+                  {order.status === "confirmed"
+                    ? "تم تأكيد هذا الطلب وحفظه في المبيعات المؤكدة"
+                    : order.status === "cancelled"
+                      ? "تم إلغاء هذا الطلب"
+                      : "عرض فقط — بانتظار التأكيد"}
                 </span>
               )}
             </footer>

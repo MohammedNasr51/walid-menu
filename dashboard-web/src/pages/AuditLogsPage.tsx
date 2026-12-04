@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { IconType } from "react-icons";
 import {
   LuArrowLeft as ArrowLeft,
@@ -17,7 +17,9 @@ import {
   LuPlus as Plus,
   LuRefreshCw as RefreshCw,
   LuRotateCcw as RotateCcw,
+  LuShield as Shield,
   LuShieldAlert as ShieldAlert,
+  LuShieldCheck as ShieldCheck,
   LuShoppingBag as ShoppingBag,
   LuTag as Tag,
   LuTrash2 as Trash2,
@@ -28,10 +30,20 @@ import {
 import { apiRequest } from "../api/client";
 import { buildAuditChangeRows, formatAuditSummary } from "../auditFormat";
 import { PageTitle, Skeleton } from "../components/PageTitle";
-import type { AuditLogEntry, User } from "../types";
+import { PeriodFilter } from "../components/PeriodFilter";
+import type { DateRangeValue } from "../dateRange";
+import { canViewSection, getDisplayRoleLabel, isSuperAdmin } from "../permissions";
+import type { AuditLogEntry, CustomRole, User } from "../types";
 
-type AuditLogsResponse = { logs: AuditLogEntry[] };
+type AuditLogsPageResponse = {
+  logs: AuditLogEntry[];
+  hasMore?: boolean;
+  nextSkip?: number | null;
+};
+type RolesResponse = { roles: CustomRole[] };
 type Tone = "teal" | "indigo" | "violet" | "amber" | "sky" | "emerald" | "rose" | "slate";
+
+const PAGE_SIZE = 25;
 
 const ENTITY_LABELS: Record<string, string> = {
   branding: "الهوية",
@@ -41,6 +53,7 @@ const ENTITY_LABELS: Record<string, string> = {
   order: "الطلبات",
   ordering_settings: "واتساب الطلبات",
   staff: "الموظفون",
+  role: "الأدوار والصلاحيات",
   offer: "العروض",
   publication: "النشر",
 };
@@ -53,6 +66,7 @@ const ENTITY_TONES: Record<string, Tone> = {
   order: "emerald",
   ordering_settings: "sky",
   staff: "rose",
+  role: "violet",
   offer: "violet",
   publication: "teal",
 };
@@ -65,6 +79,7 @@ const ENTITY_ICONS: Record<string, IconType> = {
   order: ShoppingBag,
   ordering_settings: MessageSquare,
   staff: Users,
+  role: ShieldCheck,
   offer: Tag,
   publication: CloudUpload,
 };
@@ -111,29 +126,78 @@ const ACTION_ICONS: Record<string, IconType> = {
   publish: CloudUpload,
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  owner: "المدير",
-  editor: "محرر",
-};
-
 const MAX_COLLAPSED_ROWS = 3;
 
-export function AuditLogsPage({ user }: { user: User }) {
-  const isOwner = user.role === "owner";
-  const [entityFilter, setEntityFilter] = useState("");
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+function actorRoleTone(actor: AuditLogEntry["actor"]): Tone {
+  if (actor.role === "owner" || actor.role === "super-admin") return "teal";
+  if (actor.roleName?.trim()) return "violet";
+  if (actor.role === "editor") return "indigo";
+  return "slate";
+}
 
-  const query = useQuery<AuditLogsResponse>({
-    queryKey: ["audit-logs", entityFilter],
-    queryFn: () => {
-      const params = new URLSearchParams({ limit: "100" });
-      if (entityFilter) params.set("entity", entityFilter);
-      return apiRequest(`/dashboard/audit-logs?${params.toString()}`);
-    },
-    enabled: isOwner,
+export function AuditLogsPage({ user }: { user: User }) {
+  const canView = canViewSection(user, "audit_logs");
+  const canLoadRoles = canView && (isSuperAdmin(user) || canViewSection(user, "staff"));
+  const [entityFilter, setEntityFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
+  const rolesQuery = useQuery<RolesResponse>({
+    queryKey: ["roles"],
+    queryFn: () => apiRequest("/dashboard/roles"),
+    enabled: canLoadRoles,
+    retry: false,
   });
 
-  if (!isOwner) {
+  const query = useInfiniteQuery<AuditLogsPageResponse>({
+    queryKey: ["audit-logs", entityFilter, roleFilter, period.from, period.to],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        skip: String(pageParam ?? 0),
+      });
+      if (entityFilter) params.set("entity", entityFilter);
+      if (roleFilter) params.set("role", roleFilter);
+      if (period.from) params.set("from", period.from);
+      if (period.to) params.set("to", period.to);
+      return apiRequest(`/dashboard/audit-logs?${params.toString()}`);
+    },
+    getNextPageParam: (lastPage) =>
+      lastPage.hasMore && typeof lastPage.nextSkip === "number" ? lastPage.nextSkip : undefined,
+    enabled: canView,
+  });
+
+  const visibleLogs = useMemo(
+    () => query.data?.pages.flatMap((page) => page.logs) ?? [],
+    [query.data],
+  );
+
+  const customRoles = useMemo(
+    () => (rolesQuery.data?.roles ?? []).map((r) => r.name).filter(Boolean),
+    [rolesQuery.data],
+  );
+
+  useEffect(() => {
+    if (!canView || !query.hasNextPage || query.isFetchingNextPage) return;
+    const node = loadMoreRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void query.fetchNextPage();
+        }
+      },
+      { rootMargin: "260px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [canView, query.hasNextPage, query.isFetchingNextPage, query.fetchNextPage]);
+
+  if (!canView) {
     return <>
       <PageTitle eyebrow="الرقابة والمتابعة" title="سجل النشاط" />
       <div className="page-error" role="alert">
@@ -145,8 +209,10 @@ export function AuditLogsPage({ user }: { user: User }) {
   return <>
     <PageTitle eyebrow="الرقابة والمتابعة" title="سجل النشاط" />
     <p className="orders-explain">
-      ملخص مبسط لكل التعديلات التي تمت على المنيو والطلبات والحسابات، مع اسم المنفذ والوقت وما تم تغييره.
+      ملخص مبسط لكل التعديلات التي تمت على المنيو والطلبات والحسابات، مع إمكانية التصفية بالتاريخ والقسم والدور والتحميل التلقائي عند التمرير.
     </p>
+
+    <PeriodFilter value={period} onChange={setPeriod} allowAll allLabel="كل التواريخ" />
 
     <div className="toolbar audit-toolbar">
       <label>
@@ -158,7 +224,23 @@ export function AuditLogsPage({ user }: { user: User }) {
           ))}
         </select>
       </label>
-      <span>{query.data ? `${query.data.logs.length} سجل` : ""}</span>
+      <label>
+        تصفية حسب الدور:
+        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="">كل الأدوار</option>
+          <option value="owner">المدير</option>
+          <option value="super-admin">المشرف العام</option>
+          <option value="editor">محرر (افتراضي)</option>
+          {customRoles.map((roleName) => (
+            <option key={roleName} value={roleName}>{roleName}</option>
+          ))}
+        </select>
+      </label>
+      <span>
+        {query.data
+          ? `${visibleLogs.length} سجل${query.hasNextPage ? " +" : ""}`
+          : ""}
+      </span>
     </div>
 
     {query.isLoading && <Skeleton />}
@@ -168,12 +250,13 @@ export function AuditLogsPage({ user }: { user: User }) {
       </div>
     )}
 
-    {query.data?.logs.length === 0 && <div className="table-empty">لا توجد سجلات مطابقة بعد.</div>}
+    {query.data && visibleLogs.length === 0 && <div className="table-empty">لا توجد سجلات مطابقة بعد.</div>}
 
     <div className="order-list">
-      {query.data?.logs.map((entry) => {
+      {visibleLogs.map((entry) => {
         const actionTone = ACTION_TONES[entry.action] || "slate";
         const entityTone = ENTITY_TONES[entry.entity] || "slate";
+        const roleTone = actorRoleTone(entry.actor);
         const ActionIcon = ACTION_ICONS[entry.action] || CheckCircle2;
         const EntityIcon = ENTITY_ICONS[entry.entity] || Layers3;
         const rows = buildAuditChangeRows(entry.before, entry.after);
@@ -181,7 +264,7 @@ export function AuditLogsPage({ user }: { user: User }) {
         const visibleRows = expanded ? rows : rows.slice(0, MAX_COLLAPSED_ROWS);
         const hiddenCount = rows.length - visibleRows.length;
         const actorName = entry.actor.name || entry.actor.email || "مستخدم غير معروف";
-        const actorRole = entry.actor.role ? ` (${ROLE_LABELS[entry.actor.role] || entry.actor.role})` : "";
+        const actorRoleLabel = getDisplayRoleLabel(entry.actor);
         const formattedDate = entry.createdAt
           ? new Date(entry.createdAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })
           : "تاريخ غير مسجل";
@@ -195,8 +278,13 @@ export function AuditLogsPage({ user }: { user: User }) {
                 </span>
                 <div>
                   <strong>{formatAuditSummary(entry)}</strong>
-                  <small>
-                    بواسطة {actorName}{actorRole} · {formattedDate}
+                  <small className="audit-actor-meta">
+                    <span>بواسطة {actorName}</span>
+                    <span className={`tag-pill audit-role-badge tone-${roleTone}`}>
+                      <Shield aria-hidden="true" />
+                      الدور: {actorRoleLabel}
+                    </span>
+                    <span>· {formattedDate}</span>
                   </small>
                 </div>
               </div>
@@ -252,5 +340,19 @@ export function AuditLogsPage({ user }: { user: User }) {
         );
       })}
     </div>
+
+    {visibleLogs.length > 0 && (
+      <div ref={loadMoreRef} className="infinite-scroll-footer">
+        {query.isFetchingNextPage ? (
+          <span>جارٍ تحميل المزيد من السجلات…</span>
+        ) : query.hasNextPage ? (
+          <button type="button" className="secondary small-button" onClick={() => void query.fetchNextPage()}>
+            تحميل المزيد من السجلات
+          </button>
+        ) : (
+          <small>تم عرض جميع السجلات المطابقة ({visibleLogs.length})</small>
+        )}
+      </div>
+    )}
   </>;
 }

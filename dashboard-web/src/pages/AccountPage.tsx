@@ -3,9 +3,8 @@ import { LuCircleAlert as AlertCircle, LuCircleCheck as CheckCircle2, LuKeyRound
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { PageTitle } from "../components/PageTitle";
+import { getDisplayRoleLabel } from "../permissions";
 import type { User } from "../types";
-
-const roleLabel = (role: string) => (role === "owner" ? "المدير" : role === "editor" ? "محرر" : role);
 
 export function AccountPage({ user }: { user: User }) {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -69,7 +68,7 @@ export function AccountPage({ user }: { user: User }) {
         <div className="avatar">{initials}</div>
         <h2>{user.name}</h2>
         <p dir="ltr">{user.email}</p>
-        <span>{roleLabel(user.role)}</span>
+        <span>{getDisplayRoleLabel(user)}</span>
         <button className="secondary" onClick={() => apiRequest("/auth/logout", { method: "POST" }).then(() => window.location.reload())}>
           <LogOut /> تسجيل الخروج
         </button>

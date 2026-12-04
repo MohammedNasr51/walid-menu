@@ -1,3 +1,4 @@
+import { handleDemoApiRequest, handleDemoImageUpload, isDemoMode } from "../demo/demoSandbox";
 import { formatApiError, friendlyError } from "./errors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
@@ -5,6 +6,9 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB HD images
 
 export async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  if (isDemoMode()) {
+    return handleDemoApiRequest<T>(path, options);
+  }
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -40,6 +44,9 @@ export async function uploadImageFile(
   file: File,
   folder: "products" | "offers" | "branding",
 ): Promise<UploadedImageResponse> {
+  if (isDemoMode()) {
+    return handleDemoImageUpload(file, folder);
+  }
   let response: Response;
   try {
     response = await fetch(`${API_URL}/dashboard/uploads/image?folder=${encodeURIComponent(folder)}`, {

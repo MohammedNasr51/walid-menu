@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LuMinus as Minus, LuPhone as Phone, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuUser as UserIcon } from "react-icons/lu";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { PeriodFilter } from "../components/PeriodFilter";
+import type { DateRangeValue } from "../dateRange";
 import type { FeedbackData } from "../types";
 
 const RATING_LABELS: Record<"better" | "same" | "worse", string> = {
@@ -25,9 +28,18 @@ const RATING_COLORS = {
 } as const;
 
 export function FeedbackPage() {
+  const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
+  const hasRange = Boolean(period.from || period.to);
+
   const query = useQuery<FeedbackData>({
-    queryKey: ["feedback"],
-    queryFn: () => apiRequest("/dashboard/feedback"),
+    queryKey: hasRange ? ["feedback", period.from, period.to] : ["feedback"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (period.from) params.set("from", period.from);
+      if (period.to) params.set("to", period.to);
+      const qs = params.toString();
+      return apiRequest(`/dashboard/feedback${qs ? `?${qs}` : ""}`);
+    },
   });
 
   const chartData = query.data
@@ -61,6 +73,8 @@ export function FeedbackPage() {
     <p className="orders-explain">
       ملخص تقييمات العملاء لتجربة المنيو الإلكتروني. تُجمع الآراء بشكل مجهول بالكامل، ولا يظهر الاسم أو رقم الهاتف إلا إذا اختار العميل تركهما للتواصل معه بخصوص مشكلة.
     </p>
+
+    <PeriodFilter value={period} onChange={setPeriod} allowAll allLabel="كل الفترات" />
 
     {query.isLoading && <Skeleton />}
     {query.isError && (
@@ -134,7 +148,8 @@ export function FeedbackPage() {
                     </Pie>
                     <Tooltip
                       formatter={(value, name) => [`${Number(value ?? 0).toLocaleString("ar-EG")} تقييم`, String(name)]}
-                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
+                      wrapperStyle={{ zIndex: 10, pointerEvents: "none" }}
+                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl", background: "#fff", whiteSpace: "nowrap", boxShadow: "0 8px 20px #0f2e2c1f" }}
                     />
                   </PieChart>
                 </ChartHost>

@@ -66,6 +66,12 @@ const FIELD_LABELS: Record<string, string> = {
   businessName: "اسم النشاط",
   "businessName.ar": "اسم النشاط بالعربية",
   "businessName.en": "اسم النشاط بالإنجليزية",
+  footer: "إعدادات التذييل",
+  "footer.tagline": "نص التذييل",
+  "footer.note": "ملاحظة التذييل",
+  permissions: "الصلاحيات",
+  roleId: "الدور الوظيفي",
+  customRoleName: "الدور الوظيفي",
 };
 
 function labelForPath(path?: Array<string | number>): string {
@@ -99,6 +105,24 @@ function translateExactOrPatternMessage(raw: string): string | null {
   }
   if (lower.includes("owner permission required") || lower.includes("owner access required")) {
     return "هذه الصفحة أو العملية متاحة لمدير الحساب فقط.";
+  }
+  if (lower.includes("you do not have permission for this section")) {
+    return "ليس لديك صلاحية للوصول إلى هذا القسم أو تعديله.";
+  }
+  if (lower.includes("selected role not found")) {
+    return "الدور الوظيفي المختار غير موجود. حدّث الصفحة وحاول مرة أخرى.";
+  }
+  if (lower.includes("role name is already in use")) {
+    return "يوجد دور آخر بنفس الاسم بالفعل. اختر اسمًا مختلفًا.";
+  }
+  if (lower.includes("cannot delete role while employees are assigned")) {
+    return "لا يمكن حذف هذا الدور لأن هناك موظفين معيّنين عليه. غيّر أدوارهم أولًا.";
+  }
+  if (lower.includes("only editor roles can be changed")) {
+    return "يمكن تغيير الدور الوظيفي لحسابات الموظفين فقط.";
+  }
+  if (lower === "role not found") {
+    return "لم يتم العثور على الدور المطلوب.";
   }
   if (lower.includes("current password is incorrect")) {
     return "كلمة المرور الحالية غير صحيحة. تأكد منها وحاول مرة أخرى.";

@@ -11,11 +11,13 @@ import {
   type AuditEntity,
 } from "../audit.ts";
 import { env } from "../config.ts";
+import { buildDefaultBranding } from "../branding-defaults.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { slugifyProductName } from "../slug.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
-import { Branding, Category, Location, MenuPublication, Product } from "../models.ts";
+import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
+import { Branding, Category, Location, MenuPublication, Product, Tenant } from "../models.ts";
+import type { SectionKey } from "../permissions.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
 export const dashboardRouter = Router();
@@ -48,6 +50,13 @@ const localizedSchema = (maxLen = 300) =>
 
 const colorSchema = z.string().trim().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Invalid color hex");
 
+const footerUpdateSchema = z.object({
+  tagline: localizedSchema(220).optional(),
+  note: localizedSchema(220).optional(),
+  showLogo: z.boolean().optional(),
+  showShareButton: z.boolean().optional(),
+}).strict();
+
 const brandingUpdateSchema = z.object({
   businessName: localizedSchema(160).optional(),
   slogan: localizedSchema(300).optional(),
@@ -61,6 +70,7 @@ const brandingUpdateSchema = z.object({
   cardStyle: z.enum(["soft", "rounded", "minimal"]).optional(),
   layout: z.enum(["grid", "list"]).optional(),
   showProductImages: z.boolean().optional(),
+  footer: footerUpdateSchema.optional(),
 });
 
 const optionChoiceSchema = z.object({
@@ -141,7 +151,7 @@ const normalizeProductPricing = (data: Record<string, any>) => {
 const labelForDoc = (doc: Record<string, any> | null | undefined, fallback: string) =>
   doc?.name?.ar || doc?.name?.en || doc?.label?.ar || doc?.label?.en || doc?.businessName?.ar || fallback;
 
-dashboardRouter.get("/overview", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.get("/overview", requirePermission("overview", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenantId = getUser(request).tenantId;
   const [categories, products, unavailable, discounts, publication] = await Promise.all([
     Category.countDocuments({ tenantId, deletedAt: null }),
@@ -153,11 +163,16 @@ dashboardRouter.get("/overview", asyncHandler(async (request: AuthenticatedReque
   response.json({ categories, products, unavailable, discounts, publication });
 }));
 
-dashboardRouter.get("/branding", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.get("/branding", requirePermission("branding", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   response.json(await Branding.findOne({ tenantId: getUser(request).tenantId }));
 }));
 
-dashboardRouter.patch("/branding", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.get("/branding/defaults", requirePermission("branding", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const tenant = await Tenant.findById(getUser(request).tenantId).lean() as Record<string, any> | null;
+  response.json(buildDefaultBranding(tenant?.name));
+}));
+
+dashboardRouter.patch("/branding", requirePermission("branding", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const data = brandingUpdateSchema.parse(request.body);
   const user = getUser(request);
   const beforeDoc = await Branding.findOne({ tenantId: user.tenantId }).lean();
@@ -186,6 +201,8 @@ dashboardRouter.patch("/branding", asyncHandler(async (request: AuthenticatedReq
 type ResourceConfig = {
   model: Model<any>;
   entity: AuditEntity;
+  section: SectionKey;
+  readChecks: Array<[SectionKey, "view" | "edit"]>;
   fields: readonly string[];
   softDelete: Record<string, unknown>;
   createSchema: z.ZodTypeAny;
@@ -196,6 +213,8 @@ const resources: Record<string, ResourceConfig> = {
   categories: {
     model: Category,
     entity: "category",
+    section: "categories",
+    readChecks: [["categories", "view"], ["products", "view"]],
     fields: ENTITY_AUDIT_FIELDS.category,
     softDelete: { deletedAt: () => new Date() },
     createSchema: categoryCreateSchema,
@@ -204,6 +223,8 @@ const resources: Record<string, ResourceConfig> = {
   products: {
     model: Product,
     entity: "product",
+    section: "products",
+    readChecks: [["products", "view"], ["offers", "view"]],
     fields: ENTITY_AUDIT_FIELDS.product,
     softDelete: { deletedAt: () => new Date() },
     createSchema: productCreateSchema,
@@ -212,6 +233,8 @@ const resources: Record<string, ResourceConfig> = {
   locations: {
     model: Location,
     entity: "location",
+    section: "locations",
+    readChecks: [["locations", "view"]],
     fields: ENTITY_AUDIT_FIELDS.location,
     softDelete: { visible: false },
     createSchema: locationCreateSchema,
@@ -220,7 +243,7 @@ const resources: Record<string, ResourceConfig> = {
 };
 
 for (const [path, config] of Object.entries(resources)) {
-  dashboardRouter.get(`/${path}`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+  dashboardRouter.get(`/${path}`, requireAnyPermission(config.readChecks), asyncHandler(async (request: AuthenticatedRequest, response) => {
     const includeDeleted = (path === "products" || path === "categories") && request.query.deleted === "true";
     response.json(await config.model.find({
       tenantId: getUser(request).tenantId,
@@ -228,7 +251,7 @@ for (const [path, config] of Object.entries(resources)) {
     }).sort("sortOrder"));
   }));
 
-  dashboardRouter.post(`/${path}`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+  dashboardRouter.post(`/${path}`, requirePermission(config.section, "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
     const user = getUser(request);
     const validated = config.createSchema.parse(request.body) as Record<string, any>;
     const body = path === "products"
@@ -248,7 +271,7 @@ for (const [path, config] of Object.entries(resources)) {
     response.status(201).json(document);
   }));
 
-  dashboardRouter.patch(`/${path}/:id`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+  dashboardRouter.patch(`/${path}/:id`, requirePermission(config.section, "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
     const resourceId = String(request.params.id ?? "");
     if (!mongoose.Types.ObjectId.isValid(resourceId)) {
       return void response.status(400).json({ message: "Invalid resource ID" });
@@ -296,7 +319,7 @@ for (const [path, config] of Object.entries(resources)) {
     response.json(document);
   }));
 
-  dashboardRouter.delete(`/${path}/:id`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+  dashboardRouter.delete(`/${path}/:id`, requirePermission(config.section, "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
     const resourceId = String(request.params.id ?? "");
     if (!mongoose.Types.ObjectId.isValid(resourceId)) {
       return void response.status(400).json({ message: "Invalid resource ID" });
@@ -341,7 +364,7 @@ for (const [path, config] of Object.entries(resources)) {
   }));
 }
 
-dashboardRouter.post("/products/:id/restore", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.post("/products/:id/restore", requirePermission("products", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const resourceId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(resourceId)) {
     return void response.status(400).json({ message: "Invalid product ID" });
@@ -368,7 +391,7 @@ dashboardRouter.post("/products/:id/restore", asyncHandler(async (request: Authe
   response.json(restored);
 }));
 
-dashboardRouter.post("/products/:id/duplicate", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.post("/products/:id/duplicate", requirePermission("products", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const resourceId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(resourceId)) {
     return void response.status(400).json({ message: "Invalid product ID" });
@@ -394,11 +417,11 @@ dashboardRouter.post("/products/:id/duplicate", asyncHandler(async (request: Aut
   response.status(201).json(created);
 }));
 
-dashboardRouter.get("/publication", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.get("/publication", requirePermission("overview", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   response.json(await MenuPublication.findOne({ tenantId: getUser(request).tenantId }));
 }));
 
-dashboardRouter.post("/publication/publish", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardRouter.post("/publication/publish", requirePermission("overview", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const user = getUser(request);
   const beforeDoc = await MenuPublication.findOne({ tenantId: user.tenantId }).lean();
   const publication = await MenuPublication.findOneAndUpdate(
@@ -418,7 +441,7 @@ dashboardRouter.post("/publication/publish", asyncHandler(async (request: Authen
   response.json(publication);
 }));
 
-dashboardRouter.get("/qr", asyncHandler(async (_request, response) => {
+dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (_request, response) => {
   response.json({
     url: env.publicMenuUrl,
     svg: await QRCode.toString(env.publicMenuUrl, { type: "svg", color: { dark: "#103f3e", light: "#ffffff" } }),

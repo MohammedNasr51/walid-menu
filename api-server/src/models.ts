@@ -41,6 +41,8 @@ export const User = mongoose.model(
       email: { type: String, unique: true },
       passwordHash: String,
       role: { type: String, enum: ["owner", "editor", "super-admin"] },
+      customRoleId: { type: mongoose.Schema.Types.ObjectId, ref: "Role", default: null },
+      customRoleName: { type: String, default: "" },
       active: { type: Boolean, default: true },
       mustChangePassword: { type: Boolean, default: false },
       tokenVersion: { type: Number, default: 0 },
@@ -48,6 +50,19 @@ export const User = mongoose.model(
     },
     { timestamps: true },
   ).index({ tenantId: 1, createdAt: -1 }),
+);
+export const Role = mongoose.model(
+  "Role",
+  new mongoose.Schema(
+    {
+      ...base,
+      name: { type: String, required: true, trim: true, maxlength: 60 },
+      nameNormalized: { type: String, required: true, trim: true, lowercase: true },
+      description: { type: String, default: "", trim: true, maxlength: 200 },
+      permissions: { type: mongoose.Schema.Types.Mixed, default: {} },
+    },
+    { timestamps: true },
+  ).index({ tenantId: 1, nameNormalized: 1 }, { unique: true }),
 );
 export const Branding = mongoose.model(
   "Branding",
@@ -66,6 +81,12 @@ export const Branding = mongoose.model(
       cardStyle: String,
       layout: { type: String, enum: ["grid", "list"] },
       showProductImages: Boolean,
+      footer: {
+        tagline: L,
+        note: L,
+        showLogo: { type: Boolean, default: true },
+        showShareButton: { type: Boolean, default: true },
+      },
     },
     { timestamps: true },
   ),
@@ -174,6 +195,7 @@ export const AuditLog = mongoose.model(
       actorName: String,
       actorEmail: String,
       actorRole: String,
+      actorRoleName: { type: String, default: "" },
       action: String,
       entity: String,
       entityId: mongoose.Schema.Types.ObjectId,

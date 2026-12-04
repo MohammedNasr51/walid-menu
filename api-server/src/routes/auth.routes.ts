@@ -9,15 +9,23 @@ import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth } from "../middleware/auth.ts";
 import { requireSameOriginCsrf } from "../middleware/csrf.ts";
 import { User } from "../models.ts";
+import { resolveUserAccess } from "../permissions.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
 export const authRouter = Router();
 
-const serializeSessionUser = (user: Record<string, any>) => ({
+const serializeSessionUser = (
+  user: Record<string, any>,
+  access?: Awaited<ReturnType<typeof resolveUserAccess>>,
+) => ({
   _id: user._id ? String(user._id) : undefined,
   name: user.name,
   email: user.email,
   role: user.role,
+  customRoleId: access ? access.customRoleId : (user.customRoleId ? String(user.customRoleId) : null),
+  customRoleName: access ? access.customRoleName : (user.customRoleName || ""),
+  permissions: access ? access.permissions : user.permissions,
+  isSuperAdmin: access ? access.isSuperAdmin : Boolean(user.isSuperAdmin),
   mustChangePassword: Boolean(user.mustChangePassword),
 });
 
@@ -67,8 +75,9 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (request, response) =
     return;
   }
 
+  const access = await resolveUserAccess(user as Record<string, any>);
   issueSessionCookie(response, user);
-  response.json({ user: serializeSessionUser(user) });
+  response.json({ user: serializeSessionUser(user, access) });
 }));
 
 authRouter.post("/logout", requireSameOriginCsrf, (_request, response) => response.clearCookie("menu_session", {
@@ -133,6 +142,7 @@ authRouter.post("/change-password", requireSameOriginCsrf, changePasswordLimiter
     after: { mustChangePassword: false },
   });
 
+  const access = await resolveUserAccess(updated as Record<string, any>);
   issueSessionCookie(response, updated);
-  response.json({ user: serializeSessionUser(updated) });
+  response.json({ user: serializeSessionUser(updated, access) });
 }));

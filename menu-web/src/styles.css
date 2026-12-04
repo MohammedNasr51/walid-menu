@@ -361,7 +361,9 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
 .location-grid a { color: #17605d; font-weight: 700; text-decoration: none; }
 footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, calc((100% - 1140px) / 2)) 26px; display: grid; gap: 22px; }
 .footer-main { display: flex; align-items: center; gap: 15px; }
-.footer-brand-line { margin: 0; opacity: .78; }
+.footer-copy { display: grid; gap: 4px; min-width: 0; }
+.footer-brand-line { margin: 0; opacity: .88; font-weight: 600; }
+.footer-note { margin: 0; font-size: 12.5px; opacity: .72; line-height: 1.5; }
 .footer-socials { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
 .footer-socials a, .footer-socials button { padding: 0; line-height: 1; border: 1px solid #ffffff30; background: none; color: #fff; border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; text-decoration: none; transition: background-color .2s, border-color .2s, transform .2s; }
 .footer-socials a:hover, .footer-socials button:hover { background: #ffffff1a; border-color: #e9ba7f; transform: translateY(-2px); }

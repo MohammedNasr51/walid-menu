@@ -9,6 +9,7 @@ export type AuditEntity =
   | "order"
   | "ordering_settings"
   | "staff"
+  | "role"
   | "offer"
   | "publication";
 
@@ -121,6 +122,7 @@ export const ENTITY_AUDIT_FIELDS: Record<string, readonly string[]> = {
     "cardStyle",
     "layout",
     "showProductImages",
+    "footer",
   ],
   category: ["name", "description", "sortOrder", "visible", "deletedAt"],
   product: [
@@ -140,7 +142,8 @@ export const ENTITY_AUDIT_FIELDS: Record<string, readonly string[]> = {
   location: ["label", "address", "phone", "openingHours", "sortOrder", "visible"],
   order: ["reference", "status", "total"],
   ordering_settings: ["orderingWhatsapp", "socialLinks"],
-  staff: ["name", "email", "role", "active", "mustChangePassword"],
+  staff: ["name", "email", "role", "customRoleName", "active", "mustChangePassword"],
+  role: ["name", "description", "permissions"],
   offer: ["title", "description", "badge", "discount", "validFrom", "validTo", "active", "sortOrder"],
   publication: ["status", "version"],
 };
@@ -154,6 +157,7 @@ export function normalizeAuditEntity(entity?: string | null): string {
   if (raw === "orders" || raw === "order") return "order";
   if (raw === "orderingsettings" || raw === "ordering_settings") return "ordering_settings";
   if (raw === "staff" || raw === "user" || raw === "users") return "staff";
+  if (raw === "role" || raw === "roles") return "role";
   if (raw === "offer" || raw === "offers") return "offer";
   if (raw === "publication" || raw === "menupublication") return "publication";
   return raw || "unknown";
@@ -175,6 +179,8 @@ export function entityQueryAliases(entity: string): string[] {
       return ["ordering_settings", "OrderingSettings"];
     case "staff":
       return ["staff", "User", "users"];
+    case "role":
+      return ["role", "roles", "Role"];
     case "offer":
       return ["offer", "offers", "Offer"];
     case "publication":
@@ -201,6 +207,7 @@ export async function recordAudit(params: {
     actorName: user.name || "",
     actorEmail: user.email || "",
     actorRole: user.role || "",
+    actorRoleName: user.customRoleName || "",
     action,
     entity,
     entityId,

@@ -16,14 +16,17 @@ function utcTodayOffset(daysBack: number): string {
 
 describe("Phase B dashboard UI (analytics and feedback)", () => {
   it("shows Analytics and Feedback links in sidebar navigation", () => {
+    const client = new QueryClient();
     const html = renderToStaticMarkup(
-      <DashboardLayout
-        user={{ name: "Editor User", email: "editor@test.com", role: "editor" }}
-        page="analytics"
-        onNavigate={() => {}}
-      >
-        <div />
-      </DashboardLayout>,
+      <QueryClientProvider client={client}>
+        <DashboardLayout
+          user={{ name: "Editor User", email: "editor@test.com", role: "editor" }}
+          page="analytics"
+          onNavigate={() => {}}
+        >
+          <div />
+        </DashboardLayout>
+      </QueryClientProvider>,
     );
     expect(html).toContain("التحليلات");
     expect(html).toContain("آراء العملاء");
@@ -83,6 +86,11 @@ describe("Phase B dashboard UI (analytics and feedback)", () => {
     expect(html).toContain("بقلاوة مشكلة");
     expect(html).toContain("3.5 كجم");
     expect(html).toContain("كنافة مانجو");
+    expect(html).toContain("اليوم");
+    expect(html).toContain("هذا الأسبوع");
+    expect(html).toContain("هذا الشهر");
+    expect(html).toContain("هذه السنة");
+    expect(html).toContain("فترة محددة");
   });
 
   it("renders feedback counts, percentages, anonymity notice, and recent comments", () => {
@@ -113,5 +121,8 @@ describe("Phase B dashboard UI (analytics and feedback)", () => {
     expect(html).toContain("10%");
     expect(html).toContain("المنيو الرقمي أسرع وأوضح بكثير");
     expect(html).toContain("مجهول بالكامل");
+    expect(html).toContain("كل الفترات");
+    expect(html).toContain("هذا الشهر");
+    expect(html).toContain("هذه السنة");
   });
 });

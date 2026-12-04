@@ -4,7 +4,7 @@ import { z } from "zod";
 import { diffAuditFields, ENTITY_AUDIT_FIELDS, pickAuditFields, recordAudit } from "../audit.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Offer, Product } from "../models.ts";
 import {
   normalizeOfferDiscount,
@@ -146,7 +146,7 @@ dashboardOfferRouter.use("/offers", requireAuth, requirePasswordReady);
 
 const getUser = (request: AuthenticatedRequest) => request.user!;
 
-dashboardOfferRouter.get("/offers", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.get("/offers", requirePermission("offers", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenantId = getUser(request).tenantId;
   const offers = await Offer.find({ tenantId }).sort({ sortOrder: 1, createdAt: -1 }).lean();
 
@@ -161,7 +161,7 @@ dashboardOfferRouter.get("/offers", asyncHandler(async (request: AuthenticatedRe
   });
 }));
 
-dashboardOfferRouter.post("/offers", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const parsed = createOfferSchema.parse(request.body);
   const user = getUser(request);
 
@@ -220,7 +220,7 @@ dashboardOfferRouter.post("/offers", asyncHandler(async (request: AuthenticatedR
   response.status(201).json({ offer: priceOffer(plain, productsById) });
 }));
 
-dashboardOfferRouter.patch("/offers/reorder", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.patch("/offers/reorder", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const parsed = reorderSchema.parse(request.body);
   const user = getUser(request);
 
@@ -267,7 +267,7 @@ dashboardOfferRouter.patch("/offers/reorder", asyncHandler(async (request: Authe
   });
 }));
 
-dashboardOfferRouter.patch("/offers/:id/status", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.patch("/offers/:id/status", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const offerId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(offerId)) {
     return void response.status(400).json({ message: "Invalid offer ID" });
@@ -307,7 +307,7 @@ dashboardOfferRouter.patch("/offers/:id/status", asyncHandler(async (request: Au
   response.json({ offer: priceOffer(updated as any, productsById) });
 }));
 
-dashboardOfferRouter.patch("/offers/:id", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const offerId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(offerId)) {
     return void response.status(400).json({ message: "Invalid offer ID" });
@@ -424,7 +424,7 @@ dashboardOfferRouter.patch("/offers/:id", asyncHandler(async (request: Authentic
   response.json({ offer: priceOffer(updated as any, productsById) });
 }));
 
-dashboardOfferRouter.delete("/offers/:id", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOfferRouter.delete("/offers/:id", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const offerId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(offerId)) {
     return void response.status(400).json({ message: "Invalid offer ID" });

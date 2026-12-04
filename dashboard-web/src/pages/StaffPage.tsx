@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LuCheck as Check,
@@ -15,14 +15,20 @@ import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle, Skeleton } from "../components/PageTitle";
-import type { StaffUser, User } from "../types";
+import {
+  canEditSection,
+  canViewSection,
+  DEFAULT_EDITOR_PERMISSIONS,
+  getDisplayRoleLabel,
+  SECTION_DEFINITIONS,
+} from "../permissions";
+import type { CustomRole, StaffUser, User } from "../types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type StaffResponse = { users: StaffUser[] };
+type RolesResponse = { roles: CustomRole[] };
 type PasswordResult = { user: StaffUser; temporaryPassword: string };
-
-const roleLabel = (role: string) => (role === "owner" ? "المدير" : role === "editor" ? "محرر" : role);
 
 function initialsFor(name: string): string {
   return (
@@ -39,21 +45,36 @@ function initialsFor(name: string): string {
 
 export function StaffPage({ user }: { user: User }) {
   const queryClient = useQueryClient();
-  const isOwner = user.role === "owner";
+  const canView = canViewSection(user, "staff");
+  const canEdit = canEditSection(user, "staff");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [selectedRoleId, setSelectedRoleId] = useState("");
   const [oneTimeSecret, setOneTimeSecret] = useState<{ email: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
   const query = useQuery<StaffResponse>({
     queryKey: ["staff"],
     queryFn: () => apiRequest("/dashboard/staff"),
-    enabled: isOwner,
+    enabled: canView,
   });
 
+  const rolesQuery = useQuery<RolesResponse>({
+    queryKey: ["roles"],
+    queryFn: () => apiRequest("/dashboard/roles"),
+    enabled: canView,
+  });
+
+  const roles = rolesQuery.data?.roles ?? [];
+  const selectedRole = useMemo(
+    () => roles.find((r) => r._id === selectedRoleId) ?? null,
+    [roles, selectedRoleId],
+  );
+  const activePerms = selectedRole ? selectedRole.permissions : DEFAULT_EDITOR_PERMISSIONS;
+
   const createStaff = useMutation({
-    mutationFn: (payload: { name: string; email: string }) =>
+    mutationFn: (payload: { name: string; email: string; roleId: string | null }) =>
       apiRequest<PasswordResult>("/dashboard/staff", {
         method: "POST",
         body: JSON.stringify({ ...payload, role: "editor" }),
@@ -61,9 +82,23 @@ export function StaffPage({ user }: { user: User }) {
     onSuccess: (result) => {
       setName("");
       setEmail("");
+      setSelectedRoleId("");
       setCopied(false);
       setOneTimeSecret({ email: result.user.email, password: result.temporaryPassword });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+    },
+  });
+
+  const changeStaffRole = useMutation({
+    mutationFn: ({ id, roleId }: { id: string; roleId: string | null }) =>
+      apiRequest<{ user: StaffUser }>(`/dashboard/staff/${id}/role`, {
+        method: "PATCH",
+        body: JSON.stringify({ roleId }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["staff"] });
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
     },
   });
 
@@ -93,7 +128,7 @@ export function StaffPage({ user }: { user: User }) {
   const [validationError, setValidationError] = useState("");
   const [confirmAction, setConfirmAction] = useState<{ type: "disable" | "reset"; member: StaffUser } | null>(null);
 
-  if (!isOwner) {
+  if (!canView) {
     return <>
       <PageTitle eyebrow="إدارة الفريق" title="الموظفون والصلاحيات" />
       <div className="page-error" role="alert">
@@ -104,6 +139,7 @@ export function StaffPage({ user }: { user: User }) {
 
   const submitCreate = (event: FormEvent) => {
     event.preventDefault();
+    if (!canEdit) return;
     setValidationError("");
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
@@ -119,7 +155,11 @@ export function StaffPage({ user }: { user: User }) {
       setValidationError("صيغة البريد الإلكتروني غير صحيحة (مثال: staff@example.com).");
       return;
     }
-    createStaff.mutate({ name: trimmedName, email: trimmedEmail });
+    createStaff.mutate({
+      name: trimmedName,
+      email: trimmedEmail,
+      roleId: selectedRoleId || null,
+    });
   };
 
   const copyPassword = async () => {
@@ -132,7 +172,7 @@ export function StaffPage({ user }: { user: User }) {
     }
   };
 
-  const actionError = createStaff.error || toggleStatus.error || resetPassword.error;
+  const actionError = createStaff.error || toggleStatus.error || resetPassword.error || changeStaffRole.error;
   const displayedError = validationError || (actionError ? friendlyError(actionError, "تعذر تنفيذ العملية. يرجى المحاولة مرة أخرى.") : "");
   const members = query.data?.users ?? [];
   const activeCount = members.filter((m) => m.active).length;
@@ -140,7 +180,7 @@ export function StaffPage({ user }: { user: User }) {
   return <>
     <PageTitle eyebrow="إدارة الفريق" title="الموظفون والصلاحيات" />
     <p className="orders-explain">
-      أضف حسابات مستقلة للموظفين بدور «محرر» لإدارة المنيو والطلبات دون السماح لهم بإدارة الموظفين أو تغيير رقم واتساب.
+      أضف حسابات مستقلة للموظفين وعيّن لكل موظف الدور الوظيفي المناسب الذي يحدد الأقسام المتاحة له.
     </p>
 
     {oneTimeSecret && (
@@ -163,34 +203,55 @@ export function StaffPage({ user }: { user: User }) {
     )}
 
     <div className="staff-layout">
-      <form className="ordering-settings-card settings-panel staff-create-card" onSubmit={submitCreate} noValidate>
-        <div className="settings-card-head">
-          <div className="audit-actor">
-            <span className="audit-action-icon tone-teal" aria-hidden="true"><UserPlus /></span>
-            <div>
-              <h3>إضافة محرر جديد</h3>
-              <p>يُنشأ الحساب بكلمة مرور مؤقتة لمرة واحدة.</p>
+      {canEdit && (
+        <form className="ordering-settings-card settings-panel staff-create-card" onSubmit={submitCreate} noValidate>
+          <div className="settings-card-head">
+            <div className="audit-actor">
+              <span className="audit-action-icon tone-teal" aria-hidden="true"><UserPlus /></span>
+              <div>
+                <h3>إضافة موظف جديد</h3>
+                <p>يُنشأ الحساب بكلمة مرور مؤقتة لمرة واحدة مع تعيين الدور.</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <label>الاسم
-          <input value={name} onChange={(e) => { setValidationError(""); setName(e.target.value); }} required minLength={2} maxLength={100} placeholder="مثال: أحمد علي" />
-        </label>
-        <label>البريد الإلكتروني
-          <input dir="ltr" type="email" value={email} onChange={(e) => { setValidationError(""); setEmail(e.target.value); }} required placeholder="staff@example.com" />
-        </label>
+          <label>الاسم
+            <input value={name} onChange={(e) => { setValidationError(""); setName(e.target.value); }} required minLength={2} maxLength={100} placeholder="مثال: أحمد علي" />
+          </label>
+          <label>البريد الإلكتروني
+            <input dir="ltr" type="email" value={email} onChange={(e) => { setValidationError(""); setEmail(e.target.value); }} required placeholder="staff@example.com" />
+          </label>
+          <label>الدور الوظيفي (الصلاحية)
+            <select
+              value={selectedRoleId}
+              onChange={(e) => { setValidationError(""); setSelectedRoleId(e.target.value); }}
+            >
+              <option value="">محرر (الصلاحيات الافتراضية)</option>
+              {roles.map((role) => (
+                <option key={role._id} value={role._id}>{role.name}</option>
+              ))}
+            </select>
+            <div className="staff-role-chips">
+              {SECTION_DEFINITIONS.filter((s) => (activePerms[s.key] ?? "none") !== "none").map((s) => (
+                <span key={s.key} className={`role-chip ${activePerms[s.key] === "edit" ? "edit" : "view"}`}>
+                  {s.label}{activePerms[s.key] === "edit" ? " ✎" : ""}
+                </span>
+              ))}
+            </div>
+            <small className="staff-role-hint">✎ = عرض وتعديل · بدون علامة = عرض فقط</small>
+          </label>
 
-        {displayedError && (
-          <div className="status-message error" role="alert">
-            <AlertCircle aria-hidden="true" /><span>{displayedError}</span>
-          </div>
-        )}
+          {displayedError && (
+            <div className="status-message error" role="alert">
+              <AlertCircle aria-hidden="true" /><span>{displayedError}</span>
+            </div>
+          )}
 
-        <button className="primary settings-submit" disabled={createStaff.isPending}>
-          {createStaff.isPending ? "جارٍ إنشاء الحساب..." : "إنشاء حساب محرر"}
-        </button>
-      </form>
+          <button className="primary settings-submit" disabled={createStaff.isPending}>
+            {createStaff.isPending ? "جارٍ إنشاء الحساب..." : "إنشاء حساب موظف"}
+          </button>
+        </form>
+      )}
 
       <div className="staff-list-column">
         <div className="staff-list-head">
@@ -210,9 +271,10 @@ export function StaffPage({ user }: { user: User }) {
         {query.data && (
           <div className="order-list">
             {members.map((member) => {
-              const isMemberOwner = member.role === "owner";
+              const isMemberAdmin = member.role === "owner" || member.role === "super-admin";
               const statusTone = member.active ? "emerald" : "rose";
-              const avatarTone = !member.active ? "rose" : isMemberOwner ? "teal" : "indigo";
+              const avatarTone = !member.active ? "rose" : isMemberAdmin ? "teal" : member.customRoleName ? "violet" : "indigo";
+              const memberRoleLabel = getDisplayRoleLabel(member);
               return (
                 <article key={member._id} className={`order-card staff-member-card tone-${statusTone}`}>
                   <header className="staff-member-head">
@@ -226,9 +288,9 @@ export function StaffPage({ user }: { user: User }) {
                       </div>
                     </div>
                     <div className="staff-badges">
-                      <span className={`tag-pill ${isMemberOwner ? "tone-teal" : "tone-indigo"}`}>
-                        {isMemberOwner && <Shield aria-hidden="true" />}
-                        {roleLabel(member.role)}
+                      <span className={`tag-pill ${isMemberAdmin ? "tone-teal" : member.customRoleName ? "tone-violet" : "tone-indigo"}`}>
+                        <Shield aria-hidden="true" />
+                        {memberRoleLabel}
                       </span>
                       <span className={`tag-pill tone-${statusTone}`}>
                         {member.active ? "نشط" : "معطّل"}
@@ -245,8 +307,28 @@ export function StaffPage({ user }: { user: User }) {
                         ? `أُضيف في ${new Date(member.createdAt).toLocaleDateString("ar-EG", { dateStyle: "medium" })}`
                         : ""}
                     </small>
-                    {member.role === "editor" && (
+                    {member.role === "editor" && canEdit && (
                       <div className="staff-member-actions">
+                        {roles.length > 0 && (
+                          <select
+                            className="staff-role-select"
+                            aria-label={`تغيير دور ${member.name}`}
+                            value={member.customRoleId || ""}
+                            disabled={changeStaffRole.isPending}
+                            onChange={(e) => {
+                              changeStaffRole.reset();
+                              changeStaffRole.mutate({
+                                id: member._id,
+                                roleId: e.target.value || null,
+                              });
+                            }}
+                          >
+                            <option value="">محرر (افتراضي)</option>
+                            {roles.map((r) => (
+                              <option key={r._id} value={r._id}>{r.name}</option>
+                            ))}
+                          </select>
+                        )}
                         <button
                           type="button"
                           className="secondary small-button"

@@ -21,6 +21,11 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
   const instagram = safeHref(links.instagram);
   const tiktok = safeHref(links.tiktok);
   const whatsapp = safeHref(links.whatsapp);
+  const footerConfig = data.branding.footer;
+  const showLogo = footerConfig?.showLogo !== false;
+  const showShareButton = footerConfig?.showShareButton !== false;
+  const taglineText = t(footerConfig?.tagline) || getCopy(language).footerTagline;
+  const noteText = t(footerConfig?.note);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   const share = () => navigator.share?.({ title: t(data.branding.businessName), url: window.location.href });
@@ -33,10 +38,18 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
   return (
     <footer className="site-footer">
       <div className="footer-main">
-        <div className="footer-logo">
-          <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} />
+        {showLogo && (
+          <div className="footer-logo">
+            <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} />
+          </div>
+        )}
+        <div className="footer-copy">
+          <p className="footer-brand-line">
+            {t(data.branding.businessName)}
+            {taglineText ? ` · ${taglineText}` : ""}
+          </p>
+          {noteText && <p className="footer-note">{noteText}</p>}
         </div>
-        <p className="footer-brand-line">{t(data.branding.businessName)} · {getCopy(language).demo}</p>
         <div className="footer-socials">
           {facebook && (
             <a href={facebook} target="_blank" rel="noreferrer noopener" aria-label="Facebook">
@@ -58,7 +71,7 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
               <FaWhatsapp aria-hidden="true" />
             </a>
           )}
-          {canShare && (
+          {canShare && showShareButton && (
             <button type="button" onClick={share} aria-label={ar ? "مشاركة" : "Share"}>
               <LuShare2 aria-hidden="true" />
             </button>

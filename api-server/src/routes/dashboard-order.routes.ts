@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { recordAudit } from "../audit.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requireOwner, requirePasswordReady } from "../middleware/auth.ts";
+import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Order, Tenant } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
@@ -73,7 +73,7 @@ dashboardOrderRouter.use(requireAuth, requirePasswordReady);
 
 const getUser = (request: AuthenticatedRequest) => request.user!;
 
-dashboardOrderRouter.get("/ordering-settings", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOrderRouter.get("/ordering-settings", requirePermission("ordering_settings", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenant = await Tenant.findById(getUser(request).tenantId).lean();
   if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
   response.json({
@@ -82,7 +82,7 @@ dashboardOrderRouter.get("/ordering-settings", asyncHandler(async (request: Auth
   });
 }));
 
-dashboardOrderRouter.patch("/ordering-settings", requireOwner, asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_settings", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const user = getUser(request);
   const parsed = orderingSettingsSchema.parse(request.body);
 
@@ -182,7 +182,7 @@ const listOrdersQuerySchema = z.object({
   skip: z.coerce.number().int().min(0).max(50_000).default(0),
 });
 
-dashboardOrderRouter.get("/orders", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOrderRouter.get("/orders", requirePermission("orders", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const { limit, skip } = listOrdersQuerySchema.parse(request.query);
   let query: any = Order.find({ tenantId: getUser(request).tenantId }).sort({ createdAt: -1 });
   if (typeof query.skip === "function") query = query.skip(skip);
@@ -191,7 +191,7 @@ dashboardOrderRouter.get("/orders", asyncHandler(async (request: AuthenticatedRe
   response.json(orders.map(serializeDashboardOrder));
 }));
 
-dashboardOrderRouter.patch("/orders/:id/status", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardOrderRouter.patch("/orders/:id/status", requirePermission("orders", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const orderId = String(request.params.id ?? "");
   if (!mongoose.Types.ObjectId.isValid(orderId)) {
     return void response.status(400).json({ message: "Invalid order ID" });

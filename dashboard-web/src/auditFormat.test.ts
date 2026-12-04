@@ -48,4 +48,44 @@ describe("human-readable Arabic audit formatting", () => {
     );
     expect(rows).toEqual([{ key: "basePrice", label: "السعر", before: "120 ج.م", after: "150 ج.م" }]);
   });
+
+  it("formats custom role permissions, footer settings, and staff role assignment summaries in plain Arabic", () => {
+    expect(
+      formatAuditValue("permissions", { orders: "edit", products: "view", branding: "none" }),
+    ).toBe("الطلبات: عرض وتعديل، المنتجات: عرض فقط");
+
+    expect(
+      formatAuditValue("footer", { tagline: { ar: "حلويات طازجة", en: "Fresh" }, showLogo: false }),
+    ).toContain("النص: حلويات طازجة");
+
+    expect(
+      formatAuditSummary({
+        _id: "2",
+        createdAt: null,
+        actor: { userId: "u1", name: "Owner", email: "o@test.com", role: "owner" },
+        action: "create",
+        entity: "staff",
+        entityId: "u2",
+        summary: "Created editor account cashier@waleed.test with role كاشير الطلبات",
+        before: null,
+        after: null,
+        isLegacy: false,
+      }),
+    ).toBe("إضافة حساب موظف (cashier@waleed.test) بدور «كاشير الطلبات»");
+
+    expect(
+      formatAuditSummary({
+        _id: "3",
+        createdAt: null,
+        actor: { userId: "u1", name: "Owner", email: "o@test.com", role: "owner" },
+        action: "create",
+        entity: "role",
+        entityId: "r1",
+        summary: "Created role: كاشير الطلبات",
+        before: null,
+        after: null,
+        isLegacy: false,
+      }),
+    ).toBe("إضافة الدور «كاشير الطلبات»");
+  });
 });

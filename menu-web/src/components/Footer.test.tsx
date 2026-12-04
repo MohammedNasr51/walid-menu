@@ -62,4 +62,26 @@ describe("menu footer", () => {
     expect(enHtml).toContain("Mohamed Nasr El Khoreby");
     expect(enHtml).toContain("Want a menu like this?");
   });
+
+  it("renders dashboard-configured footer tagline, note, and visibility toggles", () => {
+    const configuredData: MenuData = {
+      ...baseData,
+      branding: {
+        ...baseData.branding,
+        footer: {
+          tagline: { ar: "حلويات فاخرة منذ 1998", en: "Fine sweets since 1998" },
+          note: { ar: "جميع الأسعار شاملة الضريبة", en: "All prices include VAT" },
+          showLogo: false,
+          showShareButton: false,
+        },
+      },
+    };
+    const html = renderToStaticMarkup(
+      <Footer data={configuredData} language="ar" t={(v) => v?.ar || ""} />,
+    );
+    expect(html).toContain("حلويات فاخرة منذ 1998");
+    expect(html).toContain("جميع الأسعار شاملة الضريبة");
+    expect(html).not.toContain('class="footer-logo"');
+    expect(html).toContain("محمد نصر الخريبي");
+  });
 });

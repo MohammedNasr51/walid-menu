@@ -19,7 +19,15 @@ import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YA
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
-import type { AnalyticsData, PageId } from "../types";
+import {
+  aggregateSeries,
+  getDaysAgoRange,
+  getThisMonthRange,
+  getThisYearRange,
+  getTodayRange,
+} from "../dateRange";
+import { canEditSection, canViewSection } from "../permissions";
+import type { AnalyticsData, PageId, User } from "../types";
 
 type Overview = {
   categories: number;
@@ -29,24 +37,20 @@ type Overview = {
   publication?: { publishedAt?: string };
 };
 
-function formatUtcDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
+type OverviewPeriod = "today" | "7d" | "month" | "year";
 
-function last7DaysParams(): string {
-  const now = new Date();
-  const to = formatUtcDate(now);
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6));
-  return new URLSearchParams({ from: formatUtcDate(start), to }).toString();
-}
+const OVERVIEW_PERIOD_LABELS: Record<OverviewPeriod, string> = {
+  today: "اليوم",
+  "7d": "آخر 7 أيام",
+  month: "هذا الشهر",
+  year: "هذه السنة",
+};
 
-function shortDayLabel(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
-  return parsed.toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
+function getOverviewRange(period: OverviewPeriod): { from: string; to: string } {
+  if (period === "today") return getTodayRange();
+  if (period === "month") return getThisMonthRange();
+  if (period === "year") return getThisYearRange();
+  return getDaysAgoRange(7);
 }
 
 function formatPublishedHuman(publishedAt?: string): string {
@@ -68,18 +72,28 @@ function formatPublishedHuman(publishedAt?: string): string {
 
 export function OverviewPage({
   onNavigate,
+  user,
 }: {
   onNavigate: (page: PageId) => void;
+  user?: User;
 }) {
   const queryClient = useQueryClient();
   const [copiedLink, setCopiedLink] = useState(false);
+  const [activityPeriod, setActivityPeriod] = useState<OverviewPeriod>("7d");
+  const canPublish = user ? canEditSection(user, "overview") : true;
+  const canViewAnalytics = user ? canViewSection(user, "analytics") : true;
+  const canAddProduct = user ? canEditSection(user, "products") : true;
+  const canViewBranding = user ? canViewSection(user, "branding") : true;
+  const canViewQr = user ? canViewSection(user, "qr") : true;
   const query = useQuery<Overview>({
     queryKey: ["overview"],
     queryFn: () => apiRequest("/dashboard/overview"),
   });
+  const activityRange = getOverviewRange(activityPeriod);
   const activityQuery = useQuery<AnalyticsData>({
-    queryKey: ["overview-analytics-7d"],
-    queryFn: () => apiRequest(`/dashboard/analytics?${last7DaysParams()}`),
+    queryKey: activityPeriod === "7d" ? ["overview-analytics-7d"] : ["overview-analytics", activityPeriod, activityRange.from, activityRange.to],
+    queryFn: () => apiRequest(`/dashboard/analytics?${new URLSearchParams(activityRange).toString()}`),
+    enabled: canViewAnalytics,
   });
   const publish = useMutation({
     mutationFn: () =>
@@ -98,10 +112,12 @@ export function OverviewPage({
     { key: "unavailable", name: "غير متوفر", value: data.unavailable, color: "#c93b44" },
   ];
   const activeSlices = catalogBreakdown.filter((item) => item.value > 0);
-  const activitySeries = (activityQuery.data?.dailySeries ?? []).map((point) => ({
-    ...point,
-    label: shortDayLabel(point.date),
-  }));
+  const aggregatedActivity = aggregateSeries(
+    activityQuery.data?.dailySeries ?? [],
+    activityRange.from,
+    activityRange.to,
+  );
+  const activitySeries = aggregatedActivity.points;
 
   return (
     <>
@@ -109,14 +125,16 @@ export function OverviewPage({
         eyebrow="ملخص اليوم"
         title="نظرة عامة"
         action={
-          <button
-            className="primary"
-            disabled={publish.isPending}
-            onClick={() => publish.mutate()}
-          >
-            <UploadCloud />{" "}
-            {publish.isPending ? "جاري النشر…" : "نشر التغييرات"}
-          </button>
+          canPublish ? (
+            <button
+              className="primary"
+              disabled={publish.isPending}
+              onClick={() => publish.mutate()}
+            >
+              <UploadCloud />{" "}
+              {publish.isPending ? "جاري النشر…" : "نشر التغييرات"}
+            </button>
+          ) : undefined
         }
       />
       {publish.isSuccess && (
@@ -138,17 +156,34 @@ export function OverviewPage({
         <section className="order-card chart-card">
           <div className="chart-head">
             <div>
-              <h3>نشاط المنيو خلال آخر 7 أيام</h3>
-              <p className="orders-explain">الزيارات اليومية وإضافات السلة ونقرات زر واتساب.</p>
+              <h3>نشاط المنيو · {OVERVIEW_PERIOD_LABELS[activityPeriod]}</h3>
+              <p className="orders-explain">
+                {aggregatedActivity.granularity === "month"
+                  ? "الزيارات الشهرية وإضافات السلة ونقرات زر واتساب."
+                  : "الزيارات اليومية وإضافات السلة ونقرات زر واتساب."}
+              </p>
             </div>
-            <div className="chart-legend">
-              <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
-              <span className="chart-legend-item"><i style={{ background: "#cd914d" }} /> إضافات السلة</span>
-              <span className="chart-legend-item"><i style={{ background: "#186462" }} /> نقرات الطلب</span>
+            <div className="overview-period-tabs" role="group" aria-label="فترة نشاط المنيو">
+              {(["today", "7d", "month", "year"] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`period-preset-btn${activityPeriod === key ? " active" : ""}`}
+                  aria-pressed={activityPeriod === key}
+                  onClick={() => setActivityPeriod(key)}
+                >
+                  {OVERVIEW_PERIOD_LABELS[key]}
+                </button>
+              ))}
             </div>
           </div>
+          <div className="chart-legend" style={{ marginBottom: 8 }}>
+            <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
+            <span className="chart-legend-item"><i style={{ background: "#cd914d" }} /> إضافات السلة</span>
+            <span className="chart-legend-item"><i style={{ background: "#186462" }} /> نقرات الطلب</span>
+          </div>
           {activitySeries.length === 0 ? (
-            <div className="table-empty">لا توجد بيانات تفاعل خلال آخر 7 أيام بعد.</div>
+            <div className="table-empty">لا توجد بيانات تفاعل خلال هذه الفترة بعد.</div>
           ) : (
             <ChartHost height={230}>
               <AreaChart data={activitySeries} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>
@@ -207,7 +242,8 @@ export function OverviewPage({
                     </Pie>
                     <Tooltip
                       formatter={(value, name) => [`${Number(value ?? 0).toLocaleString("ar-EG")} منتج`, String(name)]}
-                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
+                      wrapperStyle={{ zIndex: 10, pointerEvents: "none" }}
+                      contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl", background: "#fff", whiteSpace: "nowrap", boxShadow: "0 8px 20px #0f2e2c1f" }}
                     />
                   </PieChart>
                 </ChartHost>
@@ -274,15 +310,21 @@ export function OverviewPage({
         </section>
         <section className="quick">
           <h3>إجراءات سريعة</h3>
-          <button onClick={() => onNavigate("products")}>
-            <span className="quick-icon tone-emerald"><Plus /></span> إضافة منتج جديد
-          </button>
-          <button onClick={() => onNavigate("branding")}>
-            <span className="quick-icon tone-amber"><Edit3 /></span> تعديل الهوية
-          </button>
-          <button onClick={() => onNavigate("qr")}>
-            <span className="quick-icon tone-indigo"><QrCode /></span> تحميل رمز QR
-          </button>
+          {canAddProduct && (
+            <button onClick={() => onNavigate("products")}>
+              <span className="quick-icon tone-emerald"><Plus /></span> إضافة منتج جديد
+            </button>
+          )}
+          {canViewBranding && (
+            <button onClick={() => onNavigate("branding")}>
+              <span className="quick-icon tone-amber"><Edit3 /></span> تعديل الهوية
+            </button>
+          )}
+          {canViewQr && (
+            <button onClick={() => onNavigate("qr")}>
+              <span className="quick-icon tone-indigo"><QrCode /></span> تحميل رمز QR
+            </button>
+          )}
         </section>
       </div>
     </>

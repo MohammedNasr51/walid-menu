@@ -7,14 +7,17 @@ import { OrderingSettingsPage } from "./OrderingSettingsPage";
 
 describe("Phase C dashboard UI (offers)", () => {
   it("shows Offers navigation item for staff", () => {
+    const client = new QueryClient();
     const html = renderToStaticMarkup(
-      <DashboardLayout
-        user={{ name: "Editor User", email: "editor@test.com", role: "editor" }}
-        page="offers"
-        onNavigate={() => {}}
-      >
-        <div />
-      </DashboardLayout>,
+      <QueryClientProvider client={client}>
+        <DashboardLayout
+          user={{ name: "Editor User", email: "editor@test.com", role: "editor" }}
+          page="offers"
+          onNavigate={() => {}}
+        >
+          <div />
+        </DashboardLayout>
+      </QueryClientProvider>,
     );
     expect(html).toContain("العروض");
   });

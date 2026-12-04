@@ -15,7 +15,8 @@ import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
-import type { DashboardOffer, OfferChoiceSelection, ResourceItem } from "../types";
+import { canEditSection } from "../permissions";
+import type { DashboardOffer, OfferChoiceSelection, ResourceItem, User } from "../types";
 
 type DraftOfferItem = {
   productId: string;
@@ -60,8 +61,9 @@ function defaultChoicesForProduct(product?: ResourceItem): OfferChoiceSelection[
   );
 }
 
-export function OffersPage() {
+export function OffersPage({ user }: { user?: User }) {
   const queryClient = useQueryClient();
+  const canEdit = user ? canEditSection(user, "offers") : true;
 
   const offersQuery = useQuery<{ offers: DashboardOffer[] }>({
     queryKey: ["offers"],
@@ -385,7 +387,8 @@ export function OffersPage() {
     </p>
 
     <div className="offers-editor-grid">
-      <form className="order-card offer-form" onSubmit={submit} noValidate>
+      {canEdit && (
+        <form className="order-card offer-form" onSubmit={submit} noValidate>
         <h3>{editingId ? "تعديل العرض" : "إنشاء عرض جديد"}</h3>
 
         <div className="two">
@@ -574,7 +577,9 @@ export function OffersPage() {
           )}
         </div>
       </form>
+      )}
 
+      {canEdit && (
       <aside className="order-card offer-preview-panel">
         <h3><Eye /> معاينة ما سيُضاف إلى سلة العميل</h3>
         <div className="offer-banner-mock">
@@ -611,6 +616,7 @@ export function OffersPage() {
           <div><strong>سعر العرض النهائي</strong><strong>{preview.offerTotal} ج.م</strong></div>
         </div>
       </aside>
+      )}
     </div>
 
     {offersQuery.isLoading && <Skeleton />}
@@ -663,6 +669,7 @@ export function OffersPage() {
                 الإجمالي: {offer.offerTotal} ج.م
                 {offer.discountAmount > 0 ? ` (بدلاً من ${offer.regularTotal} ج.م)` : ""}
               </strong>
+              {canEdit ? (
               <div>
                 <button
                   type="button"
@@ -702,6 +709,9 @@ export function OffersPage() {
                   <Trash2 /> <span>حذف</span>
                 </button>
               </div>
+              ) : (
+                <small>عرض فقط</small>
+              )}
             </footer>
           </article>
         ))}

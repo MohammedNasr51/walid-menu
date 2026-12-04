@@ -17,6 +17,7 @@ import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { canEditSection } from "../permissions";
 import {
   DEFAULT_RESOURCE_FILTERS,
   filterAndSortResources,
@@ -25,7 +26,7 @@ import {
   type ResourceStatusFilter,
   type ResourceUnitFilter,
 } from "../resourceFilter";
-import type { ResourceItem, ResourceType } from "../types";
+import type { ResourceItem, ResourceType, User } from "../types";
 
 const labels = {
   categories: { title: "الأقسام", singular: "قسم" },
@@ -33,8 +34,9 @@ const labels = {
   locations: { title: "الفروع والتواصل", singular: "فرع" },
 };
 
-export function ResourcesPage({ type }: { type: ResourceType }) {
+export function ResourcesPage({ type, user }: { type: ResourceType; user?: User }) {
   const queryClient = useQueryClient();
+  const canEdit = user ? canEditSection(user, type) : true;
   const [formItem, setFormItem] = useState<ResourceItem | "new" | null>(null);
   const [deleteItem, setDeleteItem] = useState<ResourceItem | null>(null);
   const [filters, setFilters] = useState<ResourceFilterState>(DEFAULT_RESOURCE_FILTERS);
@@ -88,7 +90,11 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
   const itemName = deleteItem?.name?.ar || deleteItem?.label?.ar || labels[type].singular;
 
   return <>
-    <PageTitle eyebrow="إدارة المحتوى" title={labels[type].title} action={<button className="primary" onClick={() => setFormItem("new")}><Plus /> إضافة {labels[type].singular}</button>} />
+    <PageTitle
+      eyebrow="إدارة المحتوى"
+      title={labels[type].title}
+      action={canEdit ? <button className="primary" onClick={() => setFormItem("new")}><Plus /> إضافة {labels[type].singular}</button> : undefined}
+    />
     <div className="toolbar resource-toolbar">
       <div className="resource-search">
         <Search aria-hidden="true" />
@@ -207,9 +213,15 @@ export function ResourcesPage({ type }: { type: ResourceType }) {
           </span>
           <span><em className={active ? "ok" : "muted"}>{active ? (type === "products" ? "متوفر" : "ظاهر") : (type === "products" ? "غير متوفر" : "مخفي")}</em></span>
           <span className="actions">
-            <button onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`}><Edit3 /></button>
-            {type === "products" && <button onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label="نسخ المنتج"><Copy /></button>}
-            <button className="delete-action" onClick={() => setDeleteItem(item)} aria-label="حذف"><Trash2 /></button>
+            {canEdit ? (
+              <>
+                <button onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`}><Edit3 /></button>
+                {type === "products" && <button onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label="نسخ المنتج"><Copy /></button>}
+                <button className="delete-action" onClick={() => setDeleteItem(item)} aria-label="حذف"><Trash2 /></button>
+              </>
+            ) : (
+              <small>عرض فقط</small>
+            )}
           </span>
         </div>;
       })}

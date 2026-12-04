@@ -6,8 +6,8 @@
   "dir": "rtl",
   "start_url": "/waleed-eltantawy",
   "display": "standalone",
-  "background_color": "#fbf7ef",
-  "theme_color": "#103f3e",
+  "background_color": "#186462",
+  "theme_color": "#186462",
   "icons": [
     {
       "src": "/logo.png",

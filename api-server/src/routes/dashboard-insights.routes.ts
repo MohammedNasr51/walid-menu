@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { AnalyticsBucket, Feedback, Order, Product } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 import { toUtcBucketDate } from "./public-insights.routes.ts";
@@ -48,7 +48,7 @@ function roundPercent(part: number, total: number): number {
 export const dashboardInsightsRouter = Router();
 dashboardInsightsRouter.use(requireAuth, requirePasswordReady);
 
-dashboardInsightsRouter.get("/analytics", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const query = dateRangeQuerySchema.parse(request.query);
   const defaults = defaultRangeDays(30);
   const from = query.from ?? defaults.from;
@@ -232,7 +232,7 @@ dashboardInsightsRouter.get("/analytics", asyncHandler(async (request: Authentic
   });
 }));
 
-dashboardInsightsRouter.get("/feedback", asyncHandler(async (request: AuthenticatedRequest, response) => {
+dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const query = feedbackQuerySchema.parse(request.query);
   const filter: Record<string, unknown> = { tenantId: request.user!.tenantId };
 

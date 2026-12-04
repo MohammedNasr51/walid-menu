@@ -8,6 +8,7 @@ const ENTITY_SINGULAR: Record<string, string> = {
   order: "الطلب",
   ordering_settings: "إعدادات واتساب والتواصل",
   staff: "حساب الموظف",
+  role: "الدور",
   offer: "العرض",
   publication: "نشر المنيو",
 };
@@ -38,6 +39,9 @@ const FIELD_LABELS: Record<string, string> = {
   socialLinks: "روابط التواصل",
   email: "البريد الإلكتروني",
   role: "الصلاحية",
+  roleName: "الدور الوظيفي",
+  customRoleName: "الدور الوظيفي",
+  permissions: "صلاحيات الأقسام",
   mustChangePassword: "تغيير كلمة المرور",
   validFrom: "تاريخ البداية",
   validTo: "تاريخ الانتهاء",
@@ -54,6 +58,7 @@ const FIELD_LABELS: Record<string, string> = {
   cardStyle: "شكل البطاقات",
   layout: "طريقة العرض",
   showProductImages: "عرض صور المنتجات",
+  footer: "إعدادات التذييل",
   version: "الإصدار",
   deletedAt: "حالة الحذف",
 };
@@ -83,6 +88,53 @@ const STATUS_LABELS: Record<string, string> = {
   published: "منشور",
   draft: "مسودة",
 };
+
+const PERMISSION_SECTION_LABELS: Record<string, string> = {
+  overview: "نظرة عامة",
+  branding: "الهوية",
+  categories: "الأقسام",
+  products: "المنتجات",
+  offers: "العروض",
+  orders: "الطلبات",
+  ordering_settings: "واتساب والتواصل",
+  analytics: "التحليلات",
+  feedback: "آراء العملاء",
+  locations: "الفروع",
+  qr: "رمز QR",
+  staff: "الموظفون",
+  audit_logs: "سجل النشاط",
+};
+
+const PERMISSION_LEVEL_LABELS: Record<string, string> = {
+  none: "مخفي",
+  view: "عرض فقط",
+  edit: "عرض وتعديل",
+};
+
+function formatPermissionsValue(value: unknown): string {
+  if (!value || typeof value !== "object") return "—";
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, level]) => level === "view" || level === "edit")
+    .map(([key, level]) => `${PERMISSION_SECTION_LABELS[key] || key}: ${PERMISSION_LEVEL_LABELS[String(level)] || level}`);
+  return entries.length ? entries.join("، ") : "بدون صلاحيات";
+}
+
+function formatFooterValue(value: unknown): string {
+  if (!value || typeof value !== "object") return "—";
+  const obj = value as Record<string, unknown>;
+  const parts: string[] = [];
+  if (obj.tagline && typeof obj.tagline === "object") {
+    const t = localizedText(obj.tagline as Record<string, unknown>);
+    if (t !== "—") parts.push(`النص: ${t}`);
+  }
+  if (obj.note && typeof obj.note === "object") {
+    const n = localizedText(obj.note as Record<string, unknown>);
+    if (n !== "—") parts.push(`ملاحظة: ${n}`);
+  }
+  if (typeof obj.showLogo === "boolean") parts.push(obj.showLogo ? "مع الشعار" : "بدون شعار");
+  if (typeof obj.showShareButton === "boolean") parts.push(obj.showShareButton ? "مع زر المشاركة" : "بدون مشاركة");
+  return parts.length ? parts.join(" · ") : "محدّث";
+}
 
 function localizedText(value: Record<string, unknown>): string {
   const ar = typeof value.ar === "string" ? value.ar.trim() : "";
@@ -141,6 +193,8 @@ export function formatAuditValue(key: string, value: unknown): string {
   if (key === "discount") return formatDiscount(value);
   if (key === "variantGroups" || key === "extraGroups") return formatOptionGroups(value);
   if (key === "socialLinks") return formatSocialLinks(value);
+  if (key === "permissions") return formatPermissionsValue(value);
+  if (key === "footer") return formatFooterValue(value);
 
   if (typeof value === "boolean") {
     if (key === "available") return value ? "متوفر" : "غير متوفر";
@@ -160,7 +214,7 @@ export function formatAuditValue(key: string, value: unknown): string {
     if (value === "[image-data]" || value.startsWith("data:image/")) return "صورة مرفوعة";
     if (value === "[truncated]") return "محدّث";
     if (key === "salesUnit") return value === "kg" ? "بالكيلو" : "بالقطعة";
-    if (key === "role") return value === "owner" ? "المدير" : value === "editor" ? "محرر" : value;
+    if (key === "role") return value === "super-admin" ? "المشرف العام" : value === "owner" ? "المدير" : value === "editor" ? "محرر" : value;
     if (key === "status") return STATUS_LABELS[value] || value;
     if (key === "cardStyle") return CARD_STYLE_LABELS[value] || value;
     if (key === "layout") return value === "list" ? "قائمة" : "بطاقات شبكية";
@@ -223,6 +277,16 @@ export function formatAuditSummary(entry: AuditLogEntry): string {
       duplicated: "نسخ",
     };
     return `${arabicVerb[verb] || "تحديث"} ${entityName} «${target}»`;
+  }
+
+  const staffAccountWithRoleMatch = raw.match(/^Created\s+editor account\s+([^\s]+)\s+with role\s+(.+)$/i);
+  if (staffAccountWithRoleMatch) {
+    return `إضافة حساب موظف (${staffAccountWithRoleMatch[1].trim()}) بدور «${staffAccountWithRoleMatch[2].trim()}»`;
+  }
+
+  const staffRoleUpdateMatch = raw.match(/^Updated role for\s+([^\s]+)\s+to\s+(.+)$/i);
+  if (staffRoleUpdateMatch) {
+    return `تغيير دور الموظف (${staffRoleUpdateMatch[1].trim()}) إلى «${staffRoleUpdateMatch[2].trim()}»`;
   }
 
   const staffAccountMatch = raw.match(/^(Created|Enabled|Disabled)\s+editor account\s+(.+)$/i);

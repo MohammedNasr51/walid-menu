@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   LuCircleCheck as CheckCircle2,
@@ -13,46 +13,30 @@ import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { PeriodFilter } from "../components/PeriodFilter";
+import { aggregateSeries, getDaysAgoRange, type DateRangeValue } from "../dateRange";
 import type { AnalyticsData } from "../types";
 
-function shortDateLabel(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
-  return parsed.toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
-}
-
-function formatUtcDate(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function daysAgoRange(days: number): { from: string; to: string } {
-  const now = new Date();
-  const to = formatUtcDate(now);
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1)));
-  return { from: formatUtcDate(start), to };
-}
-
 export function AnalyticsPage() {
-  const initial = daysAgoRange(30);
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
+  const initial = getDaysAgoRange(30);
+  const [period, setPeriod] = useState<DateRangeValue>({
+    preset: "last_30",
+    from: initial.from,
+    to: initial.to,
+  });
 
   const query = useQuery<AnalyticsData>({
-    queryKey: ["analytics", from, to],
+    queryKey: ["analytics", period.from, period.to],
     queryFn: () => {
-      const params = new URLSearchParams({ from, to });
+      const params = new URLSearchParams({ from: period.from, to: period.to });
       return apiRequest(`/dashboard/analytics?${params.toString()}`);
     },
   });
 
-  const applyPreset = (days: number) => {
-    const next = daysAgoRange(days);
-    setFrom(next.from);
-    setTo(next.to);
-  };
+  const chartSeries = useMemo(
+    () => aggregateSeries(query.data?.dailySeries ?? [], period.from, period.to),
+    [query.data?.dailySeries, period.from, period.to],
+  );
 
   return <>
     <PageTitle eyebrow="الأداء والتفاعل" title="تحليلات المنيو والطلبات" />
@@ -60,21 +44,7 @@ export function AnalyticsPage() {
       النقرات على زر واتساب وبدايات الطلب تمثّل محاولات طلب فقط وليست مبيعات مؤكدة؛ المبيعات المؤكدة هي الطلبات التي أكدها فريق العمل يدويًا.
     </p>
 
-    <div className="toolbar insights-toolbar">
-      <div className="date-range-inputs">
-        <label>من
-          <input type="date" dir="ltr" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label>إلى
-          <input type="date" dir="ltr" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        </label>
-      </div>
-      <div className="preset-buttons">
-        <button type="button" className="secondary small-button" onClick={() => applyPreset(7)}>آخر 7 أيام</button>
-        <button type="button" className="secondary small-button" onClick={() => applyPreset(30)}>آخر 30 يومًا</button>
-        <button type="button" className="secondary small-button" onClick={() => applyPreset(90)}>آخر 90 يومًا</button>
-      </div>
-    </div>
+    <PeriodFilter value={period} onChange={setPeriod} allowAll={false} showLast30 />
 
     {query.isLoading && <Skeleton />}
     {query.isError && (
@@ -128,8 +98,12 @@ export function AnalyticsPage() {
         <section className="order-card chart-card">
           <div className="chart-head">
             <div>
-              <h3>حركة التفاعل اليومية</h3>
-              <p className="orders-explain">مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم.</p>
+              <h3>{chartSeries.granularity === "month" ? "حركة التفاعل الشهرية" : "حركة التفاعل اليومية"}</h3>
+              <p className="orders-explain">
+                {chartSeries.granularity === "month"
+                  ? "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب شهرًا بشهر."
+                  : "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم."}
+              </p>
             </div>
             <div className="chart-legend">
               <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
@@ -138,12 +112,12 @@ export function AnalyticsPage() {
               <span className="chart-legend-item"><i style={{ background: "#186462" }} /> نقرات الطلب</span>
             </div>
           </div>
-          {query.data.dailySeries.length === 0 ? (
-            <div className="table-empty">لا توجد بيانات يومية مسجلة خلال الفترة المختارة.</div>
+          {chartSeries.points.length === 0 ? (
+            <div className="table-empty">لا توجد بيانات مسجلة خلال الفترة المختارة.</div>
           ) : (
             <ChartHost height={260}>
               <AreaChart
-                data={query.data.dailySeries.map((point) => ({ ...point, label: shortDateLabel(point.date) }))}
+                data={chartSeries.points}
                 margin={{ top: 10, right: 14, left: 0, bottom: 4 }}
               >
                 <defs>

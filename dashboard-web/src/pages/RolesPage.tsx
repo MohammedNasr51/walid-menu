@@ -1,0 +1,378 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  LuCircleAlert as AlertCircle,
+  LuCircleCheck as CheckCircle2,
+  LuPencil as Pencil,
+  LuShieldAlert as ShieldAlert,
+  LuShieldCheck as ShieldCheck,
+  LuTrash2 as Trash2,
+  LuUsers as Users,
+} from "react-icons/lu";
+import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { PageTitle, Skeleton } from "../components/PageTitle";
+import {
+  DEFAULT_EDITOR_PERMISSIONS,
+  isSuperAdmin,
+  ROLE_PRESETS,
+  SECTION_DEFINITIONS,
+} from "../permissions";
+import type { CustomRole, PermissionLevel, PermissionsMap, SectionKey, User } from "../types";
+
+type RolesResponse = { roles: CustomRole[] };
+
+export function RolesPage({ user }: { user: User }) {
+  const queryClient = useQueryClient();
+  const allowed = isSuperAdmin(user);
+
+  const [editingRole, setEditingRole] = useState<CustomRole | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [permissions, setPermissions] = useState<PermissionsMap>({ ...DEFAULT_EDITOR_PERMISSIONS });
+  const [validationError, setValidationError] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<CustomRole | null>(null);
+
+  const query = useQuery<RolesResponse>({
+    queryKey: ["roles"],
+    queryFn: () => apiRequest("/dashboard/roles"),
+    enabled: allowed,
+  });
+
+  const resetForm = () => {
+    setEditingRole(null);
+    setName("");
+    setDescription("");
+    setPermissions({ ...DEFAULT_EDITOR_PERMISSIONS });
+    setValidationError("");
+  };
+
+  const createRole = useMutation({
+    mutationFn: (payload: { name: string; description: string; permissions: PermissionsMap }) =>
+      apiRequest<{ role: CustomRole }>("/dashboard/roles", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (res) => {
+      resetForm();
+      setStatusMessage(`تم إنشاء الدور «${res.role.name}» بنجاح.`);
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+    },
+  });
+
+  const updateRole = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: { name: string; description: string; permissions: PermissionsMap } }) =>
+      apiRequest<{ role: CustomRole }>(`/dashboard/roles/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (res) => {
+      resetForm();
+      setStatusMessage(`تم تحديث صلاحيات الدور «${res.role.name}» بنجاح.`);
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+      queryClient.invalidateQueries({ queryKey: ["staff"] });
+    },
+  });
+
+  const deleteRole = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest(`/dashboard/roles/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      setDeleteTarget(null);
+      setStatusMessage("تم حذف الدور بنجاح.");
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+    },
+  });
+
+  if (!allowed) {
+    return <>
+      <PageTitle eyebrow="إدارة الصلاحيات" title="الأدوار والقواعد" />
+      <div className="page-error" role="alert">
+        <span><ShieldAlert /> هذه الصفحة متاحة للمشرف العام (المدير) فقط.</span>
+      </div>
+    </>;
+  }
+
+  const startEditing = (role: CustomRole) => {
+    setStatusMessage("");
+    setValidationError("");
+    createRole.reset();
+    updateRole.reset();
+    setEditingRole(role);
+    setName(role.name);
+    setDescription(role.description || "");
+    setPermissions({ ...role.permissions });
+  };
+
+  const setSectionLevel = (section: SectionKey, level: PermissionLevel) => {
+    setValidationError("");
+    setStatusMessage("");
+    setPermissions((cur) => ({ ...cur, [section]: level }));
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    setValidationError("");
+    setStatusMessage("");
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      setValidationError("يرجى إدخال اسم الدور (حرفين على الأقل).");
+      return;
+    }
+    const payload = {
+      name: trimmedName,
+      description: description.trim(),
+      permissions,
+    };
+    if (editingRole) {
+      updateRole.mutate({ id: editingRole._id, payload });
+    } else {
+      createRole.mutate(payload);
+    }
+  };
+
+  const mutationError = createRole.error || updateRole.error;
+  const displayedError = validationError || (mutationError ? friendlyError(mutationError, "تعذر حفظ الدور. يرجى المحاولة مرة أخرى.") : "");
+  const isSaving = createRole.isPending || updateRole.isPending;
+  const roles = query.data?.roles ?? [];
+
+  return <>
+    <PageTitle eyebrow="صلاحيات المشرف العام" title="الأدوار والقواعد" />
+    <p className="orders-explain">
+      أنشئ قواعد وأدوار مخصصة وحدد بدقة الأقسام التي يستطيع كل دور عرضها أو تعديلها، ثم عيّن الدور المناسب لكل موظف من صفحة الموظفين.
+    </p>
+
+    <div className="roles-layout">
+      <form className="ordering-settings-card settings-panel roles-editor-card" onSubmit={submit} noValidate>
+        <div className="settings-card-head">
+          <div className="audit-actor">
+            <span className="audit-action-icon tone-teal" aria-hidden="true"><ShieldCheck /></span>
+            <div>
+              <h3>{editingRole ? `تعديل الدور: ${editingRole.name}` : "إنشاء دور جديد"}</h3>
+              <p>حدّد اسم الدور وصلاحيات كل قسم في لوحة التحكم.</p>
+            </div>
+          </div>
+          {editingRole && (
+            <button type="button" className="secondary small-button" onClick={resetForm}>
+              إلغاء التعديل
+            </button>
+          )}
+        </div>
+
+        <div className="two">
+          <label>
+            اسم الدور
+            <input
+              value={name}
+              onChange={(e) => { setValidationError(""); setName(e.target.value); }}
+              placeholder="مثال: كاشير الطلبات أو مسؤول المنتجات"
+              minLength={2}
+              maxLength={60}
+              required
+            />
+          </label>
+          <label>
+            وصف مختصر (اختياري)
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="مثال: متابعة الطلبات وتحديث توفر الأصناف"
+              maxLength={200}
+            />
+          </label>
+        </div>
+
+        <div className="preset-bar">
+          <small>قوالب جاهزة سريعة:</small>
+          <div className="preset-chips">
+            {ROLE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="filter-chip"
+                onClick={() => {
+                  setValidationError("");
+                  setStatusMessage("");
+                  setPermissions({ ...preset.permissions });
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="perm-matrix" role="group" aria-label="صلاحيات الأقسام">
+          {SECTION_DEFINITIONS.map((section) => {
+            const currentLevel = permissions[section.key] ?? "none";
+            const options: Array<{ level: PermissionLevel; label: string }> = section.readOnly
+              ? [
+                  { level: "none", label: "مخفي" },
+                  { level: "view", label: "عرض" },
+                ]
+              : [
+                  { level: "none", label: "مخفي" },
+                  { level: "view", label: "عرض فقط" },
+                  { level: "edit", label: "عرض وتعديل" },
+                ];
+
+            return (
+              <div key={section.key} className="perm-row">
+                <div className="perm-meta">
+                  <strong>{section.label}</strong>
+                  <small>{section.hint}</small>
+                </div>
+                <div className="perm-segment" role="group" aria-label={`صلاحية ${section.label}`}>
+                  {options.map((opt) => (
+                    <button
+                      key={opt.level}
+                      type="button"
+                      className={`perm-opt tone-${opt.level}${currentLevel === opt.level ? " active" : ""}`}
+                      aria-pressed={currentLevel === opt.level}
+                      onClick={() => setSectionLevel(section.key, opt.level)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {statusMessage && (
+          <div className="status-message success" role="status">
+            <CheckCircle2 aria-hidden="true" /><span>{statusMessage}</span>
+          </div>
+        )}
+        {displayedError && (
+          <div className="status-message error" role="alert">
+            <AlertCircle aria-hidden="true" /><span>{displayedError}</span>
+          </div>
+        )}
+
+        <div className="identity-actions-row">
+          <button className="primary settings-submit" disabled={isSaving}>
+            {isSaving ? "جارٍ الحفظ…" : editingRole ? "حفظ تعديلات الدور" : "إنشاء الدور"}
+          </button>
+          {editingRole && (
+            <button type="button" className="secondary" onClick={resetForm}>
+              إنشاء دور جديد بدلًا من ذلك
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="roles-list-column">
+        <div className="order-card roles-builtin-card">
+          <div className="audit-actor">
+            <span className="audit-action-icon tone-teal" aria-hidden="true"><ShieldCheck /></span>
+            <div>
+              <strong>الأدوار الأساسية في النظام</strong>
+              <small>المدير (المشرف العام) يمتلك كل الصلاحيات دائمًا، ودور «محرر» هو الافتراضي عند عدم اختيار دور مخصص.</small>
+            </div>
+          </div>
+        </div>
+
+        <div className="staff-list-head">
+          <h3>الأدوار المخصصة</h3>
+          {query.data && (
+            <span className="tag-pill tone-violet">{roles.length} أدوار</span>
+          )}
+        </div>
+
+        {query.isLoading && <Skeleton />}
+        {query.isError && (
+          <div className="page-error">
+            تعذر تحميل الأدوار. <button onClick={() => query.refetch()}>إعادة المحاولة</button>
+          </div>
+        )}
+
+        {query.data && roles.length === 0 && (
+          <div className="table-empty">لم يتم إنشاء أدوار مخصصة بعد. أنشئ أول دور من النموذج.</div>
+        )}
+
+        <div className="order-list">
+          {roles.map((role) => {
+            const granted = SECTION_DEFINITIONS.filter((s) => (role.permissions[s.key] ?? "none") !== "none");
+            return (
+              <article key={role._id} className="order-card role-card tone-violet">
+                <header className="staff-member-head">
+                  <div className="audit-actor">
+                    <span className="audit-action-icon tone-violet" aria-hidden="true"><ShieldCheck /></span>
+                    <div>
+                      <strong>{role.name}</strong>
+                      <small>{role.description || "دور مخصص بصلاحيات محددة"}</small>
+                    </div>
+                  </div>
+                  <span className="tag-pill tone-indigo">
+                    <Users aria-hidden="true" />
+                    {role.assignedCount} {role.assignedCount === 1 ? "موظف" : "موظفين"}
+                  </span>
+                </header>
+
+                <div className="role-grants-wrap">
+                  {granted.length === 0 ? (
+                    <span className="tag-pill tone-slate">بدون صلاحيات مفعلة</span>
+                  ) : (
+                    granted.map((sec) => {
+                      const level = role.permissions[sec.key];
+                      return (
+                        <span
+                          key={sec.key}
+                          className={`tag-pill ${level === "edit" ? "tone-emerald" : "tone-sky"}`}
+                        >
+                          {sec.label}: {level === "edit" ? "تعديل" : "عرض"}
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+
+                <footer className="staff-member-foot">
+                  <small>
+                    {role.updatedAt
+                      ? `آخر تحديث ${new Date(role.updatedAt).toLocaleDateString("ar-EG", { dateStyle: "medium" })}`
+                      : ""}
+                  </small>
+                  <div className="staff-member-actions">
+                    <button
+                      type="button"
+                      className="secondary small-button"
+                      onClick={() => startEditing(role)}
+                    >
+                      <Pencil /> تعديل الصلاحيات
+                    </button>
+                    <button
+                      type="button"
+                      className="order-cancel-btn small-button"
+                      disabled={deleteRole.isPending}
+                      onClick={() => { deleteRole.reset(); setDeleteTarget(role); }}
+                    >
+                      <Trash2 /> حذف
+                    </button>
+                  </div>
+                </footer>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    {deleteTarget && (
+      <ConfirmDialog
+        title="حذف الدور الوظيفي"
+        message={`هل أنت متأكد من حذف الدور «${deleteTarget.name}»؟`}
+        confirmLabel="تأكيد الحذف"
+        pendingLabel="جارٍ الحذف…"
+        pending={deleteRole.isPending}
+        error={deleteRole.isError ? friendlyError(deleteRole.error, "تعذر حذف الدور.") : undefined}
+        onConfirm={() => deleteRole.mutate(deleteTarget._id)}
+        onCancel={() => { deleteRole.reset(); setDeleteTarget(null); }}
+      />
+    )}
+  </>;
+}

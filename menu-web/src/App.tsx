@@ -25,6 +25,7 @@ import type { Language, MenuData, Offer, Product, Theme } from "./types";
 import { findProductByParam, getProductSlug, getTenantSlug, localize } from "./utils";
 import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
+import { dismissPwaSplash, isStandalonePwa } from "./pwa";
 
 const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
 const FeedbackSection = lazy(() => import("./components/FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
@@ -109,6 +110,8 @@ export function App() {
   const menuViewRecorded = useRef(false);
   const deepLinkApplied = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
+  const pwaMountedAtRef = useRef<number>(Date.now());
+  const isPwaRef = useRef<boolean>(isStandalonePwa());
   const menuQuery = useQuery({
     queryKey: ["public-menu", slug],
     queryFn: fetchMenu,
@@ -141,8 +144,31 @@ export function App() {
     localStorage.setItem("menu-theme", theme);
     document.documentElement.dataset.theme = theme;
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#0d1d1c" : "#103f3e");
+    if (themeMeta) themeMeta.setAttribute("content", theme === "dark" ? "#0d1d1c" : "#186462");
   }, [theme]);
+
+  useEffect(() => {
+    if (!isPwaRef.current) {
+      dismissPwaSplash(document, 0);
+      return;
+    }
+    document.documentElement.classList.add("pwa-standalone");
+    const safetyTimer = window.setTimeout(() => {
+      dismissPwaSplash(document);
+    }, 4000);
+    return () => window.clearTimeout(safetyTimer);
+  }, []);
+
+  useEffect(() => {
+    if (!isPwaRef.current) return;
+    if (menuQuery.isLoading) return;
+    const elapsed = Date.now() - pwaMountedAtRef.current;
+    const remaining = Math.max(0, 450 - elapsed);
+    const timer = window.setTimeout(() => {
+      dismissPwaSplash(document);
+    }, remaining);
+    return () => window.clearTimeout(timer);
+  }, [menuQuery.isLoading]);
 
   useEffect(() => {
     document.documentElement.lang = language;

@@ -1,0 +1,33 @@
+export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } | null) {
+  return {
+    businessName: {
+      ar: tenantName?.ar?.trim() || "حلواني وليد الطنطاوي",
+      en: tenantName?.en?.trim() || "Waleed Eltantawy Patisserie",
+    },
+    slogan: {
+      ar: "حليها علينا",
+      en: "Leave the sweetness to us",
+    },
+    logo: "/logo.png",
+    primaryColor: "#186462",
+    secondaryColor: "#cd914d",
+    backgroundColor: "#fbf7ef",
+    arabicFont: "Cairo",
+    englishFont: "Inter",
+    cardStyle: "soft" as const,
+    layout: "grid" as const,
+    showProductImages: true,
+    footer: {
+      tagline: {
+        ar: "حلويات ومخبوزات طازجة يومياً",
+        en: "Fresh sweets & pastries crafted daily",
+      },
+      note: {
+        ar: "",
+        en: "",
+      },
+      showLogo: true,
+      showShareButton: true,
+    },
+  };
+}

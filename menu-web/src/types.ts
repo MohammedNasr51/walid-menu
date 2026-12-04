@@ -92,6 +92,12 @@ export type MenuData = {
     cardStyle?: "soft" | "rounded" | "minimal";
     layout?: "grid" | "list";
     showProductImages?: boolean;
+    footer?: {
+      tagline?: LocalizedText;
+      note?: LocalizedText;
+      showLogo?: boolean;
+      showShareButton?: boolean;
+    };
   };
   categories: Category[];
   products: Product[];

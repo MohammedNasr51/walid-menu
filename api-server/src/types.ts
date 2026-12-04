@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import type { PermissionsMap } from "./permissions.ts";
 
 export type AuthenticatedUser = {
   _id: string;
@@ -6,6 +7,10 @@ export type AuthenticatedUser = {
   name?: string;
   email?: string;
   role?: string;
+  customRoleId?: string | null;
+  customRoleName?: string;
+  permissions?: PermissionsMap;
+  isSuperAdmin?: boolean;
   active?: boolean;
   mustChangePassword?: boolean;
   tokenVersion?: number;

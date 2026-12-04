@@ -3,8 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#103f3e" />
+    <meta name="theme-color" content="#186462" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" type="image/png" href="/logo.png" />
+    <link rel="apple-touch-icon" href="/logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -23,8 +27,87 @@
     <meta property="og:title" content="حلواني وليد الطنطاوي | المنيو الرقمية" />
     <meta property="og:description" content="اكتشف الحلويات والمخبوزات والمشروبات المختارة." />
     <meta property="og:image" content="/products/seasonal-offers.jpg" />
+    <style>
+      #pwa-splash {
+        display: none;
+      }
+      @media all and (display-mode: standalone), all and (display-mode: fullscreen), all and (display-mode: minimal-ui) {
+        #pwa-splash {
+          display: flex;
+        }
+      }
+      html.pwa-standalone #pwa-splash {
+        display: flex;
+      }
+      #pwa-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 28px;
+        background: #186462;
+        transition: opacity .35s ease, visibility .35s ease;
+      }
+      #pwa-splash.is-hidden {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .pwa-splash-logo {
+        width: 136px;
+        height: 136px;
+        border-radius: 50%;
+        object-fit: cover;
+        display: block;
+      }
+      .pwa-splash-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .pwa-splash-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #ffffff;
+        animation: pwa-dot-bounce 1.1s infinite ease-in-out both;
+      }
+      .pwa-splash-dots span:nth-child(2) {
+        animation-delay: .16s;
+      }
+      .pwa-splash-dots span:nth-child(3) {
+        animation-delay: .32s;
+      }
+      @keyframes pwa-dot-bounce {
+        0%, 80%, 100% {
+          transform: scale(0.68);
+          opacity: 0.45;
+        }
+        40% {
+          transform: scale(1.08);
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pwa-splash-dots span {
+          animation: none;
+          opacity: 0.9;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="pwa-splash" role="status" aria-label="جاري التحميل">
+      <img class="pwa-splash-logo" src="/logo.png" alt="حلواني وليد الطنطاوي" width="136" height="136" />
+      <div class="pwa-splash-dots" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

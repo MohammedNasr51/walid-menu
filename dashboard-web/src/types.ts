@@ -1,9 +1,38 @@
 export type LocalizedText = { ar: string; en: string };
+export type SectionKey =
+  | "overview"
+  | "branding"
+  | "categories"
+  | "products"
+  | "offers"
+  | "orders"
+  | "ordering_settings"
+  | "analytics"
+  | "feedback"
+  | "locations"
+  | "qr"
+  | "staff"
+  | "audit_logs";
+export type PermissionLevel = "none" | "view" | "edit";
+export type PermissionsMap = Record<SectionKey, PermissionLevel>;
+export type CustomRole = {
+  _id: string;
+  name: string;
+  description: string;
+  permissions: PermissionsMap;
+  assignedCount: number;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
 export type User = {
   _id?: string;
   name: string;
   email: string;
   role: string;
+  customRoleId?: string | null;
+  customRoleName?: string;
+  permissions?: PermissionsMap;
+  isSuperAdmin?: boolean;
   mustChangePassword?: boolean;
 };
 export type StaffUser = {
@@ -11,6 +40,8 @@ export type StaffUser = {
   name: string;
   email: string;
   role: "owner" | "editor" | "super-admin";
+  customRoleId?: string | null;
+  customRoleName?: string;
   active: boolean;
   mustChangePassword: boolean;
   createdAt: string | null;
@@ -24,6 +55,7 @@ export type AuditLogEntry = {
     name: string;
     email: string;
     role: string;
+    roleName?: string;
   };
   action: string;
   entity: string;
@@ -129,6 +161,7 @@ export type PageId =
   | "analytics"
   | "feedback"
   | "staff"
+  | "roles"
   | "audit-logs"
   | "qr"
   | "account";

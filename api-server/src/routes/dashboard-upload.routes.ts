@@ -1,9 +1,10 @@
 import express, { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { requireAnyPermission, requireAuth, requirePasswordReady } from "../middleware/auth.ts";
 import { ImageUploadError, uploadImageToCloudflare, type UploadFolder } from "../cloudflare-storage.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
+import { hasSectionPermission, type SectionKey } from "../permissions.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
 const ALLOWED_FOLDERS = new Set<UploadFolder>(["products", "offers", "branding"]);
@@ -39,6 +40,19 @@ dashboardUploadRouter.post(
     const folder: UploadFolder = ALLOWED_FOLDERS.has(rawFolder as UploadFolder)
       ? (rawFolder as UploadFolder)
       : "products";
+    const requiredSection: SectionKey = folder === "branding"
+      ? "branding"
+      : folder === "offers"
+        ? "offers"
+        : "products";
+    if (!hasSectionPermission(request.user, requiredSection, "edit")) {
+      return void response.status(403).json({
+        message: "You do not have permission for this section",
+        code: "PERMISSION_DENIED",
+        section: requiredSection,
+        required: "edit",
+      });
+    }
 
     const rawBody = request.body;
     const buffer =
@@ -69,6 +83,7 @@ dashboardUploadRouter.delete(
   "/uploads/image",
   requireAuth,
   requirePasswordReady,
+  requireAnyPermission([["products", "edit"], ["offers", "edit"], ["branding", "edit"]]),
   asyncHandler(async (request: AuthenticatedRequest, response) => {
     const imageUrl = typeof request.body?.url === "string"
       ? request.body.url
