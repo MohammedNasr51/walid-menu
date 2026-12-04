@@ -12,6 +12,7 @@ export type OptionGroup = {
 
 export type Product = {
   _id: string;
+  slug?: string;
   categoryId: string;
   name: LocalizedText;
   description: LocalizedText;

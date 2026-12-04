@@ -84,7 +84,9 @@ export const Category = mongoose.model(
       deletedAt: Date,
     },
     { timestamps: true },
-  ).index({ tenantId: 1, sortOrder: 1 }),
+  )
+    .index({ tenantId: 1, sortOrder: 1 })
+    .index({ tenantId: 1, deletedAt: 1, sortOrder: 1 }),
 );
 const choice = new mongoose.Schema(
   { name: L, priceDelta: { type: Number, default: 0 } },
@@ -105,6 +107,7 @@ export const Product = mongoose.model(
     {
       ...base,
       categoryId: { type: mongoose.Schema.Types.ObjectId, required: true },
+      slug: { type: String, trim: true, default: "" },
       name: L,
       description: L,
       image: String,
@@ -128,7 +131,9 @@ export const Product = mongoose.model(
       deletedAt: Date,
     },
     { timestamps: true },
-  ).index({ tenantId: 1, categoryId: 1, sortOrder: 1 }),
+  )
+    .index({ tenantId: 1, categoryId: 1, sortOrder: 1 })
+    .index({ tenantId: 1, deletedAt: 1, sortOrder: 1 }),
 );
 export const Location = mongoose.model(
   "Location",
@@ -144,7 +149,9 @@ export const Location = mongoose.model(
       visible: Boolean,
     },
     { timestamps: true },
-  ).index({ tenantId: 1, sortOrder: 1 }),
+  )
+    .index({ tenantId: 1, sortOrder: 1 })
+    .index({ tenantId: 1, visible: 1, sortOrder: 1 }),
 );
 export const MenuPublication = mongoose.model(
   "MenuPublication",

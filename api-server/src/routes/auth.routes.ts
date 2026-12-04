@@ -7,6 +7,7 @@ import { recordAudit } from "../audit.ts";
 import { env } from "../config.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth } from "../middleware/auth.ts";
+import { requireSameOriginCsrf } from "../middleware/csrf.ts";
 import { User } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
@@ -42,16 +43,26 @@ const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many password change attempts, please try again later" },
+});
+
 authRouter.post("/login", loginLimiter, asyncHandler(async (request, response) => {
   const credentials = z.object({ email: z.string().email(), password: z.string().min(8) }).parse(request.body);
   const user = await User.findOne({ email: credentials.email.toLowerCase() });
 
   if (!user || !(await bcrypt.compare(credentials.password, user.passwordHash || ""))) {
+    console.warn(JSON.stringify({ securityEvent: "auth_login_failed", email: credentials.email.toLowerCase() }));
     response.status(401).json({ message: "Invalid credentials" });
     return;
   }
 
   if (user.active === false) {
+    console.warn(JSON.stringify({ securityEvent: "auth_login_disabled_account", userId: String(user._id) }));
     response.status(403).json({ message: "Account is disabled" });
     return;
   }
@@ -60,7 +71,7 @@ authRouter.post("/login", loginLimiter, asyncHandler(async (request, response) =
   response.json({ user: serializeSessionUser(user) });
 }));
 
-authRouter.post("/logout", (_request, response) => response.clearCookie("menu_session", {
+authRouter.post("/logout", requireSameOriginCsrf, (_request, response) => response.clearCookie("menu_session", {
   httpOnly: true,
   sameSite: env.cookieSameSite,
   secure: env.isProduction,
@@ -75,7 +86,7 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(8).max(128),
 }).strict();
 
-authRouter.post("/change-password", requireAuth, asyncHandler(async (request: AuthenticatedRequest, response) => {
+authRouter.post("/change-password", requireSameOriginCsrf, changePasswordLimiter, requireAuth, asyncHandler(async (request: AuthenticatedRequest, response) => {
   const parsed = changePasswordSchema.parse(request.body);
   if (parsed.currentPassword === parsed.newPassword) {
     return void response.status(400).json({ message: "New password must differ from current password" });

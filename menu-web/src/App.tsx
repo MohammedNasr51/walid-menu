@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   LuArrowUpDown as ArrowUpDown,
+  LuCheck as Check,
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
@@ -11,24 +12,49 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import { addOfferToCart, addProductToCart, readCart, writeCart, type CartLine } from "./cart";
-import { CartDrawer } from "./components/CartDrawer";
 import { CategorySidebar } from "./components/CategorySidebar";
 import { Footer } from "./components/Footer";
-import { FeedbackSection } from "./components/FeedbackSection";
 import { Header } from "./components/Header";
 import { Locations } from "./components/Locations";
 import { MenuSkeleton } from "./components/MenuSkeleton";
-import { OffersBanner } from "./components/OffersBanner";
 import { ProductCard } from "./components/ProductCard";
-import { ProductModal } from "./components/ProductModal";
+import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
 import type { Language, MenuData, Offer, Product, Theme } from "./types";
-import { getTenantSlug, localize } from "./utils";
+import { findProductByParam, getProductSlug, getTenantSlug, localize } from "./utils";
 import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
 
+const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
+const FeedbackSection = lazy(() => import("./components/FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
+const OffersBanner = lazy(() => import("./components/OffersBanner").then((m) => ({ default: m.OffersBanner })));
+const ProductModal = lazy(() => import("./components/ProductModal").then((m) => ({ default: m.ProductModal })));
+
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const MENU_CACHE_PREFIX = "waleed-menu-cache-v1:";
+const MENU_CACHE_MAX_AGE_MS = 10 * 60_000;
+
+function readMenuCache(slug: string): { data: MenuData; savedAt: number } | undefined {
+  try {
+    const raw = localStorage.getItem(`${MENU_CACHE_PREFIX}${slug}`);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { data?: MenuData; savedAt?: number };
+    if (!parsed?.data || typeof parsed.savedAt !== "number") return undefined;
+    if (Date.now() - parsed.savedAt > MENU_CACHE_MAX_AGE_MS) return undefined;
+    return { data: parsed.data, savedAt: parsed.savedAt };
+  } catch {
+    return undefined;
+  }
+}
+
+function writeMenuCache(slug: string, data: MenuData): void {
+  try {
+    localStorage.setItem(`${MENU_CACHE_PREFIX}${slug}`, JSON.stringify({ data, savedAt: Date.now() }));
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
 
 function getInitialTheme(): Theme {
   const savedTheme = localStorage.getItem("menu-theme");
@@ -42,12 +68,28 @@ function getInitialViewMode(): "grid" | "list" {
 }
 
 async function fetchMenu(): Promise<MenuData> {
-  const response = await fetch(`${API_URL}/public/${encodeURIComponent(getTenantSlug())}/menu`, { cache: "no-store" });
+  const slug = getTenantSlug();
+  const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`);
   if (!response.ok) throw new Error("Menu request failed");
-  return response.json();
+  const data = (await response.json()) as MenuData;
+  writeMenuCache(slug, data);
+  return data;
+}
+
+function syncProductUrlParam(productId: string | null) {
+  try {
+    const url = new URL(window.location.href);
+    if (productId) url.searchParams.set("product", productId);
+    else url.searchParams.delete("product");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* Ignore history errors in restricted environments. */
+  }
 }
 
 export function App() {
+  const slug = getTenantSlug();
+  const cachedMenu = useMemo(() => readMenuCache(slug), [slug]);
   const [language, setLanguage] = useState<Language>("ar");
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [viewMode, setViewMode] = useState<"grid" | "list">(getInitialViewMode);
@@ -62,9 +104,18 @@ export function App() {
   const [cart, setCart] = useState<CartLine[]>(readCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartMounted, setCartMounted] = useState(false);
+  const [cartToast, setCartToast] = useState("");
   const [offerError, setOfferError] = useState("");
   const menuViewRecorded = useRef(false);
-  const menuQuery = useQuery({ queryKey: ["public-menu"], queryFn: fetchMenu, staleTime: 60_000 });
+  const deepLinkApplied = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
+  const menuQuery = useQuery({
+    queryKey: ["public-menu", slug],
+    queryFn: fetchMenu,
+    staleTime: 60_000,
+    initialData: cachedMenu?.data,
+    initialDataUpdatedAt: cachedMenu?.savedAt,
+  });
   const text = getCopy(language);
   const t = (value: Parameters<typeof localize>[0]) => localize(value, language);
 
@@ -72,6 +123,19 @@ export function App() {
     const firstCategory = menuQuery.data?.categories[0];
     if (firstCategory && !selectedCategoryId) setSelectedCategoryId(firstCategory._id);
   }, [menuQuery.data, selectedCategoryId]);
+
+  useEffect(() => {
+    if (!menuQuery.data || deepLinkApplied.current) return;
+    deepLinkApplied.current = true;
+    const requested = new URLSearchParams(window.location.search).get("product")?.trim();
+    if (!requested) return;
+    const match = findProductByParam(requested, menuQuery.data.products);
+    if (match) {
+      setSelectedCategoryId(match.categoryId);
+      setSelectedProduct(match);
+      syncProductUrlParam(getProductSlug(match, menuQuery.data.products));
+    }
+  }, [menuQuery.data]);
 
   useEffect(() => {
     localStorage.setItem("menu-theme", theme);
@@ -102,20 +166,43 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [cartOpen, cartMounted]);
 
+  useEffect(() => () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const showCartToast = (message: string) => {
+    setCartToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setCartToast(""), 3200);
+  };
+
   const openCart = () => {
+    setCartToast("");
     setCartMounted(true);
     window.requestAnimationFrame(() => setCartOpen(true));
   };
 
   const openProduct = (product: Product) => {
     setSelectedProduct(product);
+    syncProductUrlParam(getProductSlug(product, menuQuery.data?.products ?? []));
     void recordMenuEvent("product_view", language, product._id);
+  };
+
+  const closeProduct = () => {
+    setSelectedProduct(null);
+    syncProductUrlParam(null);
   };
 
   const addToCart = (line: CartLine) => {
     try {
       setCart((current) => addProductToCart(current, line));
       void recordMenuEvent("add_to_cart", language, line.productId);
+      const itemTitle = t(line.productName) || (language === "ar" ? "الصنف" : "Item");
+      showCartToast(
+        language === "ar"
+          ? `تمت إضافة «${itemTitle}» إلى السلة`
+          : `Added "${itemTitle}" to your cart`,
+      );
     } catch {
       setOfferError(language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل الإضافة." : "Your cart is full. Remove some items before adding more.");
     }
@@ -187,7 +274,13 @@ export function App() {
     <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
       <Header branding={data.branding} language={language} t={t} theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
       <main className="shell">
-        <OffersBanner offers={data.offers ?? []} language={language} t={t} onChoose={chooseOffer} error={offerError} />
+        {(data.offers?.length ?? 0) > 0 && (
+          <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
+            <ScrollReveal variant="scale">
+              <OffersBanner offers={data.offers ?? []} language={language} t={t} onChoose={chooseOffer} error={offerError} />
+            </ScrollReveal>
+          </Suspense>
+        )}
         <div className="menu-layout">
           <CategorySidebar categories={data.categories} selectedId={selectedCategoryId} language={language} t={t} onSelect={chooseCategory} />
           <section className="menu-content" aria-live="polite">
@@ -300,13 +393,46 @@ export function App() {
             )}
           </section>
         </div>
-        <Locations locations={data.locations} language={language} t={t} />
-        <FeedbackSection language={language} />
+        <ScrollReveal variant="up">
+          <Locations locations={data.locations} language={language} t={t} />
+        </ScrollReveal>
+        <Suspense fallback={null}>
+          <ScrollReveal variant="up" delay={60}>
+            <FeedbackSection language={language} />
+          </ScrollReveal>
+        </Suspense>
       </main>
-      <Footer data={data} language={language} t={t} />
-      {selectedProduct && <ProductModal key={selectedProduct._id} product={selectedProduct} language={language} t={t} onClose={() => setSelectedProduct(null)} onAdd={addToCart} />}
+      <ScrollReveal variant="fade">
+        <Footer data={data} language={language} t={t} />
+      </ScrollReveal>
+      {selectedProduct && (
+        <Suspense fallback={null}>
+          <ProductModal
+            key={selectedProduct._id}
+            product={selectedProduct}
+            productSlug={getProductSlug(selectedProduct, data.products)}
+            language={language}
+            t={t}
+            onClose={closeProduct}
+            onAdd={addToCart}
+          />
+        </Suspense>
+      )}
+      {cartToast && !cartOpen && (
+        <div className="cart-toast" role="status" aria-live="polite">
+          <span className="cart-toast-check" aria-hidden="true"><Check /></span>
+          <span className="cart-toast-msg">{cartToast}</span>
+          <button type="button" className="cart-toast-cta" onClick={openCart}>
+            {language === "ar" ? "عرض السلة" : "View cart"}
+          </button>
+        </div>
+      )}
       {!selectedProduct && <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}><ShoppingBag /><span>{cart.length}</span></button>}
-      {cartMounted && <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />}
+      {cartMounted && (
+        <Suspense fallback={null}>
+          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
+        </Suspense>
+      )}
       <ScrollToTop label={text.backToTop} />
       <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin /></a>
     </div>

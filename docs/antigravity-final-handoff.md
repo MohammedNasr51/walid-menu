@@ -1,7 +1,7 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-03
-- **Repository:** `https://github.com/MohammedNasr51/waled-menu.git` (`main`, last pushed commit `fc56d5d`)
+- **Last Updated:** 2026-12-04
+- **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
 
@@ -30,12 +30,11 @@
   - `CF_R2_API_TOKEN=<Cloudflare API Token with Account -> Workers R2 Storage -> Edit>` (**Bearer REST API token**, NOT an R2 S3 Access Key/Secret)
 
 ### Exact State at Handoff (What to Do Next in a New Chat)
-1. **All R2 upload/cleanup, feedback contact, mobile UX, HD photo spotlight, and cart error polish changes are verified and pushed to `origin/main`** so Deno Deploy and Vercel auto-deploy the latest update.
+1. **All Sprints 1–3 (OWASP Security Hardening, Performance & Loading-Time Optimization, Bundle Code-Splitting) and final UX polish (branded dashboard loader, menu scroll animations, readable product slugs, clean upload badge) are verified and pushed to `origin/main`** so Deno Deploy and Vercel auto-deploy cleanly.
 2. **Ensure Deno Deploy env vars are saved:** Confirm the 4 `CF_*` env vars above (`CF_ACCOUNT_ID`, `CF_R2_BUCKET`, `CF_R2_PUBLIC_URL`, `CF_R2_API_TOKEN`) are configured in Deno Deploy so live R2 uploads and automatic R2 image deletions work in production.
-3. **Recommended Next Roadmap (OWASP Security, Performance & UX Sprints):**
-   - **Sprint 1 — Loading-Time & Quick Wins:** Remove `cache: "no-store"` in `menu-web/src/App.tsx` + add `localStorage` SWR hydration; replace render-blocking CSS `@import` Google Fonts with `<link rel="preconnect">` + `<link rel="stylesheet">`; add client-side HD WebP optimization (max `1600px` / `quality: 0.86`) in `ImageUploadField.tsx` before R2 upload; add CSP/HSTS/X-Frame-Options/nosniff headers in `menu-web/vercel.json` & `dashboard-web/vercel.json`.
-   - **Sprint 2 — OWASP Security Hardening:** Enforce `Origin` + custom header (`X-Requested-With`) CSRF protection on cross-site `SameSite=None` authenticated mutations; add strict `.strict()` Zod schemas & `ObjectId.isValid` guards on generic CRUD routes in `dashboard.routes.ts`; add rate limits on `POST /uploads/image` and `POST /auth/change-password`; paginate `GET /dashboard/orders`; reduce global JSON body limit to `256kb`; prune unused frontend packages (`lucide-react`, `i18next`, `react-i18next`, `react-router-dom`, `react-hook-form`).
-   - **Sprint 3 — Bundle Code-Splitting & UX Polish:** `React.lazy()` route/modal splitting (`dashboard-web` 892 kB → ~190 kB initial JS, `menu-web` 411 kB → ~240 kB); add-to-cart confirmation toast; shareable `?product=<id>` deep links; MongoDB compound index `{ tenantId: 1, deletedAt: 1, sortOrder: 1 }` & public field projections; PWA manifest.
+3. **Optional future enhancements:**
+   - Attach a custom Cloudflare domain (e.g. `media.waleed-menu.com`) to the R2 bucket for on-the-fly Cloudflare Image Transformations (`/cdn-cgi/image/width=480,...`).
+   - Add a Service Worker for offline shell caching alongside the new PWA manifest.
 
 ---
 
@@ -151,29 +150,48 @@
   - Eliminated horizontal overflow on iPhone X (`375×812`) across the Offers page and Add Product modal (**الأحجام والأسعار** & **الإضافات والأسعار**) by adding explicit `grid-template-columns: minmax(0, 1fr)` on all single-column grid containers, `min-width: 0; max-width: 100%` on form controls, single-column `.size-row` stacking below `700px`, and wrapping card footer actions (verified live at `375×812` with `0` overflow).
   - Added dimmed mobile `.sidebar-backdrop`, `document` `pointerdown` outside-click detection (`asideRef` + `hambRef`), and `Escape`-key handling in `DashboardLayout.tsx` so clicking/tapping anywhere outside the mobile sidebar closes it immediately.
 
+### 1.10 OWASP Security Hardening, Performance & UX Sprints 1–3 (2026-12-04)
+- **Sprint 1 — Loading-Time & Media Quick Wins:**
+  - Removed `{ cache: "no-store" }` in `menu-web/src/App.tsx` and added a 10-minute versioned `localStorage` SWR cache (`waleed-menu-cache-v1:<slug>`) feeding React Query `initialData` for instant repeat visits.
+  - Replaced render-blocking CSS `@import` Google Fonts with `<link rel="preconnect">` (Fonts, Deno Deploy API, R2 CDN) and `<link rel="stylesheet">` in `menu-web/index.html` and `dashboard-web/index.html`.
+  - Added client-side HD WebP optimization (`dashboard-web/src/utils/imageOptimize.ts`, max `1600px` for products/offers, `512px` for logos, `quality: 0.86`, preserving GIFs) inside `ImageUploadField.tsx`.
+  - Added `decoding="async"` and hero `fetchPriority="high"` image hints in `ProductCard.tsx` and `Header.tsx`.
+  - Added OWASP browser security headers (`CSP`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`) in `menu-web/vercel.json` and `dashboard-web/vercel.json`, and pruned unused frontend packages (`lucide-react`, `i18next`, `react-i18next`, `react-router-dom`, `react-hook-form`, `@hookform/resolvers`, `zod`).
+- **Sprint 2 — OWASP API Security Hardening:**
+  - Added `requireSameOriginCsrf` middleware (`api-server/src/middleware/csrf.ts`) enforcing `Origin`/`Referer` allowlisting and production `X-Requested-With: fetch` header validation (sent by `dashboard-web/src/api/client.ts`), tightened `express.raw` upload MIME filter, hardened Helmet CSP, and reduced global `express.json` limit to `1mb`.
+  - Added Zod allowlist schemas (blocking `javascript:` URLs, negative prices, and mass-assignment fields) and `ObjectId.isValid` guards across `branding`, `categories`, `products`, and `locations` routes in `api-server/src/routes/dashboard.routes.ts`.
+  - Added rate limits on `POST /api/dashboard/uploads/image` (`40 / 15 min`) and `POST /api/auth/change-password` (`10 / 15 min`), bounded `GET /api/dashboard/orders` (`limit` default `200`, max `500`), added structured security warning logs for failed logins & CSRF blocks, and added 5 OWASP unit tests in `api-server/tests/security-hardening.test.ts`.
+- **Sprint 3 — Bundle Code-Splitting, DB/ETag Tuning & UX Polish:**
+  - Configured `React.lazy` + `<Suspense>` + Vite `manualChunks` across `dashboard-web` (`892 kB` → `234 kB` app + `51 kB` react-vendor initial JS; `charts-vendor` isolated to `489 kB` on-demand; zero >500 kB chunk warnings) and `menu-web` (`411 kB` → `236 kB` app + `51 kB` react-vendor initial JS; `swiper-vendor`, `ProductModal`, `CartDrawer`, `OffersBanner`, `FeedbackSection` lazy-loaded).
+  - Added floating Add-to-Cart confirmation toast (`menu-web/src/App.tsx`), shareable readable product slug deep links (`?product=mango-kunafa` via `api-server/src/slug.ts` & `menu-web/src/utils.ts`, backwards-compatible with `_id`) with a Share/Copy Link button in `ProductModal.tsx`, and PWA manifest (`menu-web/public/manifest.webmanifest`).
+  - Added GPU-composited scroll-reveal animations (`menu-web/src/components/ScrollReveal.tsx` + `IntersectionObserver` on `ProductCard.tsx`, `Locations`, `FeedbackSection`, `Footer`) and a smooth `OffersBanner` entrance with matching shimmer `<Suspense>` fallback (respecting `prefers-reduced-motion`).
+  - Added branded animated initial Dashboard splash loader (`dashboard-web/src/components/BrandLoader.tsx` — animated logo medallion, dual-tone teal/gold rotating halo, and 3 bouncing dots).
+  - Simplified `ImageUploadField.tsx` upload feedback to a plain employee-friendly **تم رفع الصورة بنجاح** badge (removed technical "Cloudflare R2" labels).
+  - Added compound MongoDB indexes (`{ tenantId: 1, deletedAt: 1, sortOrder: 1 }` on `Product` & `Category`, `{ tenantId: 1, visible: 1, sortOrder: 1 }` on `Location`) and weak `ETag` / `304 Not Modified` support on `GET /api/public/:slug/menu`.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
-| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `staff-and-audit.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css` |
+| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `staff-and-audit.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 
 ---
 
-## 3. Verified Test & Build Status (as of 2026-12-03)
+## 3. Verified Test & Build Status (as of 2026-12-04)
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 7 files / 55 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 8 files / 20 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 10 files / 38 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| `api-server` | 8 files / 60 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 8 files / 20 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`234.45 kB` main + lazy pages) |
+| `menu-web` | 10 files / 39 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`238.59 kB` main + lazy chunks) |
 
 ---
 

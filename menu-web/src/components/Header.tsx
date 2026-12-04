@@ -18,7 +18,7 @@ export function Header({ branding, language, t, onToggleLanguage, theme, onToggl
     <header className="site-header">
       <div className="topbar">
         <div className="brand-logo">
-          <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} />
+          <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
         </div>
         <div className="brand-copy">
           <h1>{t(branding.businessName)}</h1>
@@ -46,7 +46,7 @@ export function Header({ branding, language, t, onToggleLanguage, theme, onToggl
           <p>{text.heroText}</p>
         </div>
         <div className="hero-mark" aria-hidden="true">
-          <img src={branding.logo || "/logo.png"} alt="" />
+          <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
         </div>
       </div>
     </header>

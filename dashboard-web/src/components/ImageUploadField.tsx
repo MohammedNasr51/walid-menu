@@ -8,6 +8,7 @@ import {
 } from "react-icons/lu";
 import { MAX_IMAGE_UPLOAD_BYTES, apiRequest, uploadImageFile } from "../api/client";
 import { friendlyError } from "../api/errors";
+import { optimizeImageForUpload } from "../utils/imageOptimize";
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -81,7 +82,8 @@ export function ImageUploadField({
     setUploadingState(true);
     try {
       const previousSessionUrl = lastSessionUploadRef.current;
-      const uploaded = await uploadImageFile(file, folder);
+      const { file: readyFile } = await optimizeImageForUpload(file, folder);
+      const uploaded = await uploadImageFile(readyFile, folder);
       if (previousSessionUrl && previousSessionUrl !== uploaded.url) {
         cleanupUnsavedUpload(previousSessionUrl);
       }
@@ -107,8 +109,6 @@ export function ImageUploadField({
     void handleFile(event.dataTransfer.files?.[0]);
   };
 
-  const isCloudUrl = /^https?:\/\//i.test(value);
-
   return (
     <div
       className={`r2-upload-box ${dragging ? "dragging" : ""} ${uploading ? "uploading" : ""}`}
@@ -119,12 +119,9 @@ export function ImageUploadField({
       <div className="r2-upload-head">
         <strong>{label}</strong>
         {justUploaded && (
-          <span className="r2-upload-badge">
-            <CheckCircle2 aria-hidden="true" /> تم الرفع على Cloudflare R2
+          <span className="r2-upload-badge" role="status">
+            <CheckCircle2 aria-hidden="true" /> تم رفع الصورة بنجاح
           </span>
-        )}
-        {!justUploaded && isCloudUrl && (
-          <span className="r2-upload-badge muted">مخزّنة على Cloudflare R2</span>
         )}
       </div>
 

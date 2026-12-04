@@ -177,10 +177,17 @@ const serializeDashboardOrder = (order: Record<string, any>) => ({
   items: order.items,
 });
 
+const listOrdersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+  skip: z.coerce.number().int().min(0).max(50_000).default(0),
+});
+
 dashboardOrderRouter.get("/orders", asyncHandler(async (request: AuthenticatedRequest, response) => {
-  const orders = await Order.find({ tenantId: getUser(request).tenantId })
-    .sort({ createdAt: -1 })
-    .lean();
+  const { limit, skip } = listOrdersQuerySchema.parse(request.query);
+  let query: any = Order.find({ tenantId: getUser(request).tenantId }).sort({ createdAt: -1 });
+  if (typeof query.skip === "function") query = query.skip(skip);
+  if (typeof query.limit === "function") query = query.limit(limit);
+  const orders = await query.lean();
   response.json(orders.map(serializeDashboardOrder));
 }));
 

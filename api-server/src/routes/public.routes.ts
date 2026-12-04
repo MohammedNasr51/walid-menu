@@ -1,8 +1,10 @@
+import crypto from "node:crypto";
 import { Router } from "express";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { Branding, Category, Location, MenuPublication, Offer, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
+import { attachUniqueProductSlugs } from "../slug.ts";
 
 export const publicRouter = Router();
 
@@ -84,10 +86,10 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
   ]);
 
-  const normalizedProducts = products.map(withProductSalesUnit);
+  const normalizedProducts = attachUniqueProductSlugs(products.map(withProductSalesUnit));
   const offers = serializeActivePublicOffers(rawOffers as any[], normalizedProducts as any[]);
 
-  response.set("Cache-Control", "public,max-age=60,stale-while-revalidate=300").json({
+  const payload = {
     tenant: withTenantOrdering(tenant),
     branding,
     categories,
@@ -95,5 +97,16 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     locations,
     publication,
     offers,
-  });
+  };
+
+  const serialized = JSON.stringify(payload);
+  const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
+  response.set("Cache-Control", "public,max-age=60,stale-while-revalidate=300");
+  response.set("ETag", etag);
+
+  if (request.headers["if-none-match"] === etag) {
+    return void response.status(304).end();
+  }
+
+  response.type("application/json").send(serialized);
 }));

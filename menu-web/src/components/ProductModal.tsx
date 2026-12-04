@@ -4,6 +4,7 @@ import {
   LuChevronDown as ChevronDown,
   LuCirclePlus as CirclePlus,
   LuMaximize2 as Maximize2,
+  LuShare2 as Share2,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
   LuX as X,
@@ -11,13 +12,20 @@ import {
 import { getCopy } from "../copy";
 import type { Language, Product, Translate } from "../types";
 import type { CartChoice, CartLine } from "../cart";
-import { formatMoney } from "../utils";
+import { formatMoney, getProductSlug } from "../utils";
 import { QuantityStepper } from "./QuantityStepper";
 import { isValidQuantity } from "../quantity";
 
-type Props = { product: Product; language: Language; t: Translate; onClose: () => void; onAdd: (line: CartLine) => void };
+type Props = {
+  product: Product;
+  productSlug?: string;
+  language: Language;
+  t: Translate;
+  onClose: () => void;
+  onAdd: (line: CartLine) => void;
+};
 
-export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
+export function ProductModal({ product, productSlug, language, t, onClose, onAdd }: Props) {
   const variantGroups = product.variantGroups || [];
   const extraGroups = product.extraGroups || [];
   const groups = [...variantGroups, ...extraGroups];
@@ -29,9 +37,27 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [sharedCopied, setSharedCopied] = useState(false);
   const ar = language === "ar";
   const unit = product.salesUnit || "piece";
   const productTitle = t(product.name);
+  const shareProduct = async () => {
+    try {
+      const shareUrl = new URL(window.location.href);
+      shareUrl.searchParams.set("product", productSlug || getProductSlug(product));
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: productTitle, url: shareUrl.toString() });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl.toString());
+        setSharedCopied(true);
+        window.setTimeout(() => setSharedCopied(false), 2200);
+      }
+    } catch {
+      /* User cancelled share sheet. */
+    }
+  };
   const hasDiscount = Boolean(product.oldPrice && product.oldPrice > product.basePrice);
   const discountPercent = hasDiscount && product.oldPrice
     ? Math.round(((product.oldPrice - product.basePrice) / product.oldPrice) * 100)
@@ -101,7 +127,18 @@ export function ProductModal({ product, language, t, onClose, onAdd }: Props) {
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
-        <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
+        <div className="modal-top-actions">
+          <button
+            type="button"
+            className="share-button"
+            onClick={shareProduct}
+            aria-label={ar ? "مشاركة رابط المنتج" : "Share product link"}
+            title={sharedCopied ? (ar ? "تم نسخ الرابط" : "Link copied") : (ar ? "مشاركة" : "Share")}
+          >
+            {sharedCopied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
+          </button>
+          <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
+        </div>
         <div className={`modal-art${product.image ? " has-photo" : ""}`}>
           {product.image ? (
             <>

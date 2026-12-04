@@ -9,8 +9,12 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
   try {
     response = await fetch(`${API_URL}${path}`, {
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
       ...options,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "fetch",
+        ...(options?.headers || {}),
+      },
     });
   } catch (reason) {
     throw new Error(friendlyError(reason, "تعذر الاتصال بالخادم. تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى."));
@@ -41,7 +45,10 @@ export async function uploadImageFile(
     response = await fetch(`${API_URL}/dashboard/uploads/image?folder=${encodeURIComponent(folder)}`, {
       method: "POST",
       credentials: "include",
-      headers: { "Content-Type": file.type || "application/octet-stream" },
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "X-Requested-With": "fetch",
+      },
       body: file,
     });
   } catch (reason) {

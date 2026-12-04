@@ -1,4 +1,5 @@
 import express, { Router } from "express";
+import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
 import { ImageUploadError, uploadImageToCloudflare, type UploadFolder } from "../cloudflare-storage.ts";
@@ -7,14 +8,30 @@ import type { AuthenticatedRequest } from "../types.ts";
 
 const ALLOWED_FOLDERS = new Set<UploadFolder>(["products", "offers", "branding"]);
 
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: process.env.NODE_ENV === "test" ? 1000 : 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many image uploads, please try again shortly" },
+});
+
 export const dashboardUploadRouter = Router();
 
 dashboardUploadRouter.post(
   "/uploads/image",
   requireAuth,
   requirePasswordReady,
+  uploadLimiter,
   express.raw({
-    type: () => true,
+    type: [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/avif",
+      "image/gif",
+      "application/octet-stream",
+    ],
     limit: "9mb",
   }),
   asyncHandler(async (request: AuthenticatedRequest, response) => {

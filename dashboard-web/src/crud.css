@@ -1705,3 +1705,107 @@ html, body {
     flex-wrap: wrap;
   }
 }
+
+/* Branded animated initial loader for Dashboard */
+.brand-loader {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #eff5f3 58%, #e2ece9 100%);
+}
+.brand-loader-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+  animation: modal-rise-in .38s cubic-bezier(.16, 1, .3, 1) both;
+}
+.brand-loader-emblem {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+}
+.brand-loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid #1864621f;
+  border-top-color: #186462;
+  border-inline-end-color: #cd914d;
+  animation: brand-spin 1.15s cubic-bezier(.55, .15, .45, .85) infinite;
+}
+.brand-loader-logo {
+  width: 86px;
+  height: 86px;
+  padding: 6px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #d7e5e1;
+  box-shadow: 0 14px 32px #103f3e1f;
+  display: grid;
+  place-items: center;
+  animation: brand-float 2.4s ease-in-out infinite;
+}
+.brand-loader-logo img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+.brand-loader-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #103f3e;
+  letter-spacing: -.01em;
+}
+.brand-loader-label {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #5b726e;
+}
+.brand-loader-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  height: 18px;
+}
+.brand-loader-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #186462;
+  animation: brand-dot-bounce 1.05s cubic-bezier(.35, 0, .25, 1) infinite;
+}
+.brand-loader-dots span:nth-child(2) {
+  background: #cd914d;
+  animation-delay: .14s;
+}
+.brand-loader-dots span:nth-child(3) {
+  background: #103f3e;
+  animation-delay: .28s;
+}
+@keyframes brand-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes brand-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.025); }
+}
+@keyframes brand-dot-bounce {
+  0%, 80%, 100% { transform: translateY(0) scale(.85); opacity: .5; }
+  40% { transform: translateY(-7px) scale(1.1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader-ring,
+  .brand-loader-logo,
+  .brand-loader-dots span {
+    animation: none;
+  }
+}

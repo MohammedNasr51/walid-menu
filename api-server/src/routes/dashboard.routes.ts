@@ -1,6 +1,8 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import QRCode from "qrcode";
 import type { Model } from "mongoose";
+import { z } from "zod";
 import {
   diffAuditFields,
   ENTITY_AUDIT_FIELDS,
@@ -10,6 +12,7 @@ import {
 } from "../audit.ts";
 import { env } from "../config.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
+import { slugifyProductName } from "../slug.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady } from "../middleware/auth.ts";
 import { Branding, Category, Location, MenuPublication, Product } from "../models.ts";
@@ -19,7 +22,108 @@ export const dashboardRouter = Router();
 dashboardRouter.use(requireAuth, requirePasswordReady);
 
 const getUser = (request: AuthenticatedRequest) => request.user!;
-const clean = (value: unknown) => typeof value === "string" ? value.replace(/[<>]/g, "").trim() : value;
+const stripAngles = (value: string) => value.replace(/[<>]/g, "").trim();
+
+const SAFE_RASTER_DATA_URL = /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/i;
+const safeMediaUrlSchema = z.string().trim().max(1_200_000).refine(
+  (value) => {
+    if (!value) return true;
+    if (/^\s*(?:javascript|vbscript|data:text|data:image\/svg)/i.test(value)) return false;
+    if (SAFE_RASTER_DATA_URL.test(value)) return true;
+    return value.length <= 2048 && (value.startsWith("/") || /^https?:\/\//i.test(value));
+  },
+  "Invalid image URL",
+);
+
+const safeHttpUrlSchema = z.string().trim().max(1000).refine(
+  (value) => !value || /^https?:\/\//i.test(value),
+  "URL must start with http:// or https://",
+);
+
+const localizedSchema = (maxLen = 300) =>
+  z.object({
+    ar: z.string().max(maxLen).transform(stripAngles).default(""),
+    en: z.string().max(maxLen).transform(stripAngles).default(""),
+  });
+
+const colorSchema = z.string().trim().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Invalid color hex");
+
+const brandingUpdateSchema = z.object({
+  businessName: localizedSchema(160).optional(),
+  slogan: localizedSchema(300).optional(),
+  logo: safeMediaUrlSchema.optional(),
+  coverImage: safeMediaUrlSchema.optional(),
+  primaryColor: colorSchema.optional(),
+  secondaryColor: colorSchema.optional(),
+  backgroundColor: colorSchema.optional(),
+  arabicFont: z.string().trim().max(80).transform(stripAngles).optional(),
+  englishFont: z.string().trim().max(80).transform(stripAngles).optional(),
+  cardStyle: z.enum(["soft", "rounded", "minimal"]).optional(),
+  layout: z.enum(["grid", "list"]).optional(),
+  showProductImages: z.boolean().optional(),
+});
+
+const optionChoiceSchema = z.object({
+  name: localizedSchema(120),
+  priceDelta: z.number().finite().min(0).max(1_000_000).default(0),
+});
+
+const optionGroupSchema = z.object({
+  name: localizedSchema(120),
+  type: z.enum(["single", "multi"]).default("single"),
+  required: z.boolean().default(false),
+  choices: z.array(optionChoiceSchema).max(50).default([]),
+});
+
+const discountSchema = z.object({
+  type: z.enum(["percentage", "fixed", "none"]).default("none"),
+  value: z.number().finite().min(0).max(1_000_000).default(0),
+});
+
+const objectIdStringSchema = z.string().trim().refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid ID");
+
+const categoryCreateSchema = z.object({
+  parentId: objectIdStringSchema.nullable().optional(),
+  name: localizedSchema(160),
+  description: localizedSchema(500).default({ ar: "", en: "" }),
+  image: safeMediaUrlSchema.optional(),
+  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+  visible: z.boolean().default(true),
+});
+
+const categoryUpdateSchema = categoryCreateSchema.partial();
+
+const productCreateSchema = z.object({
+  categoryId: objectIdStringSchema,
+  name: localizedSchema(160),
+  description: localizedSchema(1000).default({ ar: "", en: "" }),
+  image: safeMediaUrlSchema.default(""),
+  salesUnit: z.enum(["piece", "kg"]).default("piece"),
+  basePrice: z.number().finite().min(0).max(1_000_000),
+  oldPrice: z.number().finite().min(0).max(1_000_000).nullable().optional(),
+  discount: discountSchema.optional(),
+  available: z.boolean().default(true),
+  featured: z.boolean().default(false),
+  tags: z.array(localizedSchema(60)).max(20).optional(),
+  variantGroups: z.array(optionGroupSchema).max(20).optional(),
+  extraGroups: z.array(optionGroupSchema).max(20).optional(),
+  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+});
+
+const productUpdateSchema = productCreateSchema.partial();
+
+const locationCreateSchema = z.object({
+  label: localizedSchema(160),
+  address: localizedSchema(400).default({ ar: "", en: "" }),
+  phone: z.string().trim().max(40).transform(stripAngles).default(""),
+  mapUrl: safeHttpUrlSchema.optional(),
+  openingHours: localizedSchema(200).optional(),
+  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+  visible: z.boolean().default(true),
+});
+
+const locationUpdateSchema = locationCreateSchema.partial();
+
 const normalizeProductPricing = (data: Record<string, any>) => {
   const discount = data.discount;
   const oldPrice = Number(data.oldPrice);
@@ -54,7 +158,7 @@ dashboardRouter.get("/branding", asyncHandler(async (request: AuthenticatedReque
 }));
 
 dashboardRouter.patch("/branding", asyncHandler(async (request: AuthenticatedRequest, response) => {
-  const data = Object.fromEntries(Object.entries(request.body).map(([key, value]) => [key, clean(value)]));
+  const data = brandingUpdateSchema.parse(request.body);
   const user = getUser(request);
   const beforeDoc = await Branding.findOne({ tenantId: user.tenantId }).lean();
   const branding = await Branding.findOneAndUpdate(
@@ -84,6 +188,8 @@ type ResourceConfig = {
   entity: AuditEntity;
   fields: readonly string[];
   softDelete: Record<string, unknown>;
+  createSchema: z.ZodTypeAny;
+  updateSchema: z.ZodTypeAny;
 };
 
 const resources: Record<string, ResourceConfig> = {
@@ -92,18 +198,24 @@ const resources: Record<string, ResourceConfig> = {
     entity: "category",
     fields: ENTITY_AUDIT_FIELDS.category,
     softDelete: { deletedAt: () => new Date() },
+    createSchema: categoryCreateSchema,
+    updateSchema: categoryUpdateSchema,
   },
   products: {
     model: Product,
     entity: "product",
     fields: ENTITY_AUDIT_FIELDS.product,
     softDelete: { deletedAt: () => new Date() },
+    createSchema: productCreateSchema,
+    updateSchema: productUpdateSchema,
   },
   locations: {
     model: Location,
     entity: "location",
     fields: ENTITY_AUDIT_FIELDS.location,
     softDelete: { visible: false },
+    createSchema: locationCreateSchema,
+    updateSchema: locationUpdateSchema,
   },
 };
 
@@ -118,7 +230,10 @@ for (const [path, config] of Object.entries(resources)) {
 
   dashboardRouter.post(`/${path}`, asyncHandler(async (request: AuthenticatedRequest, response) => {
     const user = getUser(request);
-    const body = path === "products" ? normalizeProductPricing(request.body) : request.body;
+    const validated = config.createSchema.parse(request.body) as Record<string, any>;
+    const body = path === "products"
+      ? { ...normalizeProductPricing(validated), slug: slugifyProductName(validated.name) }
+      : validated;
     const document = await config.model.create({ ...body, tenantId: user.tenantId });
     const plain = typeof document.toObject === "function" ? document.toObject() : document;
     await recordAudit({
@@ -134,14 +249,23 @@ for (const [path, config] of Object.entries(resources)) {
   }));
 
   dashboardRouter.patch(`/${path}/:id`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const resourceId = String(request.params.id ?? "");
+    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+      return void response.status(400).json({ message: "Invalid resource ID" });
+    }
     const user = getUser(request);
-    const { _id: _ignoredId, tenantId: _ignoredTenant, deletedAt: _ignoredDeletion, ...rawUpdate } = request.body;
-    const update = path === "products" ? normalizeProductPricing(rawUpdate) : rawUpdate;
-    const beforeDoc = await config.model.findOne({ _id: request.params.id, tenantId: user.tenantId }).lean();
+    const validated = config.updateSchema.parse(request.body) as Record<string, any>;
+    const update = path === "products"
+      ? {
+          ...normalizeProductPricing(validated),
+          ...(validated.name ? { slug: slugifyProductName(validated.name) } : {}),
+        }
+      : validated;
+    const beforeDoc = await config.model.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
     if (!beforeDoc) return void response.status(404).json({ message: "Not found" });
 
     const document = await config.model.findOneAndUpdate(
-      { _id: request.params.id, tenantId: user.tenantId },
+      { _id: resourceId, tenantId: user.tenantId },
       { $set: update },
       { new: true, runValidators: true },
     );
@@ -173,15 +297,19 @@ for (const [path, config] of Object.entries(resources)) {
   }));
 
   dashboardRouter.delete(`/${path}/:id`, asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const resourceId = String(request.params.id ?? "");
+    if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+      return void response.status(400).json({ message: "Invalid resource ID" });
+    }
     const user = getUser(request);
-    const beforeDoc = await config.model.findOne({ _id: request.params.id, tenantId: user.tenantId }).lean();
+    const beforeDoc = await config.model.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
     if (!beforeDoc) return void response.status(404).json({ message: "Not found" });
 
     const update = Object.fromEntries(
       Object.entries(config.softDelete).map(([key, value]) => [key, typeof value === "function" ? value() : value]),
     );
     const document = await config.model.findOneAndUpdate(
-      { _id: request.params.id, tenantId: user.tenantId }, { $set: update }, { new: true },
+      { _id: resourceId, tenantId: user.tenantId }, { $set: update }, { new: true },
     );
     if (!document) return void response.status(404).json({ message: "Not found" });
 
@@ -214,12 +342,16 @@ for (const [path, config] of Object.entries(resources)) {
 }
 
 dashboardRouter.post("/products/:id/restore", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const resourceId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+    return void response.status(400).json({ message: "Invalid product ID" });
+  }
   const user = getUser(request);
-  const beforeDoc = await Product.findOne({ _id: request.params.id, tenantId: user.tenantId }).lean();
+  const beforeDoc = await Product.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
   if (!beforeDoc) return void response.status(404).json({ message: "Not found" });
 
   const restored = await Product.findOneAndUpdate(
-    { _id: request.params.id, tenantId: user.tenantId }, { $unset: { deletedAt: 1 } }, { new: true },
+    { _id: resourceId, tenantId: user.tenantId }, { $unset: { deletedAt: 1 } }, { new: true },
   );
   if (!restored) return void response.status(404).json({ message: "Not found" });
 
@@ -237,8 +369,12 @@ dashboardRouter.post("/products/:id/restore", asyncHandler(async (request: Authe
 }));
 
 dashboardRouter.post("/products/:id/duplicate", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const resourceId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(resourceId)) {
+    return void response.status(400).json({ message: "Invalid product ID" });
+  }
   const user = getUser(request);
-  const source = await Product.findOne({ _id: request.params.id, tenantId: user.tenantId }).lean();
+  const source = await Product.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
   if (!source) return void response.status(404).json({ message: "Not found" });
   const { _id, ...copy } = source;
   const sourceName = copy.name ?? { ar: "", en: "" };

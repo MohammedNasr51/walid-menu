@@ -1,0 +1,23 @@
+{
+  "name": "حلواني وليد الطنطاوي | المنيو الرقمية",
+  "short_name": "وليد الطنطاوي",
+  "description": "قائمة حلواني وليد الطنطاوي الرقمية للحلويات والمخبوزات والمشروبات",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/waleed-eltantawy",
+  "display": "standalone",
+  "background_color": "#fbf7ef",
+  "theme_color": "#103f3e",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
