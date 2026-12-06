@@ -319,9 +319,12 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
     expect(ordersStore[0].items[0].lineTotal).toBe(33.33);
 
     const decodedMessage = decodeURIComponent(response.body.whatsappUrl.split("?text=")[1]);
-    expect(decodedMessage).toContain("Mixed Oriental Sweets");
-    expect(decodedMessage).toContain("0.25 kg");
+    // WhatsApp message is always formatted in Arabic for staff even when customer browses in English
+    expect(decodedMessage).toContain("طلب جديد");
+    expect(decodedMessage).toContain("حلويات شرقية مشكلة");
+    expect(decodedMessage).toContain("0.25 كجم");
     expect(decodedMessage).toContain("Mixed pistachio and walnut");
+    expect(decodedMessage).toContain("الإجمالي المطلوب: 33.33 ج.م");
   });
 
   it("prices piece items with size priceDelta applied per unit", async () => {

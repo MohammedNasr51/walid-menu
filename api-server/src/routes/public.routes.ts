@@ -1,10 +1,17 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { Branding, Category, Location, MenuPublication, Offer, Product, Tenant } from "../models.ts";
+import { AnalyticsBucket, Branding, Category, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
+import {
+  computeProductSmartBadges,
+  getSmartBadgeCutoffDates,
+  stripLegacySmartTags,
+  type SmartBadgeKey,
+} from "../product-badges.ts";
 import { attachUniqueProductSlugs } from "../slug.ts";
+import { normalizeWorkingHours } from "../working-hours.ts";
 
 export const publicRouter = Router();
 
@@ -23,6 +30,7 @@ const withTenantOrdering = <T extends Record<string, any>>(tenant: T) => ({
     tiktok: sanitizePublicUrl(tenant.socialLinks?.tiktok),
     whatsapp: sanitizePublicUrl(tenant.socialLinks?.whatsapp),
   },
+  workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
 });
 
 const withProductSalesUnit = <T extends Record<string, any>>(product: T) => ({
@@ -89,11 +97,38 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   const normalizedProducts = attachUniqueProductSlugs(products.map(withProductSalesUnit));
   const offers = serializeActivePublicOffers(rawOffers as any[], normalizedProducts as any[]);
 
+  const showSmartBadges = branding != null && (branding as Record<string, any>).showSmartBadges !== false;
+  let badgesByProduct = new Map<string, SmartBadgeKey[]>();
+  if (showSmartBadges && normalizedProducts.length > 0) {
+    const { thirtyDaysAgo, thirtyDaysAgoBucket } = getSmartBadgeCutoffDates();
+    const [recentOrders, recentViews] = await Promise.all([
+      Order.find(
+        { tenantId: tenant._id, status: { $ne: "cancelled" }, createdAt: { $gte: thirtyDaysAgo } },
+        { "items.productId": 1 },
+      ).lean(),
+      AnalyticsBucket.find(
+        { tenantId: tenant._id, type: "product_view", bucketDate: { $gte: thirtyDaysAgoBucket } },
+        { productId: 1, count: 1 },
+      ).lean(),
+    ]);
+    badgesByProduct = computeProductSmartBadges({
+      products: normalizedProducts as Array<{ _id: unknown; createdAt?: Date | string | null }>,
+      orders: recentOrders as Array<{ items?: Array<{ productId?: unknown }> }>,
+      viewBuckets: recentViews as Array<{ productId?: unknown; count?: number }>,
+    });
+  }
+
+  const productsWithBadges = normalizedProducts.map((product) => ({
+    ...product,
+    tags: stripLegacySmartTags((product as Record<string, any>).tags),
+    smartBadges: showSmartBadges ? (badgesByProduct.get(String(product._id)) ?? []) : [],
+  }));
+
   const payload = {
     tenant: withTenantOrdering(tenant),
     branding,
     categories,
-    products: normalizedProducts,
+    products: productsWithBadges,
     locations,
     publication,
     offers,
@@ -109,4 +144,45 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   }
 
   response.type("application/json").send(serialized);
+}));
+
+const escapeXml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+publicRouter.get("/:slug/sitemap.xml", asyncHandler(async (request, response) => {
+  const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
+  if (!tenant) return void response.status(404).type("text/plain").send("Not found");
+
+  const products = await Product.find({ tenantId: tenant._id, deletedAt: null }).sort("sortOrder").lean();
+  const withSlugs = attachUniqueProductSlugs(products);
+
+  const baseOrigin = (process.env.PUBLIC_MENU_ORIGIN || "https://walid-menu.vercel.app").replace(/\/+$/, "");
+  const menuPath = `${baseOrigin}/${encodeURIComponent(String(tenant.slug || request.params.slug))}`;
+  const today = new Date().toISOString().slice(0, 10);
+
+  const urls: string[] = [
+    `  <url><loc>${escapeXml(`${baseOrigin}/`)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${escapeXml(menuPath)}</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+  ];
+
+  for (const product of withSlugs) {
+    const slug = (product as Record<string, any>).slug || String(product._id);
+    const updatedAt = (product as Record<string, any>).updatedAt;
+    const lastmod =
+      updatedAt && !Number.isNaN(new Date(updatedAt).getTime())
+        ? new Date(updatedAt).toISOString().slice(0, 10)
+        : today;
+    const loc = `${menuPath}?product=${encodeURIComponent(String(slug))}`;
+    urls.push(
+      `  <url><loc>${escapeXml(loc)}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`,
+    );
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+  response.set("Cache-Control", "public,max-age=3600,stale-while-revalidate=86400").type("application/xml").send(xml);
 }));

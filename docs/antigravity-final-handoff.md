@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-05
+- **Last Updated:** 2026-12-07
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -198,29 +198,47 @@
 - **Dashboard PWA (`dashboard-web/public/manifest.webmanifest`, `dashboard-web/index.html`, `dashboard-web/src/pwa.ts`, `dashboard-web/src/App.tsx`):**
   - Made `dashboard-web` an installable standalone PWA with `#186462` background/theme color and a CSP-safe standalone `#pwa-splash` overlay (logo + 3 animated white dots).
 
+### 1.13 Working Hours Enforcement, Always-Arabic WhatsApp Orders, Real Smart Badges, Feedback WhatsApp & Full SEO (2026-12-07)
+- **Cafe Working Hours & Configurable Closed Messages (`api-server/src/working-hours.ts`, `models.ts`, `dashboard-order.routes.ts`, `public-order.routes.ts`, `OrderingSettingsPage.tsx`, `menu-web/src/workingHours.ts`, `App.tsx`, `CartDrawer.tsx`):**
+  - Added `Tenant.workingHours` (`enabled`, `timezone: "Africa/Cairo"`, `openTime`, `closeTime`, `days`, bilingual `bannerTitle`, `bannerMessage`, `cartMessage`) with full overnight shift support (e.g., `10:00` → `02:00`).
+  - Rearranged `OrderingSettingsPage.tsx` with WhatsApp & Social Links side-by-side on top and a full-width, 2-column **مواعيد عمل الكافيه والطلبات** card below (schedule, weekday pills, live preview, and grouped bilingual closed-message editors; Cairo timezone locked automatically).
+  - Enforced working hours server-side on `POST /api/public/:slug/orders` (returns HTTP `403` `OUTSIDE_WORKING_HOURS`), and added live 30s-refreshed Clock-badged polite & excited notices in both the menu top banner and `CartDrawer.tsx` while disabling WhatsApp checkout outside hours.
+- **Always-Arabic Structured WhatsApp Order Messages (`api-server/src/order-pricing.ts`, `tests/orders.test.ts`):**
+  - Updated `buildWhatsappMessage` so every WhatsApp order is formatted in clear, structured **Arabic** (even when the customer browses in English) with visual dividers, bold headings, numbered items, quantities/units, options, notes, offer savings, bold total, and fill-in-the-blank delivery details.
+- **Real Auto-Calculated Smart Product Badges + Dashboard Toggle (`api-server/src/product-badges.ts`, `public.routes.ts`, `BrandingPage.tsx`, `ProductCard.tsx`, `productSearch.ts`, `App.tsx`):**
+  - Dynamically computes real `most_ordered` (top 5 non-cancelled orders in last 30 days, min 2), `most_viewed` (top 5 `product_view` counts in last 30 days, min 5), and `new` (`createdAt` within 14 days), while stripping legacy static popularity/new tags.
+  - Added **«إظهار الشارات التلقائية للمنتجات»** (`Branding.showSmartBadges`) checkbox in `BrandingPage.tsx` so staff can show/hide badges and corresponding menu filter chips anytime.
+- **Feedback WhatsApp Chat & Developer Portfolio Link (`dashboard-web/src/pages/FeedbackPage.tsx`, `menu-web/src/components/Footer.tsx`):**
+  - Converted optional customer phone chips in `FeedbackPage.tsx` from `tel:` to WhatsApp chat links (`https://wa.me/...`, normalizing Egyptian `01XXXXXXXXX` numbers).
+  - Updated `Footer.tsx` developer strip to feature WhatsApp + Portfolio (`https://mohamed-nasr-front-end.vercel.app/`), replacing LinkedIn/GitHub/Email.
+- **Comprehensive Menu SEO (`menu-web/index.html`, `public/robots.txt`, `public/sitemap.xml`, `vercel.json`, `src/seo.ts`, `api-server/src/routes/public.routes.ts`):**
+  - Added `robots.txt`, static `sitemap.xml`, and live dynamic `GET /api/public/:slug/sitemap.xml` listing all active product deep links (`?product=<slug>`).
+  - Upgraded `index.html` with rich Arabic/English meta description, keywords, canonical link, absolute HTTPS Open Graph & Twitter Card tags, static `Bakery` JSON-LD, and `<noscript>` fallback.
+  - Added runtime `applyDynamicSeo` (`src/seo.ts`) syncing `<title>`, meta, canonical, Open Graph, and Schema.org `@graph` (`Bakery`, `Menu`, `MenuSection`, `MenuItem`, `OpeningHoursSpecification`, `Product`, `BreadcrumbList`) on load, language switch, category change, and product modal open, plus localized image `alt` attributes on `ProductCard.tsx`.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
-| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
+| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 
 ---
 
-## 3. Verified Test & Build Status (as of 2026-12-05)
+## 3. Verified Test & Build Status (as of 2026-12-07)
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 9 files / 63 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`276.43 kB` main + lazy pages) |
-| `menu-web` | 11 files / 44 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`240.03 kB` main + lazy chunks) |
+| `api-server` | 11 files / 73 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`277.94 kB` main + lazy pages) |
+| `menu-web` | 13 files / 50 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`250.65 kB` main + lazy chunks) |
 
 ---
 

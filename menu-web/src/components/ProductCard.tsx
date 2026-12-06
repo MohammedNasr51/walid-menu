@@ -1,10 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { LuArrowUpLeft as ArrowUpLeft, LuArrowUpRight as ArrowUpRight, LuCoffee as Coffee, LuSparkles as Sparkles } from "react-icons/lu";
+import {
+  LuArrowUpLeft as ArrowUpLeft,
+  LuArrowUpRight as ArrowUpRight,
+  LuCoffee as Coffee,
+  LuEye as Eye,
+  LuFlame as Flame,
+  LuSparkles as Sparkles,
+} from "react-icons/lu";
 import { getCopy } from "../copy";
-import type { Language, LocalizedText, Product, Translate } from "../types";
+import type { Language, LocalizedText, Product, SmartBadgeKey, Translate } from "../types";
 import { formatMoney } from "../utils";
 
-type Props = { product: Product; language: Language; t: Translate; categoryName?: LocalizedText; showImage?: boolean; index?: number; onOpen: () => void };
+type Props = { product: Product; language: Language; t: Translate; categoryName?: LocalizedText; showImage?: boolean; showSmartBadges?: boolean; index?: number; onOpen: () => void };
+
+const SMART_BADGE_META: Record<SmartBadgeKey, { ar: string; en: string; className: string }> = {
+  most_ordered: { ar: "الأكثر طلبًا", en: "Most ordered", className: "smart-badge smart-badge-ordered" },
+  most_viewed: { ar: "الأكثر مشاهدة", en: "Most viewed", className: "smart-badge smart-badge-viewed" },
+  new: { ar: "جديد", en: "New", className: "smart-badge smart-badge-new" },
+};
 
 function shouldAnimateOnScroll(): boolean {
   if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return false;
@@ -14,7 +27,7 @@ function shouldAnimateOnScroll(): boolean {
   return true;
 }
 
-export function ProductCard({ product, language, t, categoryName, showImage = true, index = 0, onOpen }: Props) {
+export function ProductCard({ product, language, t, categoryName, showImage = true, showSmartBadges = true, index = 0, onOpen }: Props) {
   const isDrink = /drink|latte|coffee|shake|matcha/i.test(product.name.en);
   const Arrow = language === "ar" ? ArrowUpLeft : ArrowUpRight;
   const discount = product.discount;
@@ -47,7 +60,7 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
     >
       <div className="product-art">
         {showImage && product.image
-          ? <img src={product.image} alt="" loading="lazy" decoding="async" />
+          ? <img src={product.image} alt={t(product.name)} loading="lazy" decoding="async" />
           : isDrink ? <Coffee aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
         {discount && discount.type !== "none" && discount.value > 0 && (
           <span className="discount-badge">
@@ -61,6 +74,18 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
       <div className="product-body">
         {categoryName && <span className="product-category">{t(categoryName)}</span>}
         <div className="tags">
+          {showSmartBadges && product.smartBadges?.map((badge) => {
+            const meta = SMART_BADGE_META[badge];
+            if (!meta) return null;
+            return (
+              <i key={badge} className={meta.className}>
+                {badge === "most_ordered" && <Flame aria-hidden="true" />}
+                {badge === "most_viewed" && <Eye aria-hidden="true" />}
+                {badge === "new" && <Sparkles aria-hidden="true" />}
+                {language === "ar" ? meta.ar : meta.en}
+              </i>
+            );
+          })}
           {product.tags?.map((tag, index) => <i key={index}>{t(tag)}</i>)}
         </div>
         <h3>{t(product.name)}</h3>

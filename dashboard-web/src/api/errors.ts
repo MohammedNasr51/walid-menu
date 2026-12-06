@@ -53,6 +53,11 @@ const FIELD_LABELS: Record<string, string> = {
   sortOrder: "ترتيب العرض",
   orderingWhatsapp: "رقم واتساب الطلبات",
   socialLinks: "روابط التواصل الاجتماعي",
+  workingHours: "مواعيد عمل الكافيه",
+  "workingHours.openTime": "وقت الفتح",
+  "workingHours.closeTime": "وقت الإغلاق",
+  "workingHours.days": "أيام العمل",
+  "workingHours.timezone": "المنطقة الزمنية",
   "socialLinks.facebook": "رابط فيسبوك",
   "socialLinks.instagram": "رابط إنستجرام",
   "socialLinks.tiktok": "رابط تيك توك",
@@ -153,8 +158,20 @@ function translateExactOrPatternMessage(raw: string): string | null {
   if (lower.includes("invalid social whatsapp link")) {
     return "رابط واتساب للتواصل غير صحيح. أدخل رابط https://wa.me/... أو الرقم بالصيغة الدولية بدون صفر في البداية.";
   }
-  if (lower.includes("provide orderingwhatsapp or sociallinks")) {
-    return "يرجى إدخال رقم واتساب أو روابط التواصل قبل الحفظ.";
+  if (lower.includes("provide orderingwhatsapp")) {
+    return "يرجى إدخال رقم واتساب أو مواعيد العمل أو روابط التواصل قبل الحفظ.";
+  }
+  if (lower.includes("opening time and closing time must be different")) {
+    return "وقت الفتح يجب أن يختلف عن وقت الإغلاق.";
+  }
+  if (lower.includes("select at least one working day")) {
+    return "اختر يوم عمل واحدًا على الأقل عند تفعيل مواعيد العمل.";
+  }
+  if (lower.includes("invalid timezone for working hours")) {
+    return "المنطقة الزمنية المختارة غير صالحة.";
+  }
+  if (lower.includes("invalid opening time") || lower.includes("invalid closing time")) {
+    return "صيغة الوقت غير صحيحة. يرجى اختيار وقت صحيح.";
   }
 
   // Offers & dates

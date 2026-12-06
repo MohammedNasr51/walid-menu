@@ -6,6 +6,7 @@ import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Order, Tenant } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
+import { normalizeWorkingHours, validateWorkingHoursInput } from "../working-hours.ts";
 
 export const WHATSAPP_NUMBER_REGEX = /^[1-9][0-9]{7,14}$/;
 
@@ -60,12 +61,33 @@ const socialLinksSchema = z.object({
   whatsapp: z.string().max(300).optional(),
 }).strict();
 
+const localizedMessageSchema = (maxLen: number) =>
+  z.object({
+    ar: z.string().max(maxLen).optional(),
+    en: z.string().max(maxLen).optional(),
+  }).strict();
+
+const workingHoursSchema = z.object({
+  enabled: z.boolean().optional(),
+  timezone: z.string().max(64).optional(),
+  openTime: z.string().max(10).optional(),
+  closeTime: z.string().max(10).optional(),
+  days: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  bannerTitle: localizedMessageSchema(140).optional(),
+  bannerMessage: localizedMessageSchema(320).optional(),
+  cartMessage: localizedMessageSchema(320).optional(),
+}).strict();
+
 const orderingSettingsSchema = z.object({
   orderingWhatsapp: z.string().optional(),
   socialLinks: socialLinksSchema.optional(),
+  workingHours: workingHoursSchema.optional(),
 }).strict().refine(
-  (value) => value.orderingWhatsapp !== undefined || value.socialLinks !== undefined,
-  { message: "Provide orderingWhatsapp or socialLinks to update" },
+  (value) =>
+    value.orderingWhatsapp !== undefined ||
+    value.socialLinks !== undefined ||
+    value.workingHours !== undefined,
+  { message: "Provide orderingWhatsapp, socialLinks, or workingHours to update" },
 );
 
 export const dashboardOrderRouter = Router();
@@ -79,6 +101,7 @@ dashboardOrderRouter.get("/ordering-settings", requirePermission("ordering_setti
   response.json({
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
+    workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
   });
 }));
 
@@ -89,6 +112,7 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   const previousTenant = await Tenant.findById(user.tenantId).lean();
   const previousWhatsapp = typeof previousTenant?.orderingWhatsapp === "string" ? previousTenant.orderingWhatsapp : "";
   const previousSocial = serializeSocialLinks(previousTenant?.socialLinks as Record<string, unknown> | undefined);
+  const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
 
   const setUpdate: Record<string, unknown> = {};
   const beforeAudit: Record<string, unknown> = {};
@@ -136,6 +160,16 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     afterAudit.socialLinks = nextSocial;
   }
 
+  if (parsed.workingHours !== undefined) {
+    const validated = validateWorkingHoursInput(parsed.workingHours as Record<string, unknown>, previousWorkingHours);
+    if (!validated.ok) {
+      return void response.status(400).json({ message: validated.message });
+    }
+    setUpdate.workingHours = validated.value;
+    beforeAudit.workingHours = previousWorkingHours;
+    afterAudit.workingHours = validated.value;
+  }
+
   const tenant = await Tenant.findOneAndUpdate(
     { _id: user.tenantId },
     { $set: setUpdate },
@@ -144,16 +178,17 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
 
   if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
 
+  const updatedSections: string[] = [];
+  if (parsed.orderingWhatsapp !== undefined) updatedSections.push("WhatsApp ordering number");
+  if (parsed.socialLinks !== undefined) updatedSections.push("social media links");
+  if (parsed.workingHours !== undefined) updatedSections.push("working hours");
+
   await recordAudit({
     user,
     action: "update",
     entity: "ordering_settings",
     entityId: tenant._id,
-    summary: parsed.socialLinks && !parsed.orderingWhatsapp
-      ? "Updated social media links"
-      : parsed.socialLinks
-        ? "Updated WhatsApp ordering number and social links"
-        : "Updated WhatsApp ordering number",
+    summary: `Updated ${updatedSections.join(" and ")}`,
     before: beforeAudit,
     after: afterAudit,
   });
@@ -161,6 +196,7 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   response.json({
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
+    workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
   });
 }));
 

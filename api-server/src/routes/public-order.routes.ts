@@ -23,6 +23,7 @@ import {
   type RequestedOrderItem,
 } from "../order-pricing.ts";
 import { normalizeWhatsappNumber } from "./dashboard-order.routes.ts";
+import { buildClosedOrderMessage, evaluateWorkingHours, normalizeWorkingHours } from "../working-hours.ts";
 
 const choiceSelectionSchema = z.object({
   groupIndex: z.number().int().min(0),
@@ -183,6 +184,17 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
   if (!whatsappDigits) {
     return void response.status(400).json({
       message: "WhatsApp ordering is not configured for this restaurant",
+    });
+  }
+
+  const workingHoursStatus = evaluateWorkingHours(
+    normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+  );
+  if (!workingHoursStatus.isOpen) {
+    return void response.status(403).json({
+      code: "OUTSIDE_WORKING_HOURS",
+      message: buildClosedOrderMessage(workingHoursStatus, parsed.locale),
+      workingHours: workingHoursStatus,
     });
   }
 

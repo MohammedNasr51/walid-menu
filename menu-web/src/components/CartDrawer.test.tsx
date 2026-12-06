@@ -79,4 +79,34 @@ describe("cart presentation", () => {
     expect(html).toContain("cart-warning-action");
     expect(html).toContain("لم يعد متاحًا");
   });
+
+  it("shows a polite excited notice and disables WhatsApp ordering outside working hours", () => {
+    const html = renderToStaticMarkup(
+      <CartDrawer
+        open
+        lines={[line]}
+        products={[product]}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        whatsapp="201234567890"
+        workingHoursStatus={{
+          isOpen: false,
+          enabled: true,
+          openTime: "09:00",
+          closeTime: "23:00",
+          timezone: "Africa/Cairo",
+          days: [0, 1, 2, 3, 4, 5, 6],
+          nextOpenDay: 0,
+          opensToday: true,
+          opensTomorrow: false,
+        }}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain("cart-closed-notice");
+    expect(html).toContain("نستقبل الطلبات فور الفتح");
+    expect(html).toContain("9:00 ص");
+    expect(html).toContain("disabled");
+  });
 });

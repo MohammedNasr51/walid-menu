@@ -10,6 +10,8 @@ export type OptionGroup = {
   choices: Choice[];
 };
 
+export type SmartBadgeKey = "new" | "most_ordered" | "most_viewed";
+
 export type Product = {
   _id: string;
   slug?: string;
@@ -24,6 +26,7 @@ export type Product = {
   available: boolean;
   featured: boolean;
   tags: LocalizedText[];
+  smartBadges?: SmartBadgeKey[];
   variantGroups: OptionGroup[];
   extraGroups: OptionGroup[];
 };
@@ -70,6 +73,17 @@ export type Location = {
   phone: string;
 };
 
+export type WorkingHoursConfig = {
+  enabled: boolean;
+  timezone: string;
+  openTime: string;
+  closeTime: string;
+  days: number[];
+  bannerTitle?: LocalizedText;
+  bannerMessage?: LocalizedText;
+  cartMessage?: LocalizedText;
+};
+
 export type MenuData = {
   tenant: {
     socialLinks?: {
@@ -79,6 +93,7 @@ export type MenuData = {
       whatsapp?: string;
     };
     orderingWhatsapp?: string;
+    workingHours?: WorkingHoursConfig;
   };
   branding: {
     businessName: LocalizedText;
@@ -92,6 +107,7 @@ export type MenuData = {
     cardStyle?: "soft" | "rounded" | "minimal";
     layout?: "grid" | "list";
     showProductImages?: boolean;
+    showSmartBadges?: boolean;
     footer?: {
       tagline?: LocalizedText;
       note?: LocalizedText;

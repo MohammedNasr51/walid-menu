@@ -23,12 +23,13 @@ const item = (
 });
 
 const products = [
-  item("coffee", "drinks", "قهوة", "Coffee", { basePrice: 35, featured: false }),
+  item("coffee", "drinks", "قهوة", "Coffee", { basePrice: 35, featured: false, smartBadges: ["most_ordered"] }),
   item("latte", "drinks", "لاتيه", "Latte", {
     basePrice: 60,
     featured: true,
     discount: { type: "percentage", value: 10 },
     oldPrice: 67,
+    smartBadges: ["new", "most_viewed"],
   }),
   item("tea", "drinks", "شاي", "Tea", { basePrice: 20, available: false }),
   item("cake", "cakes", "كيك", "Cake", { basePrice: 90, salesUnit: "kg" }),
@@ -63,6 +64,14 @@ describe("menu search, filtering, and sorting", () => {
     expect(
       filterProducts(products, "cakes", "", { salesUnit: "kg" }).map((p) => p._id),
     ).toEqual(["cake"]);
+
+    expect(
+      filterProducts(products, "drinks", "", { smartBadge: "most_ordered" }).map((p) => p._id),
+    ).toEqual(["coffee"]);
+
+    expect(
+      filterProducts(products, "drinks", "", { smartBadge: "new" }).map((p) => p._id),
+    ).toEqual(["latte"]);
   });
 
   it("sorts products by price ascending, price descending, featured first, and name", () => {

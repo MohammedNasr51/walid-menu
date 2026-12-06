@@ -17,6 +17,7 @@ export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } |
     cardStyle: "soft" as const,
     layout: "grid" as const,
     showProductImages: true,
+    showSmartBadges: true,
     footer: {
       tagline: {
         ar: "حلويات ومخبوزات طازجة يومياً",

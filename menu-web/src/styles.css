@@ -1464,3 +1464,256 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
     animation: none !important;
   }
 }
+
+
+/* Out-of-working-hours polite & excited notice */
+.closed-hours-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin: 18px 0 6px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(205, 145, 77, 0.14) 0%, rgba(24, 100, 98, 0.1) 100%);
+  border: 1px solid rgba(205, 145, 77, 0.38);
+  box-shadow: 0 10px 26px rgba(16, 63, 62, 0.06);
+}
+.closed-hours-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--gold, #cd914d), #e4b170);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(205, 145, 77, 0.3);
+}
+.closed-hours-icon svg { width: 22px; height: 22px; }
+.closed-hours-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.closed-hours-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(205, 145, 77, 0.18);
+  color: #935b19;
+  font-size: 12px;
+  font-weight: 800;
+}
+.closed-hours-copy h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--brand, #186462);
+}
+.closed-hours-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--muted, #4e6360);
+}
+.closed-hours-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.closed-hours-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(24, 100, 98, 0.14);
+  color: var(--brand, #186462);
+}
+.closed-hours-meta > span svg { width: 13px; height: 13px; }
+.closed-hours-meta .closed-hours-next {
+  background: var(--brand, #186462);
+  border-color: var(--brand, #186462);
+  color: #fff;
+}
+
+.cart-closed-notice {
+  display: grid;
+  gap: 8px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(205, 145, 77, 0.15) 0%, rgba(24, 100, 98, 0.08) 100%);
+  border: 1px solid rgba(205, 145, 77, 0.4);
+  text-align: start;
+  margin-bottom: 15px;
+}
+.cart-closed-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand, #186462);
+  font-size: 13.5px;
+}
+.cart-closed-icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--gold, #cd914d);
+  color: #fff;
+}
+.cart-closed-icon svg { width: 14px; height: 14px; }
+.cart-closed-notice p {
+  margin: 0 !important;
+  display: block !important;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--muted, #4b615e);
+  font-weight: 500;
+}
+.cart-closed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cart-closed-pills > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(24, 100, 98, 0.15);
+  color: var(--brand, #186462);
+}
+.cart-closed-pills > span svg { width: 12px; height: 12px; }
+.cart-closed-pills .cart-closed-next {
+  background: var(--brand, #186462);
+  border-color: var(--brand, #186462);
+  color: #fff;
+}
+.order-add-closed:disabled {
+  background: #6c817e;
+  opacity: 0.9;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .closed-hours-banner {
+  background: linear-gradient(135deg, rgba(205, 145, 77, 0.16) 0%, rgba(24, 100, 98, 0.24) 100%);
+  border-color: rgba(234, 194, 143, 0.3);
+}
+[data-theme="dark"] .closed-hours-badge {
+  background: rgba(234, 194, 143, 0.18);
+  color: #f3ce9d;
+}
+[data-theme="dark"] .closed-hours-copy h2,
+[data-theme="dark"] .cart-closed-head {
+  color: #f2f7f5;
+}
+[data-theme="dark"] .closed-hours-copy p,
+[data-theme="dark"] .cart-closed-notice p {
+  color: #bfd0cd;
+}
+[data-theme="dark"] .closed-hours-meta > span,
+[data-theme="dark"] .cart-closed-pills > span {
+  background: rgba(15, 36, 35, 0.82);
+  border-color: rgba(234, 194, 143, 0.24);
+  color: #e2eeec;
+}
+[data-theme="dark"] .closed-hours-meta .closed-hours-next,
+[data-theme="dark"] .cart-closed-pills .cart-closed-next {
+  background: var(--gold, #cd914d);
+  border-color: var(--gold, #cd914d);
+  color: #102423;
+}
+[data-theme="dark"] .cart-closed-notice {
+  background: linear-gradient(135deg, rgba(205, 145, 77, 0.15) 0%, rgba(24, 100, 98, 0.22) 100%);
+  border-color: rgba(234, 194, 143, 0.3);
+}
+
+@media (max-width: 640px) {
+  .closed-hours-banner {
+    padding: 14px 15px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+  .closed-hours-icon { width: 38px; height: 38px; border-radius: 12px; }
+  .closed-hours-copy h2 { font-size: 15.5px; }
+  .closed-hours-copy p { font-size: 13px; }
+}
+
+/* Auto-calculated smart product badges */
+.tags i.smart-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-style: normal;
+  font-weight: 800;
+}
+.tags i.smart-badge svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.tags i.smart-badge-ordered {
+  background: rgba(205, 145, 77, 0.16);
+  color: #935b19;
+  border: 1px solid rgba(205, 145, 77, 0.35);
+}
+.tags i.smart-badge-viewed {
+  background: rgba(24, 100, 98, 0.12);
+  color: var(--brand, #186462);
+  border: 1px solid rgba(24, 100, 98, 0.24);
+}
+.tags i.smart-badge-new {
+  background: rgba(22, 138, 92, 0.12);
+  color: #126a46;
+  border: 1px solid rgba(22, 138, 92, 0.26);
+}
+[data-theme="dark"] .tags i.smart-badge-ordered {
+  background: rgba(234, 194, 143, 0.16);
+  color: #f4cf9e;
+  border-color: rgba(234, 194, 143, 0.32);
+}
+[data-theme="dark"] .tags i.smart-badge-viewed {
+  background: rgba(82, 196, 190, 0.16);
+  color: #9be4df;
+  border-color: rgba(82, 196, 190, 0.3);
+}
+[data-theme="dark"] .tags i.smart-badge-new {
+  background: rgba(74, 210, 149, 0.15);
+  color: #8ee8be;
+  border-color: rgba(74, 210, 149, 0.3);
+}
+
+.dev-portfolio-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background .18s ease, transform .18s ease;
+}
+.dev-portfolio-cta:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+.dev-portfolio-cta svg { width: 14px; height: 14px; }

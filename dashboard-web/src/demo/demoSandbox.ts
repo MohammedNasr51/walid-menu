@@ -46,6 +46,7 @@ type DemoBranding = {
   cardStyle: "soft" | "rounded" | "minimal";
   layout: "grid" | "list";
   showProductImages: boolean;
+  showSmartBadges: boolean;
   footer: {
     tagline: LocalizedText;
     note: LocalizedText;
@@ -77,6 +78,16 @@ type DemoState = {
   orderingSettings: {
     orderingWhatsapp: string;
     socialLinks: { facebook: string; instagram: string; tiktok: string; whatsapp: string };
+    workingHours: {
+      enabled: boolean;
+      timezone: string;
+      openTime: string;
+      closeTime: string;
+      days: number[];
+      bannerTitle?: LocalizedText;
+      bannerMessage?: LocalizedText;
+      cartMessage?: LocalizedText;
+    };
   };
   roles: CustomRole[];
   staff: StaffUser[];
@@ -171,6 +182,7 @@ function defaultBrandingData(): DemoBranding {
     cardStyle: "soft",
     layout: "grid",
     showProductImages: true,
+    showSmartBadges: true,
     footer: {
       tagline: { ar: "حلويات ومخبوزات طازجة يومياً", en: "Fresh sweets & pastries crafted daily" },
       note: { ar: "وضع عرض تجريبي تفاعلي للوحة التحكم", en: "Interactive demo sandbox mode" },
@@ -668,6 +680,16 @@ function createInitialDemoState(): DemoState {
         tiktok: "",
         whatsapp: "https://wa.me/201280001553",
       },
+      workingHours: {
+        enabled: true,
+        timezone: "Africa/Cairo",
+        openTime: "09:00",
+        closeTime: "23:00",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        bannerTitle: { ar: "", en: "" },
+        bannerMessage: { ar: "", en: "" },
+        cartMessage: { ar: "", en: "" },
+      },
     },
     roles,
     staff,
@@ -997,8 +1019,14 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
     state.orderingSettings = {
       orderingWhatsapp: body.orderingWhatsapp ?? state.orderingSettings.orderingWhatsapp,
       socialLinks: body.socialLinks ? { ...state.orderingSettings.socialLinks, ...body.socialLinks } : state.orderingSettings.socialLinks,
+      workingHours: body.workingHours ? { ...state.orderingSettings.workingHours, ...body.workingHours } : state.orderingSettings.workingHours,
     };
-    pushDemoAudit(state, "update", "ordering_settings", "Updated WhatsApp ordering number and social links");
+    pushDemoAudit(
+      state,
+      "update",
+      "ordering_settings",
+      body.workingHours ? "Updated working hours" : "Updated WhatsApp ordering number and social links",
+    );
     return state.orderingSettings as T;
   }
 

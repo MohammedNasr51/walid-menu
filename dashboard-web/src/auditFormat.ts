@@ -37,6 +37,7 @@ const FIELD_LABELS: Record<string, string> = {
   extraGroups: "الإضافات",
   orderingWhatsapp: "رقم واتساب الطلبات",
   socialLinks: "روابط التواصل",
+  workingHours: "مواعيد عمل الكافيه",
   email: "البريد الإلكتروني",
   role: "الصلاحية",
   roleName: "الدور الوظيفي",
@@ -58,6 +59,7 @@ const FIELD_LABELS: Record<string, string> = {
   cardStyle: "شكل البطاقات",
   layout: "طريقة العرض",
   showProductImages: "عرض صور المنتجات",
+  showSmartBadges: "الشارات التلقائية للمنتجات",
   footer: "إعدادات التذييل",
   version: "الإصدار",
   deletedAt: "حالة الحذف",
@@ -180,6 +182,16 @@ function formatSocialLinks(value: unknown): string {
   return activePlatforms.length ? activePlatforms.join("، ") : "بدون روابط";
 }
 
+function formatWorkingHoursValue(value: unknown): string {
+  if (!value || typeof value !== "object") return "—";
+  const obj = value as Record<string, unknown>;
+  if (obj.enabled === false) return "غير مفعّلة (مفتوح دائمًا)";
+  const open = typeof obj.openTime === "string" ? obj.openTime : "";
+  const close = typeof obj.closeTime === "string" ? obj.closeTime : "";
+  const daysCount = Array.isArray(obj.days) ? obj.days.length : 0;
+  return `مفعّلة (${open} – ${close}، ${daysCount} أيام)`;
+}
+
 export function formatAuditFieldLabel(key: string): string {
   return FIELD_LABELS[key] || key;
 }
@@ -193,6 +205,7 @@ export function formatAuditValue(key: string, value: unknown): string {
   if (key === "discount") return formatDiscount(value);
   if (key === "variantGroups" || key === "extraGroups") return formatOptionGroups(value);
   if (key === "socialLinks") return formatSocialLinks(value);
+  if (key === "workingHours") return formatWorkingHoursValue(value);
   if (key === "permissions") return formatPermissionsValue(value);
   if (key === "footer") return formatFooterValue(value);
 

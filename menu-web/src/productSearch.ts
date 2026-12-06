@@ -1,4 +1,4 @@
-import type { Language, Product } from "./types";
+import type { Language, Product, SmartBadgeKey } from "./types";
 
 export type ProductSort = "default" | "price-asc" | "price-desc" | "featured" | "name-asc";
 export type ProductUnitFilter = "all" | "piece" | "kg";
@@ -7,6 +7,7 @@ export type ProductFilterOptions = {
   availableOnly?: boolean;
   discountedOnly?: boolean;
   featuredOnly?: boolean;
+  smartBadge?: SmartBadgeKey | "all";
   salesUnit?: ProductUnitFilter;
   sortBy?: ProductSort;
   language?: Language;
@@ -35,6 +36,9 @@ export function filterProducts(
     if (options?.availableOnly && !product.available) return false;
     if (options?.discountedOnly && !hasProductDiscount(product)) return false;
     if (options?.featuredOnly && !product.featured) return false;
+    if (options?.smartBadge && options.smartBadge !== "all") {
+      if (!product.smartBadges?.includes(options.smartBadge)) return false;
+    }
     if (options?.salesUnit && options.salesUnit !== "all") {
       const unit = product.salesUnit === "kg" ? "kg" : "piece";
       if (unit !== options.salesUnit) return false;

@@ -1,5 +1,5 @@
-import { FaFacebookF, FaGithub, FaInstagram, FaLinkedinIn, FaTiktok, FaWhatsapp } from "react-icons/fa6";
-import { LuCodeXml, LuMail, LuShare2 } from "react-icons/lu";
+import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
+import { LuCodeXml, LuGlobe, LuShare2 } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, MenuData, Translate } from "../types";
 
@@ -7,9 +7,7 @@ const DEVELOPER = {
   nameAr: "محمد نصر الخريبي",
   nameEn: "Mohamed Nasr El Khoreby",
   whatsappDigits: "201228162851",
-  linkedin: "https://www.linkedin.com/in/mnasr2002/",
-  github: "https://github.com/MohammedNasr51",
-  email: "mnasr0868@gmail.com",
+  portfolio: "https://mohamed-nasr-front-end.vercel.app/",
 };
 
 const safeHref = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "");
@@ -101,29 +99,14 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
             <span>{ar ? "تواصل" : "WhatsApp"}</span>
           </a>
           <a
-            className="dev-icon-link"
-            href={DEVELOPER.linkedin}
+            className="dev-portfolio-cta"
+            href={DEVELOPER.portfolio}
             target="_blank"
             rel="noreferrer noopener"
-            aria-label="LinkedIn"
+            aria-label={ar ? "معرض الأعمال" : "Portfolio"}
           >
-            <FaLinkedinIn aria-hidden="true" />
-          </a>
-          <a
-            className="dev-icon-link"
-            href={DEVELOPER.github}
-            target="_blank"
-            rel="noreferrer noopener"
-            aria-label="GitHub"
-          >
-            <FaGithub aria-hidden="true" />
-          </a>
-          <a
-            className="dev-icon-link"
-            href={`mailto:${DEVELOPER.email}`}
-            aria-label="Email"
-          >
-            <LuMail aria-hidden="true" />
+            <LuGlobe aria-hidden="true" />
+            <span>{ar ? "معرض الأعمال" : "Portfolio"}</span>
           </a>
         </div>
       </div>

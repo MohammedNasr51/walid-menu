@@ -52,9 +52,10 @@ describe("menu footer", () => {
     );
     expect(arHtml).toContain("محمد نصر الخريبي");
     expect(arHtml).toContain("https://wa.me/201228162851");
-    expect(arHtml).toContain("https://www.linkedin.com/in/mnasr2002/");
-    expect(arHtml).toContain("https://github.com/MohammedNasr51");
-    expect(arHtml).toContain("mailto:mnasr0868@gmail.com");
+    expect(arHtml).toContain("https://mohamed-nasr-front-end.vercel.app/");
+    expect(arHtml).not.toContain("linkedin.com");
+    expect(arHtml).not.toContain("github.com");
+    expect(arHtml).not.toContain("mailto:");
 
     const enHtml = renderToStaticMarkup(
       <Footer data={baseData} language="en" t={(v) => v?.en || ""} />,

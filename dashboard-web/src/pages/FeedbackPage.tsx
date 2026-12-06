@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LuMinus as Minus, LuPhone as Phone, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuUser as UserIcon } from "react-icons/lu";
+import { FaWhatsapp } from "react-icons/fa6";
+import { LuMinus as Minus, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuUser as UserIcon } from "react-icons/lu";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
@@ -26,6 +27,13 @@ const RATING_COLORS = {
   same: "#cd914d",
   worse: "#c93b44",
 } as const;
+
+function buildFeedbackWhatsappUrl(rawPhone: string): string {
+  let digits = rawPhone.replace(/[^\d]/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (/^01[0125]\d{8}$/.test(digits)) digits = `2${digits}`;
+  return digits ? `https://wa.me/${digits}` : "#";
+}
 
 export function FeedbackPage() {
   const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
@@ -207,10 +215,13 @@ export function FeedbackPage() {
                       {item.contactPhone && (
                         <a
                           className="feedback-contact-chip phone"
-                          href={`tel:${item.contactPhone.replace(/\s+/g, "")}`}
+                          href={buildFeedbackWhatsappUrl(item.contactPhone)}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          title="مراسلة عبر واتساب"
                           dir="ltr"
                         >
-                          <Phone aria-hidden="true" /> {item.contactPhone}
+                          <FaWhatsapp aria-hidden="true" /> {item.contactPhone}
                         </a>
                       )}
                     </div>

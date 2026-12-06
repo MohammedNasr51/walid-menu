@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuCheck as Check,
+  LuClock as Clock,
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
@@ -21,11 +22,13 @@ import { ProductCard } from "./components/ProductCard";
 import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
-import type { Language, MenuData, Offer, Product, Theme } from "./types";
+import type { Language, MenuData, Offer, Product, SmartBadgeKey, Theme } from "./types";
 import { findProductByParam, getProductSlug, getTenantSlug, localize } from "./utils";
 import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
+import { applyDynamicSeo } from "./seo";
+import { evaluateWorkingHours, getClosedCopy } from "./workingHours";
 
 const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
 const FeedbackSection = lazy(() => import("./components/FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
@@ -98,6 +101,7 @@ export function App() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [discountedOnly, setDiscountedOnly] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
+  const [smartBadgeFilter, setSmartBadgeFilter] = useState<SmartBadgeKey | "all">("all");
   const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
   const [sortBy, setSortBy] = useState<ProductSort>("default");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
@@ -107,6 +111,7 @@ export function App() {
   const [cartMounted, setCartMounted] = useState(false);
   const [cartToast, setCartToast] = useState("");
   const [offerError, setOfferError] = useState("");
+  const [clockTick, setClockTick] = useState(() => Date.now());
   const menuViewRecorded = useRef(false);
   const deepLinkApplied = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
@@ -196,6 +201,11 @@ export function App() {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
   }, []);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockTick(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const showCartToast = (message: string) => {
     setCartToast(message);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -246,8 +256,27 @@ export function App() {
   };
 
   const selectedCategory = menuQuery.data?.categories.find((category) => category._id === selectedCategoryId);
+
+  useEffect(() => {
+    if (!menuQuery.data) return;
+    applyDynamicSeo({
+      data: menuQuery.data,
+      language,
+      selectedCategory,
+      selectedProduct,
+    });
+  }, [menuQuery.data, language, selectedCategory, selectedProduct]);
   const searching = Boolean(search.trim());
-  const hasAnyFilter = availableOnly || discountedOnly || featuredOnly || salesUnitFilter !== "all";
+  const hasAnyFilter = availableOnly || discountedOnly || featuredOnly || smartBadgeFilter !== "all" || salesUnitFilter !== "all";
+  const showSmartBadges = menuQuery.data?.branding.showSmartBadges !== false;
+  const availableSmartBadges = useMemo(() => {
+    const found = new Set<SmartBadgeKey>();
+    if (!showSmartBadges) return found;
+    for (const product of menuQuery.data?.products ?? []) {
+      for (const badge of product.smartBadges ?? []) found.add(badge);
+    }
+    return found;
+  }, [menuQuery.data, showSmartBadges]);
   const hasKgProducts = useMemo(
     () => (menuQuery.data?.products ?? []).some((product) => product.salesUnit === "kg"),
     [menuQuery.data],
@@ -258,16 +287,18 @@ export function App() {
         availableOnly,
         discountedOnly,
         featuredOnly,
+        smartBadge: showSmartBadges ? smartBadgeFilter : "all",
         salesUnit: salesUnitFilter,
         sortBy,
         language,
       }),
-    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, salesUnitFilter, sortBy, language],
+    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
   );
   const resetMenuFilters = () => {
     setAvailableOnly(false);
     setDiscountedOnly(false);
     setFeaturedOnly(false);
+    setSmartBadgeFilter("all");
     setSalesUnitFilter("all");
     setSortBy("default");
     setSearch("");
@@ -282,6 +313,8 @@ export function App() {
   );
 
   const data = menuQuery.data;
+  const workingHoursStatus = evaluateWorkingHours(data.tenant.workingHours, new Date(clockTick));
+  const closedCopy = !workingHoursStatus.isOpen ? getClosedCopy(workingHoursStatus, language) : null;
   const themeStyles = {
     "--brand": data.branding.primaryColor,
     "--gold": data.branding.secondaryColor,
@@ -300,6 +333,22 @@ export function App() {
     <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
       <Header branding={data.branding} language={language} t={t} theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
       <main className="shell">
+        {closedCopy && (
+          <section className="closed-hours-banner" role="status" aria-live="polite">
+            <div className="closed-hours-icon" aria-hidden="true">
+              <Clock />
+            </div>
+            <div className="closed-hours-copy">
+              <span className="closed-hours-badge">{closedCopy.badge}</span>
+              <h2>{closedCopy.headline}</h2>
+              <p>{closedCopy.body}</p>
+              <div className="closed-hours-meta">
+                <span><Clock aria-hidden="true" /> {closedCopy.hoursLabel}</span>
+                <span className="closed-hours-next">{closedCopy.nextOpenText}</span>
+              </div>
+            </div>
+          </section>
+        )}
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
             <ScrollReveal variant="scale">
@@ -348,7 +397,7 @@ export function App() {
                   type="button"
                   className={`menu-filter-chip ${!hasAnyFilter ? "active" : ""}`}
                   aria-pressed={!hasAnyFilter}
-                  onClick={() => { setAvailableOnly(false); setDiscountedOnly(false); setFeaturedOnly(false); setSalesUnitFilter("all"); }}
+                  onClick={() => { setAvailableOnly(false); setDiscountedOnly(false); setFeaturedOnly(false); setSmartBadgeFilter("all"); setSalesUnitFilter("all"); }}
                 >
                   {language === "ar" ? "الكل" : "All"}
                 </button>
@@ -376,6 +425,36 @@ export function App() {
                 >
                   {language === "ar" ? "مميز" : "Featured"}
                 </button>
+                {availableSmartBadges.has("most_ordered") && (
+                  <button
+                    type="button"
+                    className={`menu-filter-chip ${smartBadgeFilter === "most_ordered" ? "active" : ""}`}
+                    aria-pressed={smartBadgeFilter === "most_ordered"}
+                    onClick={() => setSmartBadgeFilter((cur) => (cur === "most_ordered" ? "all" : "most_ordered"))}
+                  >
+                    {language === "ar" ? "الأكثر طلبًا" : "Most ordered"}
+                  </button>
+                )}
+                {availableSmartBadges.has("most_viewed") && (
+                  <button
+                    type="button"
+                    className={`menu-filter-chip ${smartBadgeFilter === "most_viewed" ? "active" : ""}`}
+                    aria-pressed={smartBadgeFilter === "most_viewed"}
+                    onClick={() => setSmartBadgeFilter((cur) => (cur === "most_viewed" ? "all" : "most_viewed"))}
+                  >
+                    {language === "ar" ? "الأكثر مشاهدة" : "Most viewed"}
+                  </button>
+                )}
+                {availableSmartBadges.has("new") && (
+                  <button
+                    type="button"
+                    className={`menu-filter-chip ${smartBadgeFilter === "new" ? "active" : ""}`}
+                    aria-pressed={smartBadgeFilter === "new"}
+                    onClick={() => setSmartBadgeFilter((cur) => (cur === "new" ? "all" : "new"))}
+                  >
+                    {language === "ar" ? "جديد" : "New"}
+                  </button>
+                )}
                 {hasKgProducts && (
                   <button
                     type="button"
@@ -404,7 +483,7 @@ export function App() {
               </label>
             </div>
             {visibleProducts.length ? (
-              <div className="product-grid" key={searching ? "search" : selectedCategoryId}>{visibleProducts.map((product, index) => <ProductCard key={product._id} product={product} index={index} language={language} t={t} categoryName={searching ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined} showImage={data.branding.showProductImages} onOpen={() => openProduct(product)} />)}</div>
+              <div className="product-grid" key={searching ? "search" : selectedCategoryId}>{visibleProducts.map((product, index) => <ProductCard key={product._id} product={product} index={index} language={language} t={t} categoryName={searching ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined} showImage={data.branding.showProductImages} showSmartBadges={showSmartBadges} onOpen={() => openProduct(product)} />)}</div>
             ) : (
               <div className="empty-state">
                 <Search />
@@ -456,7 +535,7 @@ export function App() {
       {!selectedProduct && <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}><ShoppingBag /><span>{cart.length}</span></button>}
       {cartMounted && (
         <Suspense fallback={null}>
-          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
+          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} workingHoursStatus={workingHoursStatus} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />

@@ -70,6 +70,7 @@ const brandingUpdateSchema = z.object({
   cardStyle: z.enum(["soft", "rounded", "minimal"]).optional(),
   layout: z.enum(["grid", "list"]).optional(),
   showProductImages: z.boolean().optional(),
+  showSmartBadges: z.boolean().optional(),
   footer: footerUpdateSchema.optional(),
 });
 

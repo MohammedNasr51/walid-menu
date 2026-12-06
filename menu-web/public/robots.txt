@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://walid-menu.vercel.app/sitemap.xml
+Sitemap: https://walid-menu.mohamednasr.deno.net/api/public/waleed-eltantawy/sitemap.xml
+

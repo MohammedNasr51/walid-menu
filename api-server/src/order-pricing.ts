@@ -217,9 +217,7 @@ export function generateOrderReference(now = new Date()): string {
   return `ORD-${year}${month}${day}-${suffix}`;
 }
 
-function pickLocalized(text: LocalizedText, locale: OrderLocale): string {
-  const preferred = text[locale]?.trim();
-  if (preferred) return preferred;
+function pickArabicFirst(text: LocalizedText): string {
   return text.ar?.trim() || text.en?.trim() || "";
 }
 
@@ -227,12 +225,8 @@ function formatMoneyAmount(amount: number): string {
   return Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
 }
 
-function formatQuantityWithUnit(quantity: number, salesUnit: SalesUnit, locale: OrderLocale): string {
-  if (locale === "ar") {
-    return salesUnit === "kg" ? `${quantity} كجم` : `${quantity} قطعة`;
-  }
-  if (salesUnit === "kg") return `${quantity} kg`;
-  return quantity === 1 ? "1 piece" : `${quantity} pieces`;
+function formatArabicQuantityWithUnit(quantity: number, salesUnit: SalesUnit): string {
+  return salesUnit === "kg" ? `${quantity} كجم` : `${quantity} قطعة`;
 }
 
 export function buildWhatsappMessage(params: {
@@ -241,47 +235,69 @@ export function buildWhatsappMessage(params: {
   items: OrderItemSnapshot[];
   total: number;
 }): string {
-  const { reference, locale, items, total } = params;
-  const currency = locale === "ar" ? "ج.م" : "EGP";
+  const { reference, items, total } = params;
+  const currency = "ج.م";
+  const divider = "━━━━━━━━━━━━━━━";
   const lines: string[] = [];
 
-  lines.push(
-    locale === "ar"
-      ? `طلب جديد - رقم الطلب: ${reference}`
-      : `New order - Ref: ${reference}`,
-  );
+  lines.push("🛍️ *طلب جديد*");
+  lines.push(`رقم الطلب: *${reference}*`);
+  lines.push(divider);
+  lines.push("📋 *تفاصيل الطلب:*");
+  lines.push("");
+
+  let totalDiscount = 0;
 
   items.forEach((item, index) => {
-    const itemName = pickLocalized(item.name, locale);
-    const qtyLabel = formatQuantityWithUnit(item.quantity, item.salesUnit, locale);
-    lines.push(`${index + 1}. ${itemName} (${qtyLabel}) - ${formatMoneyAmount(item.lineTotal)} ${currency}`);
+    const itemName = pickArabicFirst(item.name);
+    const qtyLabel = formatArabicQuantityWithUnit(item.quantity, item.salesUnit);
+    const offerName = item.offerTitle ? pickArabicFirst(item.offerTitle) : "";
+    const titleSuffix = offerName ? ` _(عرض: ${offerName})_` : "";
+
+    lines.push(`${index + 1}. *${itemName}*${titleSuffix}`);
+    lines.push(`   • الكمية: ${qtyLabel}`);
 
     if (item.choices.length > 0) {
       const formattedChoices = item.choices
         .map((choice) => {
-          const groupLabel = pickLocalized(choice.groupName, locale);
-          const choiceLabel = pickLocalized(choice.choiceName, locale);
+          const groupLabel = pickArabicFirst(choice.groupName);
+          const choiceLabel = pickArabicFirst(choice.choiceName);
           return groupLabel ? `${groupLabel}: ${choiceLabel}` : choiceLabel;
         })
-        .join(locale === "ar" ? "، " : ", ");
-      lines.push(locale === "ar" ? `   الاختيارات: ${formattedChoices}` : `   Options: ${formattedChoices}`);
+        .join("، ");
+      lines.push(`   • الاختيارات: ${formattedChoices}`);
     }
 
     if (item.note) {
-      lines.push(locale === "ar" ? `   ملاحظة: ${item.note}` : `   Note: ${item.note}`);
+      lines.push(`   • ملاحظة: ${item.note}`);
+    }
+
+    const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
+      ? roundMoney(item.discountAmount)
+      : 0;
+    totalDiscount = roundMoney(totalDiscount + discountAmt);
+
+    if (discountAmt > 0) {
+      lines.push(`   • السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`);
+    } else {
+      lines.push(`   • السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}*`);
+    }
+
+    if (index < items.length - 1) {
+      lines.push("");
     }
   });
 
-  lines.push(
-    locale === "ar"
-      ? `الإجمالي: ${formatMoneyAmount(total)} ${currency}`
-      : `Total: ${formatMoneyAmount(total)} ${currency}`,
-  );
-  lines.push(
-    locale === "ar"
-      ? "من فضلك أرسل الاسم ورقم الهاتف وعنوان التوصيل هنا لتأكيد الطلب."
-      : "Please reply with your name, phone number, and delivery address to confirm your order.",
-  );
+  lines.push(divider);
+  if (totalDiscount > 0) {
+    lines.push(`🏷️ إجمالي الخصم: ${formatMoneyAmount(totalDiscount)} ${currency}`);
+  }
+  lines.push(`💰 *الإجمالي المطلوب: ${formatMoneyAmount(total)} ${currency}*`);
+  lines.push(divider);
+  lines.push("📍 *بيانات التوصيل (يرجى استكمالها):*");
+  lines.push("• الاسم: ");
+  lines.push("• رقم الهاتف: ");
+  lines.push("• العنوان بالتفصيل: ");
 
   return lines.join("\n");
 }

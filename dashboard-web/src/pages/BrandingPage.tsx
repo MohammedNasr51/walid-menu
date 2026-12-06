@@ -34,6 +34,7 @@ type Branding = {
   cardStyle: "soft" | "rounded" | "minimal";
   layout: "grid" | "list";
   showProductImages: boolean;
+  showSmartBadges: boolean;
   footer: FooterSettings;
 };
 
@@ -59,6 +60,7 @@ const defaultBranding: Branding = {
   cardStyle: "soft",
   layout: "grid",
   showProductImages: true,
+  showSmartBadges: true,
   footer: defaultFooter,
 };
 
@@ -227,6 +229,17 @@ export function BrandingPage({ user }: { user?: User }) {
             <label>English font<select value={branding.englishFont} onChange={(event) => update("englishFont", event.target.value)}><option value="Inter">Inter</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option></select></label>
           </div>
           <label className="check-field identity-check"><input type="checkbox" checked={branding.showProductImages} onChange={(event) => update("showProductImages", event.target.checked)} /> عرض صور المنتجات</label>
+          <label className="check-field identity-check">
+            <input
+              type="checkbox"
+              checked={branding.showSmartBadges}
+              onChange={(event) => update("showSmartBadges", event.target.checked)}
+            />
+            إظهار الشارات التلقائية للمنتجات (جديد · الأكثر طلبًا · الأكثر مشاهدة)
+          </label>
+          <small style={{ color: "#5f7470", marginTop: "-6px", display: "block", fontSize: "12px", lineHeight: 1.6 }}>
+            تُحسب هذه الشارات تلقائيًا من الطلبات والمشاهدات الحقيقية وتاريخ الإضافة. يمكنك إلغاء تفعيلها لإخفائها ومنح جميع المنتجات فرصة بيع متساوية.
+          </small>
 
           <h3>إعدادات تذييل الصفحة (Footer)</h3>
           <div className="identity-footer-note">

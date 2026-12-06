@@ -122,6 +122,7 @@ export const ENTITY_AUDIT_FIELDS: Record<string, readonly string[]> = {
     "cardStyle",
     "layout",
     "showProductImages",
+    "showSmartBadges",
     "footer",
   ],
   category: ["name", "description", "sortOrder", "visible", "deletedAt"],

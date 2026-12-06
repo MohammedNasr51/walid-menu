@@ -175,6 +175,17 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
     const unauth = await request(app).get("/api/dashboard/ordering-settings");
     expect(unauth.status).toBe(401);
 
+    const defaultWorkingHours = {
+      enabled: false,
+      timezone: "Africa/Cairo",
+      openTime: "09:00",
+      closeTime: "23:00",
+      days: [0, 1, 2, 3, 4, 5, 6],
+      bannerTitle: { ar: "", en: "" },
+      bannerMessage: { ar: "", en: "" },
+      cartMessage: { ar: "", en: "" },
+    };
+
     const ownerRes = await request(app)
       .get("/api/dashboard/ordering-settings")
       .set("Cookie", ownerCookie);
@@ -182,6 +193,7 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
     expect(ownerRes.body).toEqual({
       orderingWhatsapp: "201280001553",
       socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
+      workingHours: defaultWorkingHours,
     });
 
     const editorRes = await request(app)
@@ -191,6 +203,7 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
     expect(editorRes.body).toEqual({
       orderingWhatsapp: "201280001553",
       socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
+      workingHours: defaultWorkingHours,
     });
   });
 
@@ -204,6 +217,16 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
     expect(response.body).toEqual({
       orderingWhatsapp: "201001234567",
       socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
+      workingHours: {
+        enabled: false,
+        timezone: "Africa/Cairo",
+        openTime: "09:00",
+        closeTime: "23:00",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        bannerTitle: { ar: "", en: "" },
+        bannerMessage: { ar: "", en: "" },
+        cartMessage: { ar: "", en: "" },
+      },
     });
     expect(tenantDoc.orderingWhatsapp).toBe("201001234567");
     expect(Tenant.findOneAndUpdate).toHaveBeenCalledWith(

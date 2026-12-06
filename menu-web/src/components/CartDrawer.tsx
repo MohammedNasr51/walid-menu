@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
+  LuClock as Clock,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
   LuTrash2 as Trash2,
@@ -21,6 +22,7 @@ import {
 } from "../cart";
 import type { Language, Offer, Product, Translate } from "../types";
 import { formatMoney, getTenantSlug } from "../utils";
+import { getClosedCopy, type WorkingHoursStatus } from "../workingHours";
 import { QuantityStepper } from "./QuantityStepper";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
@@ -28,13 +30,16 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
-  whatsapp?: string; onChange: (lines: CartLine[]) => void; onClose: () => void; onCheckoutClick?: () => void;
+  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus;
+  onChange: (lines: CartLine[]) => void; onClose: () => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, onChange, onClose, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, onChange, onClose, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const ar = language === "ar";
+  const isClosed = Boolean(workingHoursStatus && !workingHoursStatus.isOpen);
+  const closedCopy = isClosed && workingHoursStatus ? getClosedCopy(workingHoursStatus, language) : null;
   const change = (next: CartLine[]) => { onChange(next); setError(""); };
   const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
   const validLineIds = new Set(validLines.map((line) => line.id));
@@ -49,7 +54,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   }, [open, onClose]);
 
   async function checkout() {
-    if (pending || !whatsapp || !validLines.length || issues.length) return;
+    if (pending || isClosed || !whatsapp || !validLines.length || issues.length) return;
     onCheckoutClick?.();
     setPending(true);
     setError("");
@@ -178,10 +183,29 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         </article>;
       })}</div>
       <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
-        {!whatsapp && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
+        {closedCopy && (
+          <div className="cart-closed-notice" role="status">
+            <div className="cart-closed-head">
+              <span className="cart-closed-icon" aria-hidden="true"><Clock /></span>
+              <strong>{closedCopy.cartHeadline}</strong>
+            </div>
+            <p>{closedCopy.cartBody}</p>
+            <div className="cart-closed-pills">
+              <span><Clock aria-hidden="true" /> {closedCopy.hoursLabel}</span>
+              <span className="cart-closed-next">{closedCopy.nextOpenText}</span>
+            </div>
+          </div>
+        )}
+        {!whatsapp && !isClosed && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
         {error && <div role="alert" className="cart-error"><AlertTriangle aria-hidden="true" /><span>{error}</span></div>}
-        <button className="order-add" disabled={pending || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</button>
-        <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>
+        <button className={`order-add${isClosed ? " order-add-closed" : ""}`} disabled={pending || isClosed || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}>
+          {isClosed && closedCopy ? (
+            <><Clock aria-hidden="true" />{closedCopy.ctaLabel}</>
+          ) : (
+            <><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</>
+          )}
+        </button>
+        {!isClosed && <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>}
       </div>
     </aside>
   </div>;
