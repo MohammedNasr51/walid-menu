@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { LuCircleCheck as CircleCheck, LuMinus as Minus, LuSend as Send, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp } from "react-icons/lu";
 import { submitFeedback, type FeedbackRating } from "../insights";
 import type { Language } from "../types";
@@ -40,8 +41,11 @@ export function FeedbackSection({ language }: { language: Language }) {
         phone: trimmedPhone,
       });
       setSubmitted(true);
+      toast.success(ar ? "شكرًا لك! تم إرسال رأيك بنجاح." : "Thank you! Your feedback has been sent.");
     } catch {
-      setError(ar ? "تعذر إرسال رأيك. حاول مرة أخرى." : "Could not send your feedback. Please try again.");
+      const msg = ar ? "تعذر إرسال رأيك. حاول مرة أخرى." : "Could not send your feedback. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { Router } from "express";
 import { asyncHandler } from "../middleware/async-handler.ts";
+import { buildMenuVersionKey, getCachedMenu, setCachedMenu } from "../menu-cache.ts";
 import { AnalyticsBucket, Branding, Category, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
@@ -76,7 +77,7 @@ publicRouter.get("/:slug/offers", asyncHandler(async (request, response) => {
     Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
   ]);
 
-  response.set("Cache-Control", "public,max-age=60,stale-while-revalidate=300").json({
+  response.set("Cache-Control", "public, max-age=0, must-revalidate").json({
     offers: serializeActivePublicOffers(rawOffers as any[], products as any[]),
   });
 }));
@@ -85,12 +86,25 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
   if (!tenant) return void response.status(404).json({ message: "Restaurant not found" });
 
-  const [branding, categories, products, locations, publication, rawOffers] = await Promise.all([
+  const tenantKey = String(tenant._id);
+  const publication = await MenuPublication.findOne({ tenantId: tenant._id }).lean();
+  const versionKey = buildMenuVersionKey(publication as Record<string, unknown> | null);
+  const cached = getCachedMenu(tenantKey, versionKey);
+
+  if (cached) {
+    response.set("Cache-Control", "public, max-age=0, must-revalidate");
+    response.set("ETag", cached.etag);
+    if (request.headers["if-none-match"] === cached.etag) {
+      return void response.status(304).end();
+    }
+    return void response.type("application/json").send(cached.serialized);
+  }
+
+  const [branding, categories, products, locations, rawOffers] = await Promise.all([
     Branding.findOne({ tenantId: tenant._id }).lean(),
     Category.find({ tenantId: tenant._id, visible: true, deletedAt: null }).sort("sortOrder").lean(),
     Product.find({ tenantId: tenant._id, deletedAt: null }).sort("sortOrder").lean(),
     Location.find({ tenantId: tenant._id, visible: true }).sort("sortOrder").lean(),
-    MenuPublication.findOne({ tenantId: tenant._id }).lean(),
     Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
   ]);
 
@@ -136,7 +150,8 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
 
   const serialized = JSON.stringify(payload);
   const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
-  response.set("Cache-Control", "public,max-age=60,stale-while-revalidate=300");
+  setCachedMenu(tenantKey, versionKey, serialized, etag);
+  response.set("Cache-Control", "public, max-age=0, must-revalidate");
   response.set("ETag", etag);
 
   if (request.headers["if-none-match"] === etag) {

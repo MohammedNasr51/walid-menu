@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuCheck as Check,
@@ -70,9 +71,13 @@ export function OrdersPage({ user }: { user?: User }) {
   const status = useMutation({
     mutationFn: ({ id, value }: { id: string; value: "confirmed" | "cancelled" }) =>
       apiRequest(`/dashboard/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: value }) }),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       setCancelOrder(null);
       queryClient.invalidateQueries({ queryKey: ["orders"] });
+      toast.success(variables.value === "confirmed" ? "تم تأكيد الطلب بنجاح" : "تم إلغاء الطلب");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر تحديث حالة الطلب. يرجى المحاولة مرة أخرى."));
     },
   });
 

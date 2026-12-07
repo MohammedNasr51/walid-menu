@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { recordAudit } from "../audit.ts";
+import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Order, Tenant } from "../models.ts";
@@ -193,6 +194,7 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     after: afterAudit,
   });
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.json({
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),

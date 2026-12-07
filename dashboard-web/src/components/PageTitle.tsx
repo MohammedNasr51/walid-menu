@@ -7,8 +7,15 @@ export function PageTitle({ eyebrow, title, action }: { eyebrow: string; title: 
 export function Skeleton() {
   return (
     <div className="dashboard-skeleton" role="status" aria-busy="true" aria-label="جارٍ التحميل...">
+      <div className="skeleton-page-head" aria-hidden="true">
+        <div className="skeleton-page-titles">
+          <div className="skeleton skeleton-title-eyebrow" />
+          <div className="skeleton skeleton-title-main" />
+        </div>
+        <div className="skeleton skeleton-title-btn" />
+      </div>
       <div className="skeleton-stat-row" aria-hidden="true">
-        {[1, 2, 3].map((item) => (
+        {[1, 2, 3, 4].map((item) => (
           <div className="skeleton-stat-card" key={item}>
             <div className="skeleton skeleton-icon-box" />
             <div className="skeleton skeleton-text-sm" />

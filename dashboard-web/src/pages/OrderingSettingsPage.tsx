@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
-  LuCircleCheck as CheckCircle2,
   LuClock as Clock,
   LuExternalLink as ExternalLink,
   LuMoonStar as MoonStar,
@@ -147,7 +147,9 @@ export function OrderingSettingsPage({ user }: { user: User }) {
     onSuccess: (settings) => {
       setNumber(settings.orderingWhatsapp);
       queryClient.setQueryData(["ordering-settings"], settings);
+      toast.success("تم حفظ رقم واتساب الطلبات بنجاح");
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ رقم واتساب الطلبات.")),
   });
 
   const saveWorkingHours = useMutation({
@@ -159,7 +161,9 @@ export function OrderingSettingsPage({ user }: { user: User }) {
     onSuccess: (settings) => {
       setWorkingHours(mergeWorkingHours(settings.workingHours));
       queryClient.setQueryData(["ordering-settings"], settings);
+      toast.success("تم حفظ مواعيد العمل والرسائل بنجاح");
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ مواعيد العمل.")),
   });
 
   const saveSocial = useMutation({
@@ -171,7 +175,9 @@ export function OrderingSettingsPage({ user }: { user: User }) {
     onSuccess: (settings) => {
       setSocial({ ...emptySocial, ...(settings.socialLinks ?? {}) });
       queryClient.setQueryData(["ordering-settings"], settings);
+      toast.success("تم حفظ روابط التواصل الاجتماعي بنجاح");
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ روابط التواصل الاجتماعي.")),
   });
 
   const [whatsappError, setWhatsappError] = useState("");
@@ -334,9 +340,6 @@ export function OrderingSettingsPage({ user }: { user: User }) {
               </div>
             )}
 
-            {saveWhatsapp.isSuccess && !displayedWhatsappError && (
-              <div className="status-message success"><CheckCircle2 aria-hidden="true" /><span>تم حفظ رقم واتساب بنجاح.</span></div>
-            )}
             {displayedWhatsappError && (
               <div className="status-message error" role="alert">
                 <AlertCircle aria-hidden="true" /><span>{displayedWhatsappError}</span>
@@ -445,9 +448,6 @@ export function OrderingSettingsPage({ user }: { user: User }) {
               </label>
             </div>
 
-            {saveSocial.isSuccess && !displayedSocialError && (
-              <div className="status-message success"><CheckCircle2 aria-hidden="true" /><span>تم حفظ روابط التواصل الاجتماعي بنجاح.</span></div>
-            )}
             {displayedSocialError && (
               <div className="status-message error" role="alert">
                 <AlertCircle aria-hidden="true" /><span>{displayedSocialError}</span>
@@ -690,9 +690,6 @@ export function OrderingSettingsPage({ user }: { user: User }) {
             </div>
           </div>
 
-          {saveWorkingHours.isSuccess && !displayedHoursError && (
-            <div className="status-message success"><CheckCircle2 aria-hidden="true" /><span>تم حفظ مواعيد العمل والرسائل بنجاح.</span></div>
-          )}
           {displayedHoursError && (
             <div className="status-message error" role="alert">
               <AlertCircle aria-hidden="true" /><span>{displayedHoursError}</span>

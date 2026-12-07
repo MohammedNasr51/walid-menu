@@ -38,7 +38,7 @@ svg {
     padding: 22px 14px;
     display: flex;
     flex-direction: column;
-    z-index: 10
+    z-index: 30
 }
 
 .brand {
@@ -139,9 +139,15 @@ svg {
 }
 
 .content>header {
-    height: 78px;
-    background: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+    height: 72px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border-bottom: 1px solid #e6ebe9;
+    box-shadow: 0 2px 12px rgba(16, 63, 62, 0.04);
     display: flex;
     align-items: center;
     padding: 0 34px;

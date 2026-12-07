@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { LuCopy as Copy, LuDownload as Download } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -26,7 +27,11 @@ export function QrPage() {
             <code>{query.data.url}</code>
             <button
               className="primary"
-              onClick={() => navigator.clipboard.writeText(query.data.url)}
+              onClick={() => {
+                navigator.clipboard.writeText(query.data.url)
+                  .then(() => toast.success("تم نسخ رابط المنيو"))
+                  .catch(() => toast.error("تعذر نسخ الرابط"));
+              }}
             >
               <Copy aria-hidden="true" /> نسخ الرابط
             </button>

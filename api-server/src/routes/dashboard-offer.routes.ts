@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { diffAuditFields, ENTITY_AUDIT_FIELDS, pickAuditFields, recordAudit } from "../audit.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
+import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Offer, Product } from "../models.ts";
@@ -217,6 +218,7 @@ dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncH
     after: pickAuditFields(plain, ENTITY_AUDIT_FIELDS.offer),
   });
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.status(201).json({ offer: priceOffer(plain, productsById) });
 }));
 
@@ -262,6 +264,7 @@ dashboardOfferRouter.patch("/offers/reorder", requirePermission("offers", "edit"
   );
   const productsById = await loadTenantProductsMap(user.tenantId, productIds);
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.json({
     offers: offers.map((offer: any) => priceOffer(offer, productsById)),
   });
@@ -304,6 +307,7 @@ dashboardOfferRouter.patch("/offers/:id/status", requirePermission("offers", "ed
     String(i.productId),
   );
   const productsById = await loadTenantProductsMap(user.tenantId, productIds);
+  await bumpMenuCacheVersion(user.tenantId);
   response.json({ offer: priceOffer(updated as any, productsById) });
 }));
 
@@ -421,6 +425,7 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
     after: diff.after,
   });
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.json({ offer: priceOffer(updated as any, productsById) });
 }));
 
@@ -454,5 +459,6 @@ dashboardOfferRouter.delete("/offers/:id", requirePermission("offers", "edit"), 
     after: null,
   });
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.status(204).end();
 }));

@@ -1,0 +1,83 @@
+import mongoose from "mongoose";
+import { MenuPublication } from "./models.ts";
+
+export const MENU_CACHE_TTL_MS = 5 * 60_000;
+const MAX_MENU_CACHE_ENTRIES = 200;
+
+type MenuCacheEntry = {
+  versionKey: string;
+  serialized: string;
+  etag: string;
+  cachedAt: number;
+};
+
+const menuCache = new Map<string, MenuCacheEntry>();
+
+export function buildMenuVersionKey(
+  publication: { version?: unknown; cacheVersion?: unknown; updatedAt?: unknown } | null | undefined,
+): string | null {
+  if (!publication) return null;
+  const version = Number(publication.version ?? 0);
+  const cacheVersion = Number(publication.cacheVersion ?? 0);
+  const updatedMs = publication.updatedAt
+    ? new Date(publication.updatedAt as string | number | Date).getTime()
+    : 0;
+  return `${version}:${cacheVersion}:${Number.isFinite(updatedMs) ? updatedMs : 0}`;
+}
+
+export function getCachedMenu(
+  tenantId: string,
+  versionKey: string | null,
+  now = Date.now(),
+): { serialized: string; etag: string } | null {
+  if (!versionKey) return null;
+  const entry = menuCache.get(tenantId);
+  if (!entry) return null;
+  if (entry.versionKey !== versionKey || now - entry.cachedAt >= MENU_CACHE_TTL_MS) {
+    menuCache.delete(tenantId);
+    return null;
+  }
+  return { serialized: entry.serialized, etag: entry.etag };
+}
+
+export function setCachedMenu(
+  tenantId: string,
+  versionKey: string | null,
+  serialized: string,
+  etag: string,
+  now = Date.now(),
+): void {
+  if (!versionKey) return;
+  if (!menuCache.has(tenantId) && menuCache.size >= MAX_MENU_CACHE_ENTRIES) {
+    const oldestKey = menuCache.keys().next().value;
+    if (oldestKey !== undefined) menuCache.delete(oldestKey);
+  }
+  menuCache.set(tenantId, { versionKey, serialized, etag, cachedAt: now });
+}
+
+export function invalidateMenuCache(tenantId: unknown): void {
+  if (!tenantId) return;
+  menuCache.delete(String(tenantId));
+}
+
+export function clearAllMenuCache(): void {
+  menuCache.clear();
+}
+
+export async function bumpMenuCacheVersion(tenantId: unknown): Promise<void> {
+  if (!tenantId) return;
+  invalidateMenuCache(tenantId);
+  if (mongoose.connection.readyState !== 1) return;
+  try {
+    await MenuPublication.updateOne(
+      { tenantId },
+      {
+        $inc: { cacheVersion: 1 },
+        $setOnInsert: { status: "published", version: 1, publishedAt: new Date() },
+      },
+      { upsert: true },
+    );
+  } catch {
+    /* Best-effort cross-isolate cache bump; never fail the dashboard write. */
+  }
+}

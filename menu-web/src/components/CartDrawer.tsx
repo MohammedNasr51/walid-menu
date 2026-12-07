@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
   LuClock as Clock,
@@ -30,11 +31,11 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
-  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus;
+  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; showProductImages?: boolean;
   onChange: (lines: CartLine[]) => void; onClose: () => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, onChange, onClose, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, onChange, onClose, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const ar = language === "ar";
@@ -67,7 +68,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
       if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
       window.location.assign(result.whatsappUrl);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : (ar ? "تعذر إرسال الطلب" : "Could not submit order"));
+      const message = reason instanceof Error ? reason.message : (ar ? "تعذر إرسال الطلب" : "Could not submit order");
+      setError(message);
+      toast.error(message);
     } finally { setPending(false); }
   }
 
@@ -86,7 +89,14 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           <ul className="cart-warning-list">
             {issues.map((issue, index) => <li key={index}>{issue}</li>)}
           </ul>
-          <button type="button" className="cart-warning-action" onClick={() => change(validLines)}>
+          <button
+            type="button"
+            className="cart-warning-action"
+            onClick={() => {
+              change(validLines);
+              toast.info(ar ? "تمت إزالة الأصناف غير المتاحة" : "Removed unavailable items");
+            }}
+          >
             <Trash2 aria-hidden="true" />
             <span>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</span>
           </button>
@@ -108,7 +118,14 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
               <div className="cart-line-info">
                 <div className="cart-line-title">
                   <strong>{offerTitle}</strong>
-                  <button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف العرض ${offerTitle}` : `Remove offer ${offerTitle}`}><Trash2 aria-hidden="true" /></button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      change(removeCartLine(lines, line.id));
+                      toast.info(ar ? `تم حذف العرض «${offerTitle}»` : `Removed offer "${offerTitle}"`);
+                    }}
+                    aria-label={ar ? `حذف العرض ${offerTitle}` : `Remove offer ${offerTitle}`}
+                  ><Trash2 aria-hidden="true" /></button>
                 </div>
                 <small className={`cart-offer-label${offerValid ? "" : " unavailable"}`}>
                   {offerValid ? offerBadge : (ar ? "لم يعد متاحًا" : "No longer available")}
@@ -161,7 +178,14 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             <article key={line.id} className="cart-line-unavailable">
               <div className="cart-line-title">
                 <strong>{fallbackName}</strong>
-                <button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف ${fallbackName}` : `Remove ${fallbackName}`}><Trash2 aria-hidden="true" /></button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    change(removeCartLine(lines, line.id));
+                    toast.info(ar ? `تم حذف «${fallbackName}»` : `Removed "${fallbackName}"`);
+                  }}
+                  aria-label={ar ? `حذف ${fallbackName}` : `Remove ${fallbackName}`}
+                ><Trash2 aria-hidden="true" /></button>
               </div>
               <small className="cart-offer-label unavailable">{ar ? "لم يعد متاحًا في المنيو" : "No longer available on the menu"}</small>
             </article>
@@ -171,8 +195,17 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         const groups = [...(product.variantGroups || []), ...(product.extraGroups || [])];
         return <article key={line.id}>
           <div className="cart-line-top">
-            <div className="cart-product-image">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
-            <div className="cart-line-info"><div className="cart-line-title"><strong>{t(product.name)}</strong><button type="button" onClick={() => change(removeCartLine(lines, line.id))} aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}><Trash2 aria-hidden="true" /></button></div>
+            {showProductImages && (
+              <div className="cart-product-image">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
+            )}
+            <div className="cart-line-info"><div className="cart-line-title"><strong>{t(product.name)}</strong><button
+              type="button"
+              onClick={() => {
+                change(removeCartLine(lines, line.id));
+                toast.info(ar ? `تم حذف «${t(product.name)}»` : `Removed "${t(product.name)}"`);
+              }}
+              aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}
+            ><Trash2 aria-hidden="true" /></button></div>
               {line.choices.length > 0 && <small>{line.choices.flatMap((choice) => choice.choiceIndexes.map((index) => t(groups[choice.groupIndex]?.choices[index]?.name))).filter(Boolean).join("، ")}</small>}
               <b>{formatMoney(cartLinePrice(line, product, offers), language)}</b>
             </div>
@@ -183,19 +216,6 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         </article>;
       })}</div>
       <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
-        {closedCopy && (
-          <div className="cart-closed-notice" role="status">
-            <div className="cart-closed-head">
-              <span className="cart-closed-icon" aria-hidden="true"><Clock /></span>
-              <strong>{closedCopy.cartHeadline}</strong>
-            </div>
-            <p>{closedCopy.cartBody}</p>
-            <div className="cart-closed-pills">
-              <span><Clock aria-hidden="true" /> {closedCopy.hoursLabel}</span>
-              <span className="cart-closed-next">{closedCopy.nextOpenText}</span>
-            </div>
-          </div>
-        )}
         {!whatsapp && !isClosed && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
         {error && <div role="alert" className="cart-error"><AlertTriangle aria-hidden="true" /><span>{error}</span></div>}
         <button className={`order-add${isClosed ? " order-add-closed" : ""}`} disabled={pending || isClosed || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}>

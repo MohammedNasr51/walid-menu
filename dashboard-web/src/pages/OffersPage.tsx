@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuArrowDown as ArrowDown,
   LuArrowUp as ArrowUp,
@@ -162,10 +163,16 @@ export function OffersPage({ user }: { user?: User }) {
             body: JSON.stringify(payload),
           }),
     onSuccess: () => {
+      const wasEditing = Boolean(editingId);
       queryClient.invalidateQueries({ queryKey: ["offers"] });
       resetForm();
+      toast.success(wasEditing ? "تم تحديث العرض بنجاح" : "تم إنشاء العرض بنجاح");
     },
-    onError: (err) => setFormError(friendlyError(err, "تعذر حفظ العرض. يرجى مراجعة البيانات والمحاولة مرة أخرى.")),
+    onError: (err) => {
+      const msg = friendlyError(err, "تعذر حفظ العرض. يرجى مراجعة البيانات والمحاولة مرة أخرى.");
+      setFormError(msg);
+      toast.error(msg);
+    },
   });
 
   const toggleStatus = useMutation({
@@ -174,7 +181,11 @@ export function OffersPage({ user }: { user?: User }) {
         method: "PATCH",
         body: JSON.stringify({ active: nextActive }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["offers"] }),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["offers"] });
+      toast.success(vars.nextActive ? "تم تفعيل العرض" : "تم إيقاف العرض");
+    },
+    onError: (err) => toast.error(friendlyError(err, "تعذر تحديث حالة العرض.")),
   });
 
   const reorderOffers = useMutation({
@@ -183,7 +194,11 @@ export function OffersPage({ user }: { user?: User }) {
         method: "PATCH",
         body: JSON.stringify({ orderedIds }),
       }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["offers"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["offers"] });
+      toast.success("تم حفظ ترتيب العروض");
+    },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ ترتيب العروض.")),
   });
 
   const deleteOffer = useMutation({
@@ -192,7 +207,9 @@ export function OffersPage({ user }: { user?: User }) {
       setDeleteTarget(null);
       if (editingId === deletedId) resetForm();
       queryClient.invalidateQueries({ queryKey: ["offers"] });
+      toast.success("تم حذف العرض بنجاح");
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حذف العرض.")),
   });
 
   const addDraftItem = () => {

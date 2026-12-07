@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
   LuCircleCheck as CheckCircle2,
@@ -90,8 +91,11 @@ export function ImageUploadField({
       lastSessionUploadRef.current = uploaded.url;
       onChange(uploaded.url);
       setJustUploaded(true);
+      toast.success("تم رفع الصورة بنجاح");
     } catch (reason) {
-      setError(friendlyError(reason, "تعذر رفع الصورة. يرجى المحاولة مرة أخرى."));
+      const msg = friendlyError(reason, "تعذر رفع الصورة. يرجى المحاولة مرة أخرى.");
+      setError(msg);
+      toast.error(msg);
     } finally {
       setUploadingState(false);
       if (inputRef.current) inputRef.current.value = "";

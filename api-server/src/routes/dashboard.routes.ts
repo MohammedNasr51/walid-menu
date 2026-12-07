@@ -13,6 +13,7 @@ import {
 import { env } from "../config.ts";
 import { buildDefaultBranding } from "../branding-defaults.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
+import { bumpMenuCacheVersion, invalidateMenuCache } from "../menu-cache.ts";
 import { slugifyProductName } from "../slug.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
@@ -196,6 +197,7 @@ dashboardRouter.patch("/branding", requirePermission("branding", "edit"), asyncH
     before: diff.before,
     after: diff.after,
   });
+  await bumpMenuCacheVersion(user.tenantId);
   response.json(branding);
 }));
 
@@ -269,6 +271,7 @@ for (const [path, config] of Object.entries(resources)) {
       before: null,
       after: pickAuditFields(plain, config.fields),
     });
+    await bumpMenuCacheVersion(user.tenantId);
     response.status(201).json(document);
   }));
 
@@ -317,6 +320,7 @@ for (const [path, config] of Object.entries(resources)) {
       before: diff.before,
       after: diff.after,
     });
+    await bumpMenuCacheVersion(user.tenantId);
     response.json(document);
   }));
 
@@ -361,6 +365,7 @@ for (const [path, config] of Object.entries(resources)) {
       before: diff.before ?? pickAuditFields(beforeDoc as any, config.fields),
       after: diff.after,
     });
+    await bumpMenuCacheVersion(user.tenantId);
     response.json(document);
   }));
 }
@@ -389,6 +394,7 @@ dashboardRouter.post("/products/:id/restore", requirePermission("products", "edi
     before: { deletedAt: (beforeDoc as any).deletedAt ?? null },
     after: { deletedAt: null },
   });
+  await bumpMenuCacheVersion(user.tenantId);
   response.json(restored);
 }));
 
@@ -415,6 +421,7 @@ dashboardRouter.post("/products/:id/duplicate", requirePermission("products", "e
     after: pickAuditFields(plain as any, ENTITY_AUDIT_FIELDS.product),
     metadata: { duplicatedFrom: String(source._id) },
   });
+  await bumpMenuCacheVersion(user.tenantId);
   response.status(201).json(created);
 }));
 
@@ -439,6 +446,7 @@ dashboardRouter.post("/publication/publish", requirePermission("overview", "edit
     before: beforeDoc ? { status: (beforeDoc as any).status, version: (beforeDoc as any).version } : null,
     after: publication ? { status: (publication as any).status, version: (publication as any).version } : null,
   });
+  invalidateMenuCache(user.tenantId);
   response.json(publication);
 }));
 

@@ -80,7 +80,7 @@ describe("cart presentation", () => {
     expect(html).toContain("لم يعد متاحًا");
   });
 
-  it("shows a polite excited notice and disables WhatsApp ordering outside working hours", () => {
+  it("disables WhatsApp ordering with closed label without rendering an inline cart banner", () => {
     const html = renderToStaticMarkup(
       <CartDrawer
         open
@@ -104,9 +104,9 @@ describe("cart presentation", () => {
         onClose={() => {}}
       />,
     );
-    expect(html).toContain("cart-closed-notice");
+    expect(html).not.toContain("cart-closed-notice");
     expect(html).toContain("نستقبل الطلبات فور الفتح");
-    expect(html).toContain("9:00 ص");
+    expect(html).toContain("order-add-closed");
     expect(html).toContain("disabled");
   });
 });

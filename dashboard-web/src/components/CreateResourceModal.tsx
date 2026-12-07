@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { LuCheck as Check, LuCircleAlert as AlertCircle, LuPlus as Plus, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
@@ -95,7 +96,11 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [type] });
       queryClient.invalidateQueries({ queryKey: ["overview"] });
+      toast.success(editing ? `تم تحديث ${resourceNames[type]} بنجاح` : `تمت إضافة ${resourceNames[type]} بنجاح`);
       onClose();
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, `تعذر حفظ ${resourceNames[type]}. يرجى المحاولة مرة أخرى.`));
     },
   });
 

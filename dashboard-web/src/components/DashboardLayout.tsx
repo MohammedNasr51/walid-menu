@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { IconType } from "react-icons";
 import { FaWhatsapp as MessageCircle } from "react-icons/fa6";
 import {
@@ -125,6 +126,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
               onClick={() => {
                 resetDemoData();
                 void queryClient.invalidateQueries();
+                toast.info("تمت إعادة ضبط البيانات التجريبية إلى الحالة الافتراضية");
               }}
             >
               <RotateCcw aria-hidden="true" /> إعادة ضبط البيانات

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
-  LuCircleCheck as CheckCircle2,
   LuInfo as Info,
   LuRotateCcw as RotateCcw,
   LuSparkles as Sparkles,
@@ -86,7 +86,6 @@ export function BrandingPage({ user }: { user?: User }) {
   const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [logoUploading, setLogoUploading] = useState(false);
   const [validationError, setValidationError] = useState("");
-  const [restoredNotice, setRestoredNotice] = useState("");
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
 
@@ -95,8 +94,11 @@ export function BrandingPage({ user }: { user?: User }) {
     onSuccess: (saved) => {
       const merged = mergeBranding(saved);
       setBranding(merged);
-      setRestoredNotice("");
       queryClient.setQueryData(["branding"], merged);
+      toast.success("تم حفظ إعدادات الهوية بنجاح");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر حفظ إعدادات الهوية. يرجى المحاولة مرة أخرى."));
     },
   });
 
@@ -110,19 +112,16 @@ export function BrandingPage({ user }: { user?: User }) {
   const update = <K extends keyof Branding>(key: K, value: Branding[K]) => {
     save.reset();
     setValidationError("");
-    setRestoredNotice("");
     setBranding((current) => ({ ...current, [key]: value }));
   };
   const updateText = (key: "businessName" | "slogan", language: keyof LocalizedText, value: string) => {
     save.reset();
     setValidationError("");
-    setRestoredNotice("");
     setBranding((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   };
   const updateFooterText = (key: "tagline" | "note", language: keyof LocalizedText, value: string) => {
     save.reset();
     setValidationError("");
-    setRestoredNotice("");
     setBranding((current) => ({
       ...current,
       footer: {
@@ -134,7 +133,6 @@ export function BrandingPage({ user }: { user?: User }) {
   const updateFooterFlag = (key: "showLogo" | "showShareButton", value: boolean) => {
     save.reset();
     setValidationError("");
-    setRestoredNotice("");
     setBranding((current) => ({
       ...current,
       footer: { ...current.footer, [key]: value },
@@ -153,7 +151,7 @@ export function BrandingPage({ user }: { user?: User }) {
     } finally {
       setRestoringDefaults(false);
       setConfirmResetOpen(false);
-      setRestoredNotice("تم استرجاع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط «حفظ التغييرات» لتطبيقها.");
+      toast.info("تم استرجاع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط «حفظ التغييرات» لتطبيقها.");
     }
   };
 
@@ -308,12 +306,6 @@ export function BrandingPage({ user }: { user?: User }) {
           </div>
         </fieldset>
 
-        {restoredNotice && (
-          <div className="status-message info" role="status">
-            <Info aria-hidden="true" /><span>{restoredNotice}</span>
-          </div>
-        )}
-        {save.isSuccess && <div className="status-message success"><CheckCircle2 /> تم حفظ إعدادات الهوية بنجاح.</div>}
         {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
 
         {canEdit ? (

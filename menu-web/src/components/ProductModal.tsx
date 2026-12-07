@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import {
   LuCheck as Check,
   LuChevronDown as ChevronDown,
@@ -20,13 +21,14 @@ import { isValidQuantity } from "../quantity";
 type Props = {
   product: Product;
   productSlug?: string;
+  showImage?: boolean;
   language: Language;
   t: Translate;
   onClose: () => void;
   onAdd: (line: CartLine) => void;
 };
 
-export function ProductModal({ product, productSlug, language, t, onClose, onAdd }: Props) {
+export function ProductModal({ product, productSlug, showImage = true, language, t, onClose, onAdd }: Props) {
   const variantGroups = product.variantGroups || [];
   const extraGroups = product.extraGroups || [];
   const groups = [...variantGroups, ...extraGroups];
@@ -53,6 +55,7 @@ export function ProductModal({ product, productSlug, language, t, onClose, onAdd
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl.toString());
         setSharedCopied(true);
+        toast.success(ar ? "تم نسخ رابط المنتج" : "Product link copied");
         window.setTimeout(() => setSharedCopied(false), 2200);
       }
     } catch {
@@ -127,7 +130,7 @@ export function ProductModal({ product, productSlug, language, t, onClose, onAdd
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
+      <div className={`modal${!showImage ? " modal-no-image" : ""}`} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
         <div className="modal-top-actions">
           <button
             type="button"
@@ -140,35 +143,45 @@ export function ProductModal({ product, productSlug, language, t, onClose, onAdd
           </button>
           <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
         </div>
-        <div className={`modal-art${product.image ? " has-photo" : ""}`}>
-          {product.image ? (
-            <>
-              <img
-                src={product.image}
-                alt={productTitle}
-                decoding="async"
-                fetchPriority="high"
-                onClick={() => setLightboxOpen(true)}
-              />
-              <button
-                type="button"
-                className="modal-zoom-btn"
-                onClick={() => setLightboxOpen(true)}
-                aria-label={ar ? "تكبير صورة المنتج" : "View full product photo"}
-              >
-                <Maximize2 aria-hidden="true" />
-                <span>{ar ? "عرض كاملة" : "Full photo"}</span>
-              </button>
-            </>
-          ) : (
-            <Sparkles aria-hidden="true" />
-          )}
-          {hasDiscount && discountPercent > 0 && (
-            <span className="modal-discount-badge">-{discountPercent}%</span>
-          )}
-          {!product.available && <span className="modal-unavailable">{text.unavailable}</span>}
-        </div>
+        {showImage && (
+          <div className={`modal-art${product.image ? " has-photo" : ""}`}>
+            {product.image ? (
+              <>
+                <img
+                  src={product.image}
+                  alt={productTitle}
+                  decoding="async"
+                  fetchPriority="high"
+                  onClick={() => setLightboxOpen(true)}
+                />
+                <button
+                  type="button"
+                  className="modal-zoom-btn"
+                  onClick={() => setLightboxOpen(true)}
+                  aria-label={ar ? "تكبير صورة المنتج" : "View full product photo"}
+                >
+                  <Maximize2 aria-hidden="true" />
+                  <span>{ar ? "عرض كاملة" : "Full photo"}</span>
+                </button>
+              </>
+            ) : (
+              <Sparkles aria-hidden="true" />
+            )}
+            {hasDiscount && discountPercent > 0 && (
+              <span className="modal-discount-badge">-{discountPercent}%</span>
+            )}
+            {!product.available && <span className="modal-unavailable">{text.unavailable}</span>}
+          </div>
+        )}
         <div className="modal-body">
+          {!showImage && ((hasDiscount && discountPercent > 0) || !product.available) && (
+            <div className="modal-inline-badges">
+              {hasDiscount && discountPercent > 0 && (
+                <span className="inline-discount-badge">-{discountPercent}%</span>
+              )}
+              {!product.available && <span className="inline-unavailable-badge">{text.unavailable}</span>}
+            </div>
+          )}
           <span className="modal-kicker">{text.details} · {unit === "kg" ? (ar ? "بالكيلو" : "Per kilogram") : (ar ? "بالقطعة" : "Per piece")}</span>
           <h2 id="product-title">{t(product.name)}</h2>
           {t(product.description) && <p className="product-description">{t(product.description)}</p>}
@@ -298,7 +311,7 @@ export function ProductModal({ product, productSlug, language, t, onClose, onAdd
           </div>
         </div>
       </div>
-      {lightboxOpen && product.image && (() => {
+      {showImage && lightboxOpen && product.image && (() => {
         const lightbox = (
           <div
             className="photo-lightbox"

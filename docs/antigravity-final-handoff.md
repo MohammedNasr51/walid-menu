@@ -216,19 +216,37 @@
   - Upgraded `index.html` with rich Arabic/English meta description, keywords, canonical link, absolute HTTPS Open Graph & Twitter Card tags, static `Bakery` JSON-LD, and `<noscript>` fallback.
   - Added runtime `applyDynamicSeo` (`src/seo.ts`) syncing `<title>`, meta, canonical, Open Graph, and Schema.org `@graph` (`Bakery`, `Menu`, `MenuSection`, `MenuItem`, `OpeningHoursSpecification`, `Product`, `BreadcrumbList`) on load, language switch, category change, and product modal open, plus localized image `alt` attributes on `ProductCard.tsx`.
 
+### 1.14 Sonner Toasts, UI Polish, Sticky Navigation, Skeleton Fixes & Version-Keyed Menu Caching (2026-12-07)
+- **Modern `sonner` Notifications (`menu-web` & `dashboard-web`):**
+  - Replaced `menu-web`'s custom `.cart-toast` timer/markup and redundant `dashboard-web` inline `.status-message.success` banners with `sonner` (`<Toaster position="top-center" richColors closeButton />`, `.brand-sonner-toast` styling).
+  - Added toast notifications across cart add/remove/offer/clear/checkout-error actions, product share copy, feedback submission, auth/password changes, demo reset, image uploads, publishing, QR/menu link copies, branding saves/defaults restore, resources CRUD/duplication, offers CRUD/reorder/status, orders status updates, ordering settings, staff management, and role management (keeping inline form validation errors intact).
+- **Hide Product Image Containers Completely When Disabled (`ProductCard.tsx`, `ProductModal.tsx`, `CartDrawer.tsx`, `styles.css`):**
+  - Omitted `.product-art`, `.modal-art`, and regular `.cart-product-image` DOM wrappers whenever `branding.showProductImages` is `false` (adding `.no-image` / `.modal-no-image` single-column layouts and rendering discount/unavailable pills inline inside `.tags` / `.modal-inline-badges`).
+- **Floating Hanging "Closed Now" Sign (`ClosedFloatingBadge.tsx`, `App.tsx`, `CartDrawer.tsx`, `styles.css`):**
+  - Replaced both the main-page `.closed-hours-banner` and inline `.cart-closed-notice` with an animated hanging SVG storefront sign (`مغلق الآن` / `CLOSED NOW`) featuring a click/tap popover showing schedule details and next open time, while keeping the disabled WhatsApp checkout button text intact.
+- **Sticky Navbars, Mobile Badge Wrapping & Skeleton Fixes (`Header.tsx`, `menu-web/src/styles.css`, `dashboard-web/src/styles.css`, `PageTitle.tsx`, `crud.css`):**
+  - Wrapped `.tags` pills cleanly onto multiple lines on narrow screens so 3+ badges never crush text onto one line.
+  - Split `.site-header` from `.hero-band` in `Header.tsx` and switched `body` to `overflow-x: clip`, pinning the theme/language navbar cleanly above the sticky `.category-sidebar` (`--nav-h` responsive offsets).
+  - Made `dashboard-web` `.content > header` sticky with frosted backdrop above scrolled pages, fixed the `.dashboard-skeleton .skeleton` CSS specificity bug that collapsed stat/row skeletons to `0px`, and added `.skeleton-page-head` + 4 stat card placeholders in `PageTitle.tsx`.
+  - Fixed `menu-web`'s `@media (max-width: 520px) .shell` shorthand (`padding-inline: 14px`) so `.shell.skeleton-main` keeps top breathing room above the offers banner skeleton.
+- **Instant Dashboard Updates with Version-Keyed Server Caching (`api-server/src/menu-cache.ts`, `models.ts`, `public.routes.ts`, `dashboard*.routes.ts`, `menu-web/src/App.tsx`):**
+  - Added `cacheVersion` on `MenuPublication` and in-memory `menu-cache.ts` (`5 min` TTL, version-keyed across Deno Deploy isolates). `GET /api/public/:slug/menu` checks `MenuPublication` first and serves cached JSON or `304 Not Modified` without re-querying products, categories, offers, orders, or analytics buckets on cache hits.
+  - Set `Cache-Control: public, max-age=0, must-revalidate` + `ETag` on `/:slug/menu` and `/:slug/offers`, and hooked `bumpMenuCacheVersion` / `invalidateMenuCache` into all dashboard menu/branding/offer/ordering-settings mutations and `POST /publication/publish`.
+  - Switched `menu-web` `useQuery` from `initialData` + `initialDataUpdatedAt` to `placeholderData: cachedMenu?.data`, `staleTime: 5 * 60_000`, `refetchOnWindowFocus: false`, and `fetch(..., { cache: "no-cache" })` for instant paint from `localStorage`, zero tab-switch request spam, and immediate updates on reload after dashboard saves/publish.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
-| **API Tests** | `api-server/tests/contracts.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
+| **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 
 ---
 
@@ -236,9 +254,9 @@
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 11 files / 73 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`277.94 kB` main + lazy pages) |
-| `menu-web` | 13 files / 50 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`250.65 kB` main + lazy chunks) |
+| `api-server` | 12 files / 75 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`313.40 kB` main + lazy pages) |
+| `menu-web` | 14 files / 53 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`288.61 kB` main + lazy chunks) |
 
 ---
 

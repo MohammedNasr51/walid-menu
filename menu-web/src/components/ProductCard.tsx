@@ -51,43 +51,63 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
     return () => observer.disconnect();
   }, [inView]);
 
+  const hasDiscount = Boolean(discount && discount.type !== "none" && discount.value > 0);
+  const hasSmartBadges = Boolean(showSmartBadges && product.smartBadges?.length);
+  const hasTags = Boolean(product.tags?.length);
+  const showInlineBadges = !showImage && (hasDiscount || !product.available);
+  const hasMetaRow = hasSmartBadges || hasTags || showInlineBadges;
+
   return (
     <button
       ref={cardRef}
-      className={`product-card${!product.available ? " unavailable" : ""}${inView ? " is-visible" : ""}`}
+      className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
       style={{ "--item-index": index % 6 } as React.CSSProperties}
       onClick={onOpen}
     >
-      <div className="product-art">
-        {showImage && product.image
-          ? <img src={product.image} alt={t(product.name)} loading="lazy" decoding="async" />
-          : isDrink ? <Coffee aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
-        {discount && discount.type !== "none" && discount.value > 0 && (
-          <span className="discount-badge">
-            {discount.type === "percentage"
-              ? `-${discount.value}%`
-              : `-${formatMoney(discount.value, language)}`}
-          </span>
-        )}
-        {!product.available && <b>{getCopy(language).unavailable}</b>}
-      </div>
+      {showImage && (
+        <div className="product-art">
+          {product.image
+            ? <img src={product.image} alt={t(product.name)} loading="lazy" decoding="async" />
+            : isDrink ? <Coffee aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+          {hasDiscount && discount && (
+            <span className="discount-badge">
+              {discount.type === "percentage"
+                ? `-${discount.value}%`
+                : `-${formatMoney(discount.value, language)}`}
+            </span>
+          )}
+          {!product.available && <b>{getCopy(language).unavailable}</b>}
+        </div>
+      )}
       <div className="product-body">
         {categoryName && <span className="product-category">{t(categoryName)}</span>}
-        <div className="tags">
-          {showSmartBadges && product.smartBadges?.map((badge) => {
-            const meta = SMART_BADGE_META[badge];
-            if (!meta) return null;
-            return (
-              <i key={badge} className={meta.className}>
-                {badge === "most_ordered" && <Flame aria-hidden="true" />}
-                {badge === "most_viewed" && <Eye aria-hidden="true" />}
-                {badge === "new" && <Sparkles aria-hidden="true" />}
-                {language === "ar" ? meta.ar : meta.en}
+        {hasMetaRow && (
+          <div className="tags">
+            {showInlineBadges && hasDiscount && discount && (
+              <i className="inline-discount-badge">
+                {discount.type === "percentage"
+                  ? `-${discount.value}%`
+                  : `-${formatMoney(discount.value, language)}`}
               </i>
-            );
-          })}
-          {product.tags?.map((tag, index) => <i key={index}>{t(tag)}</i>)}
-        </div>
+            )}
+            {showInlineBadges && !product.available && (
+              <i className="inline-unavailable-badge">{getCopy(language).unavailable}</i>
+            )}
+            {showSmartBadges && product.smartBadges?.map((badge) => {
+              const meta = SMART_BADGE_META[badge];
+              if (!meta) return null;
+              return (
+                <i key={badge} className={meta.className}>
+                  {badge === "most_ordered" && <Flame aria-hidden="true" />}
+                  {badge === "most_viewed" && <Eye aria-hidden="true" />}
+                  {badge === "new" && <Sparkles aria-hidden="true" />}
+                  {language === "ar" ? meta.ar : meta.en}
+                </i>
+              );
+            })}
+            {product.tags?.map((tag, index) => <i key={index}>{t(tag)}</i>)}
+          </div>
+        )}
         <h3>{t(product.name)}</h3>
         <p>{t(product.description)}</p>
         <div className="price">

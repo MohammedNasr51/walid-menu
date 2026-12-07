@@ -1,9 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Toaster, toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
-  LuCheck as Check,
-  LuClock as Clock,
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
@@ -14,6 +13,7 @@ import {
 } from "react-icons/lu";
 import { addOfferToCart, addProductToCart, readCart, writeCart, type CartLine } from "./cart";
 import { CategorySidebar } from "./components/CategorySidebar";
+import { ClosedFloatingBadge } from "./components/ClosedFloatingBadge";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Locations } from "./components/Locations";
@@ -73,7 +73,9 @@ function getInitialViewMode(): "grid" | "list" {
 
 async function fetchMenu(): Promise<MenuData> {
   const slug = getTenantSlug();
-  const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`);
+  const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`, {
+    cache: "no-cache",
+  });
   if (!response.ok) throw new Error("Menu request failed");
   const data = (await response.json()) as MenuData;
   writeMenuCache(slug, data);
@@ -109,20 +111,18 @@ export function App() {
   const [cart, setCart] = useState<CartLine[]>(readCart);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartMounted, setCartMounted] = useState(false);
-  const [cartToast, setCartToast] = useState("");
   const [offerError, setOfferError] = useState("");
   const [clockTick, setClockTick] = useState(() => Date.now());
   const menuViewRecorded = useRef(false);
   const deepLinkApplied = useRef(false);
-  const toastTimerRef = useRef<number | null>(null);
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
   const menuQuery = useQuery({
     queryKey: ["public-menu", slug],
     queryFn: fetchMenu,
-    staleTime: 60_000,
-    initialData: cachedMenu?.data,
-    initialDataUpdatedAt: cachedMenu?.savedAt,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    placeholderData: cachedMenu?.data,
   });
   const text = getCopy(language);
   const t = (value: Parameters<typeof localize>[0]) => localize(value, language);
@@ -166,14 +166,14 @@ export function App() {
 
   useEffect(() => {
     if (!isPwaRef.current) return;
-    if (menuQuery.isLoading) return;
+    if (menuQuery.isLoading && !menuQuery.data) return;
     const elapsed = Date.now() - pwaMountedAtRef.current;
     const remaining = Math.max(0, 450 - elapsed);
     const timer = window.setTimeout(() => {
       dismissPwaSplash(document);
     }, remaining);
     return () => window.clearTimeout(timer);
-  }, [menuQuery.isLoading]);
+  }, [menuQuery.isLoading, menuQuery.data]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -197,23 +197,13 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [cartOpen, cartMounted]);
 
-  useEffect(() => () => {
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-  }, []);
-
   useEffect(() => {
     const timer = window.setInterval(() => setClockTick(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
-  const showCartToast = (message: string) => {
-    setCartToast(message);
-    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setCartToast(""), 3200);
-  };
-
   const openCart = () => {
-    setCartToast("");
+    toast.dismiss("cart-action");
     setCartMounted(true);
     window.requestAnimationFrame(() => setCartOpen(true));
   };
@@ -234,13 +224,22 @@ export function App() {
       setCart((current) => addProductToCart(current, line));
       void recordMenuEvent("add_to_cart", language, line.productId);
       const itemTitle = t(line.productName) || (language === "ar" ? "الصنف" : "Item");
-      showCartToast(
+      toast.success(
         language === "ar"
           ? `تمت إضافة «${itemTitle}» إلى السلة`
           : `Added "${itemTitle}" to your cart`,
+        {
+          id: "cart-action",
+          action: {
+            label: language === "ar" ? "عرض السلة" : "View cart",
+            onClick: openCart,
+          },
+        },
       );
     } catch {
-      setOfferError(language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل الإضافة." : "Your cart is full. Remove some items before adding more.");
+      const msg = language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل الإضافة." : "Your cart is full. Remove some items before adding more.";
+      setOfferError(msg);
+      toast.error(msg);
     }
   };
 
@@ -249,9 +248,17 @@ export function App() {
       setCart(addOfferToCart(cart, offer));
       setOfferError("");
       openCart();
+      const offerTitle = t(offer.title) || (language === "ar" ? "العرض" : "Offer");
+      toast.success(
+        language === "ar"
+          ? `تمت إضافة العرض «${offerTitle}» إلى السلة`
+          : `Added offer "${offerTitle}" to your cart`,
+      );
       for (const item of offer.items) void recordMenuEvent("add_to_cart", language, item.productId);
     } catch {
-      setOfferError(language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل إضافة العرض." : "Your cart is full. Remove some items before adding this offer.");
+      const msg = language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل إضافة العرض." : "Your cart is full. Remove some items before adding this offer.";
+      setOfferError(msg);
+      toast.error(msg);
     }
   };
 
@@ -304,8 +311,8 @@ export function App() {
     setSearch("");
   };
 
-  if (menuQuery.isLoading) return <MenuSkeleton theme={theme} language={language} />;
-  if (menuQuery.isError || !menuQuery.data) return (
+  if (menuQuery.isLoading && !menuQuery.data) return <MenuSkeleton theme={theme} language={language} />;
+  if (!menuQuery.data) return (
     <main className="center" dir={language === "ar" ? "rtl" : "ltr"}>
       <img src="/logo.png" alt="" /><h1>{text.loadingError}</h1>
       <button onClick={() => menuQuery.refetch()}>{text.retry}</button>
@@ -333,22 +340,6 @@ export function App() {
     <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
       <Header branding={data.branding} language={language} t={t} theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
       <main className="shell">
-        {closedCopy && (
-          <section className="closed-hours-banner" role="status" aria-live="polite">
-            <div className="closed-hours-icon" aria-hidden="true">
-              <Clock />
-            </div>
-            <div className="closed-hours-copy">
-              <span className="closed-hours-badge">{closedCopy.badge}</span>
-              <h2>{closedCopy.headline}</h2>
-              <p>{closedCopy.body}</p>
-              <div className="closed-hours-meta">
-                <span><Clock aria-hidden="true" /> {closedCopy.hoursLabel}</span>
-                <span className="closed-hours-next">{closedCopy.nextOpenText}</span>
-              </div>
-            </div>
-          </section>
-        )}
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
             <ScrollReveal variant="scale">
@@ -516,6 +507,7 @@ export function App() {
             key={selectedProduct._id}
             product={selectedProduct}
             productSlug={getProductSlug(selectedProduct, data.products)}
+            showImage={data.branding.showProductImages}
             language={language}
             t={t}
             onClose={closeProduct}
@@ -523,19 +515,21 @@ export function App() {
           />
         </Suspense>
       )}
-      {cartToast && !cartOpen && (
-        <div className="cart-toast" role="status" aria-live="polite">
-          <span className="cart-toast-check" aria-hidden="true"><Check /></span>
-          <span className="cart-toast-msg">{cartToast}</span>
-          <button type="button" className="cart-toast-cta" onClick={openCart}>
-            {language === "ar" ? "عرض السلة" : "View cart"}
-          </button>
-        </div>
+      <Toaster
+        position="top-center"
+        dir={language === "ar" ? "rtl" : "ltr"}
+        theme={theme}
+        richColors
+        closeButton
+        toastOptions={{ className: "brand-sonner-toast" }}
+      />
+      {closedCopy && !selectedProduct && !cartOpen && (
+        <ClosedFloatingBadge closedCopy={closedCopy} language={language} />
       )}
       {!selectedProduct && <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}><ShoppingBag /><span>{cart.length}</span></button>}
       {cartMounted && (
         <Suspense fallback={null}>
-          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} workingHoursStatus={workingHoursStatus} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
+          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} workingHoursStatus={workingHoursStatus} showProductImages={data.branding.showProductImages} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />

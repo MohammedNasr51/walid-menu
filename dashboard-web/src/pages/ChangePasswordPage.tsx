@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
 import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
@@ -38,9 +39,12 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      toast.success("تم تحديث كلمة المرور بنجاح");
       onSuccess();
     } catch (reason) {
-      setError(friendlyError(reason, "تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى."));
+      const msg = friendlyError(reason, "تعذر تحديث كلمة المرور. يرجى المحاولة مرة أخرى.");
+      setError(msg);
+      toast.error(msg);
     } finally {
       setPending(false);
     }

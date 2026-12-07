@@ -15,40 +15,44 @@ export function Header({ branding, language, t, onToggleLanguage, theme, onToggl
   const text = getCopy(language);
 
   return (
-    <header className="site-header">
-      <div className="topbar">
-        <div className="brand-logo">
-          <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+    <>
+      <header className="site-header">
+        <div className="topbar">
+          <div className="brand-logo">
+            <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+          </div>
+          <div className="brand-copy">
+            <h1>{t(branding.businessName)}</h1>
+            <p>{t(branding.slogan)}</p>
+          </div>
+          <div className="header-actions">
+            <button
+              className="icon-button"
+              onClick={onToggleTheme}
+              aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
+              title={theme === "dark" ? text.lightTheme : text.darkTheme}
+            >
+              {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </button>
+            <button className="language-button" onClick={onToggleLanguage}>
+              <Globe2 aria-hidden="true" />
+              <span>{language === "ar" ? "English" : "العربية"}</span>
+            </button>
+          </div>
         </div>
-        <div className="brand-copy">
-          <h1>{t(branding.businessName)}</h1>
-          <p>{t(branding.slogan)}</p>
+      </header>
+      <section className="hero-band">
+        <div className="hero">
+          <div>
+            <span className="eyebrow">{text.eyebrow}</span>
+            <h2>{text.heroTitle}</h2>
+            <p>{text.heroText}</p>
+          </div>
+          <div className="hero-mark" aria-hidden="true">
+            <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
+          </div>
         </div>
-        <div className="header-actions">
-          <button
-            className="icon-button"
-            onClick={onToggleTheme}
-            aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
-            title={theme === "dark" ? text.lightTheme : text.darkTheme}
-          >
-            {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          </button>
-          <button className="language-button" onClick={onToggleLanguage}>
-          <Globe2 aria-hidden="true" />
-          <span>{language === "ar" ? "English" : "العربية"}</span>
-          </button>
-        </div>
-      </div>
-      <div className="hero">
-        <div>
-          <span className="eyebrow">{text.eyebrow}</span>
-          <h2>{text.heroTitle}</h2>
-          <p>{text.heroText}</p>
-        </div>
-        <div className="hero-mark" aria-hidden="true">
-          <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
-        </div>
-      </div>
-    </header>
+      </section>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import type { IconType } from "react-icons";
 import {
   LuCakeSlice as CakeSlice,
@@ -98,7 +99,13 @@ export function OverviewPage({
   const publish = useMutation({
     mutationFn: () =>
       apiRequest("/dashboard/publication/publish", { method: "POST" }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["overview"] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["overview"] });
+      toast.success("تم نشر المنيو بنجاح");
+    },
+    onError: () => {
+      toast.error("تعذر نشر المنيو. حاول مرة أخرى.");
+    },
   });
   if (query.isLoading || !query.data) return <Skeleton />;
   const data = query.data;
@@ -137,14 +144,6 @@ export function OverviewPage({
           ) : undefined
         }
       />
-      {publish.isSuccess && (
-        <div className="status-message success">تم نشر المنيو بنجاح.</div>
-      )}
-      {publish.isError && (
-        <div className="status-message error">
-          تعذر نشر المنيو. حاول مرة أخرى.
-        </div>
-      )}
       <div className="stats">
         <Stat icon={Layers3} value={data.categories} label="إجمالي الأقسام" tone="indigo" />
         <Stat icon={CakeSlice} value={data.products} label="إجمالي المنتجات" tone="teal" />
@@ -295,8 +294,11 @@ export function OverviewPage({
                 onClick={() => {
                   navigator.clipboard?.writeText(publicMenuUrl).then(() => {
                     setCopiedLink(true);
+                    toast.success("تم نسخ رابط المنيو");
                     window.setTimeout(() => setCopiedLink(false), 2500);
-                  }).catch(() => {});
+                  }).catch(() => {
+                    toast.error("تعذر نسخ الرابط");
+                  });
                 }}
               >
                 {copiedLink ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

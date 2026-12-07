@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuCakeSlice as CakeSlice,
@@ -59,11 +60,24 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
 
   const remove = useMutation({
     mutationFn: (id: string) => apiRequest(`/dashboard/${type}/${id}`, { method: "DELETE" }),
-    onSuccess: () => { refresh(); setDeleteItem(null); },
+    onSuccess: () => {
+      refresh();
+      setDeleteItem(null);
+      toast.success(`تم حذف ${labels[type].singular} بنجاح`);
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, `تعذر حذف ${labels[type].singular}. يرجى المحاولة مرة أخرى.`));
+    },
   });
   const duplicate = useMutation({
     mutationFn: (id: string) => apiRequest(`/dashboard/products/${id}/duplicate`, { method: "POST" }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      toast.success("تم نسخ المنتج بنجاح");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر نسخ المنتج. يرجى المحاولة مرة أخرى."));
+    },
   });
 
   const allItems = query.data || [];

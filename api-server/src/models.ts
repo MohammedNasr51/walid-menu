@@ -193,6 +193,7 @@ export const MenuPublication = mongoose.model(
       status: { type: String, enum: ["draft", "published"] },
       publishedAt: Date,
       version: Number,
+      cacheVersion: { type: Number, default: 0 },
     },
     { timestamps: true },
   ),

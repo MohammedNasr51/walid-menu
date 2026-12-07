@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuCheck as Check,
   LuCircleAlert as AlertCircle,
@@ -87,6 +88,10 @@ export function StaffPage({ user }: { user: User }) {
       setOneTimeSecret({ email: result.user.email, password: result.temporaryPassword });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       queryClient.invalidateQueries({ queryKey: ["roles"] });
+      toast.success(`تم إنشاء حساب الموظف «${result.user.name}» بنجاح`);
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر إنشاء حساب الموظف."));
     },
   });
 
@@ -99,6 +104,10 @@ export function StaffPage({ user }: { user: User }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       queryClient.invalidateQueries({ queryKey: ["roles"] });
+      toast.success("تم تحديث الدور الوظيفي للموظف بنجاح");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر تحديث الدور الوظيفي."));
     },
   });
 
@@ -108,9 +117,13 @@ export function StaffPage({ user }: { user: User }) {
         method: "PATCH",
         body: JSON.stringify({ active }),
       }),
-    onSuccess: () => {
+    onSuccess: (res) => {
       setConfirmAction(null);
       queryClient.invalidateQueries({ queryKey: ["staff"] });
+      toast.success(res.user.active ? "تم تفعيل حساب الموظف بنجاح" : "تم تعطيل حساب الموظف");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر تحديث حالة الحساب."));
     },
   });
 
@@ -122,6 +135,10 @@ export function StaffPage({ user }: { user: User }) {
       setCopied(false);
       setOneTimeSecret({ email: result.user.email, password: result.temporaryPassword });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
+      toast.success("تم إنشاء كلمة مرور مؤقتة جديدة");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر إعادة تعيين كلمة المرور."));
     },
   });
 
@@ -167,8 +184,10 @@ export function StaffPage({ user }: { user: User }) {
     try {
       await navigator.clipboard.writeText(oneTimeSecret.password);
       setCopied(true);
+      toast.success("تم نسخ كلمة المرور المؤقتة");
     } catch {
       setCopied(false);
+      toast.error("تعذر نسخ كلمة المرور");
     }
   };
 

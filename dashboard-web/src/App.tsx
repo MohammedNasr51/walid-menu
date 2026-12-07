@@ -1,5 +1,6 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Toaster } from "sonner";
 import { apiRequest } from "./api/client";
 import { BrandLoader } from "./components/BrandLoader";
 import { DashboardLayout } from "./components/DashboardLayout";
@@ -76,11 +77,14 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [session.isLoading]);
 
-  if (session.isLoading) return <BrandLoader label="جاري تجهيز لوحة التحكم" />;
-  if (session.isError || !session.data) return <LoginPage onSuccess={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />;
-  const currentUser = session.data.user;
-  if (currentUser.mustChangePassword) {
-    return (
+  let content: ReactNode;
+  if (session.isLoading) {
+    content = <BrandLoader label="جاري تجهيز لوحة التحكم" />;
+  } else if (session.isError || !session.data) {
+    content = <LoginPage onSuccess={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />;
+  } else if (session.data.user.mustChangePassword) {
+    const currentUser = session.data.user;
+    content = (
       <Suspense fallback={<BrandLoader label="جاري فتح صفحة تغيير كلمة المرور" />}>
         <ChangePasswordPage
           user={currentUser}
@@ -88,27 +92,42 @@ export function App() {
         />
       </Suspense>
     );
+  } else {
+    const currentUser = session.data.user;
+    const activePage = canAccessPage(currentUser, page) ? page : getFirstAllowedPage(currentUser);
+    content = (
+      <DashboardLayout user={currentUser} page={activePage} onNavigate={setPage}>
+        <Suspense fallback={<Skeleton />}>
+          {activePage === "overview" && <OverviewPage user={currentUser} onNavigate={setPage} />}
+          {activePage === "branding" && <BrandingPage user={currentUser} />}
+          {(activePage === "categories" || activePage === "products" || activePage === "locations") && (
+            <ResourcesPage type={activePage} user={currentUser} />
+          )}
+          {activePage === "qr" && <QrPage />}
+          {activePage === "orders" && <OrdersPage user={currentUser} />}
+          {activePage === "ordering-settings" && <OrderingSettingsPage user={currentUser} />}
+          {activePage === "offers" && <OffersPage user={currentUser} />}
+          {activePage === "analytics" && <AnalyticsPage />}
+          {activePage === "feedback" && <FeedbackPage />}
+          {activePage === "staff" && <StaffPage user={currentUser} />}
+          {activePage === "roles" && <RolesPage user={currentUser} />}
+          {activePage === "audit-logs" && <AuditLogsPage user={currentUser} />}
+          {activePage === "account" && <AccountPage user={currentUser} />}
+        </Suspense>
+      </DashboardLayout>
+    );
   }
 
-  const activePage = canAccessPage(currentUser, page) ? page : getFirstAllowedPage(currentUser);
-
-  return <DashboardLayout user={currentUser} page={activePage} onNavigate={setPage}>
-    <Suspense fallback={<Skeleton />}>
-      {activePage === "overview" && <OverviewPage user={currentUser} onNavigate={setPage} />}
-      {activePage === "branding" && <BrandingPage user={currentUser} />}
-      {(activePage === "categories" || activePage === "products" || activePage === "locations") && (
-        <ResourcesPage type={activePage} user={currentUser} />
-      )}
-      {activePage === "qr" && <QrPage />}
-      {activePage === "orders" && <OrdersPage user={currentUser} />}
-      {activePage === "ordering-settings" && <OrderingSettingsPage user={currentUser} />}
-      {activePage === "offers" && <OffersPage user={currentUser} />}
-      {activePage === "analytics" && <AnalyticsPage />}
-      {activePage === "feedback" && <FeedbackPage />}
-      {activePage === "staff" && <StaffPage user={currentUser} />}
-      {activePage === "roles" && <RolesPage user={currentUser} />}
-      {activePage === "audit-logs" && <AuditLogsPage user={currentUser} />}
-      {activePage === "account" && <AccountPage user={currentUser} />}
-    </Suspense>
-  </DashboardLayout>;
+  return (
+    <>
+      {content}
+      <Toaster
+        position="top-center"
+        dir="rtl"
+        richColors
+        closeButton
+        toastOptions={{ className: "brand-sonner-toast" }}
+      />
+    </>
+  );
 }

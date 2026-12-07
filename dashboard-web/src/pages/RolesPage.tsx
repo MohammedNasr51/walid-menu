@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
-  LuCircleCheck as CheckCircle2,
   LuPencil as Pencil,
   LuShieldAlert as ShieldAlert,
   LuShieldCheck as ShieldCheck,
@@ -32,7 +32,6 @@ export function RolesPage({ user }: { user: User }) {
   const [description, setDescription] = useState("");
   const [permissions, setPermissions] = useState<PermissionsMap>({ ...DEFAULT_EDITOR_PERMISSIONS });
   const [validationError, setValidationError] = useState("");
-  const [statusMessage, setStatusMessage] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<CustomRole | null>(null);
 
   const query = useQuery<RolesResponse>({
@@ -57,9 +56,10 @@ export function RolesPage({ user }: { user: User }) {
       }),
     onSuccess: (res) => {
       resetForm();
-      setStatusMessage(`تم إنشاء الدور «${res.role.name}» بنجاح.`);
       queryClient.invalidateQueries({ queryKey: ["roles"] });
+      toast.success(`تم إنشاء الدور «${res.role.name}» بنجاح`);
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر إنشاء الدور.")),
   });
 
   const updateRole = useMutation({
@@ -70,10 +70,11 @@ export function RolesPage({ user }: { user: User }) {
       }),
     onSuccess: (res) => {
       resetForm();
-      setStatusMessage(`تم تحديث صلاحيات الدور «${res.role.name}» بنجاح.`);
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
+      toast.success(`تم تحديث صلاحيات الدور «${res.role.name}» بنجاح`);
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر تحديث الدور.")),
   });
 
   const deleteRole = useMutation({
@@ -81,9 +82,10 @@ export function RolesPage({ user }: { user: User }) {
       apiRequest(`/dashboard/roles/${id}`, { method: "DELETE" }),
     onSuccess: () => {
       setDeleteTarget(null);
-      setStatusMessage("تم حذف الدور بنجاح.");
       queryClient.invalidateQueries({ queryKey: ["roles"] });
+      toast.success("تم حذف الدور بنجاح");
     },
+    onError: (err) => toast.error(friendlyError(err, "تعذر حذف الدور.")),
   });
 
   if (!allowed) {
@@ -96,7 +98,6 @@ export function RolesPage({ user }: { user: User }) {
   }
 
   const startEditing = (role: CustomRole) => {
-    setStatusMessage("");
     setValidationError("");
     createRole.reset();
     updateRole.reset();
@@ -108,14 +109,12 @@ export function RolesPage({ user }: { user: User }) {
 
   const setSectionLevel = (section: SectionKey, level: PermissionLevel) => {
     setValidationError("");
-    setStatusMessage("");
     setPermissions((cur) => ({ ...cur, [section]: level }));
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setValidationError("");
-    setStatusMessage("");
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
       setValidationError("يرجى إدخال اسم الدور (حرفين على الأقل).");
@@ -194,7 +193,6 @@ export function RolesPage({ user }: { user: User }) {
                 className="filter-chip"
                 onClick={() => {
                   setValidationError("");
-                  setStatusMessage("");
                   setPermissions({ ...preset.permissions });
                 }}
               >
@@ -242,11 +240,6 @@ export function RolesPage({ user }: { user: User }) {
           })}
         </div>
 
-        {statusMessage && (
-          <div className="status-message success" role="status">
-            <CheckCircle2 aria-hidden="true" /><span>{statusMessage}</span>
-          </div>
-        )}
         {displayedError && (
           <div className="status-message error" role="alert">
             <AlertCircle aria-hidden="true" /><span>{displayedError}</span>
