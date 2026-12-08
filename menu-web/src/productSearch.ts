@@ -7,6 +7,8 @@ export type ProductFilterOptions = {
   availableOnly?: boolean;
   discountedOnly?: boolean;
   featuredOnly?: boolean;
+  favoritesOnly?: boolean;
+  favoriteIds?: ReadonlySet<string>;
   smartBadge?: SmartBadgeKey | "all";
   salesUnit?: ProductUnitFilter;
   sortBy?: ProductSort;
@@ -26,13 +28,14 @@ export function filterProducts(
 ): Product[] {
   const query = search.trim().toLocaleLowerCase();
   const filtered = products.filter((product) => {
-    if (!query) {
+    if (!query && !options?.favoritesOnly) {
       if (product.categoryId !== selectedCategoryId) return false;
-    } else {
+    } else if (query) {
       const text = `${product.name.ar} ${product.name.en} ${product.description.ar} ${product.description.en}`.toLocaleLowerCase();
       if (!text.includes(query)) return false;
     }
 
+    if (options?.favoritesOnly && !options.favoriteIds?.has(product._id)) return false;
     if (options?.availableOnly && !product.available) return false;
     if (options?.discountedOnly && !hasProductDiscount(product)) return false;
     if (options?.featuredOnly && !product.featured) return false;

@@ -84,6 +84,15 @@ export type WorkingHoursConfig = {
   cartMessage?: LocalizedText;
 };
 
+export type PublicReview = {
+  _id: string;
+  rating: "better" | "same" | "worse";
+  comment: string;
+  name?: string;
+  locale: Language;
+  createdAt: string | null;
+};
+
 export type MenuData = {
   tenant: {
     socialLinks?: {
@@ -119,6 +128,7 @@ export type MenuData = {
   products: Product[];
   locations: Location[];
   offers?: Offer[];
+  publicReviews?: PublicReview[];
 };
 
 export type Translate = (value?: LocalizedText) => string;

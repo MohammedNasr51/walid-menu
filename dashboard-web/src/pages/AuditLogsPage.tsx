@@ -10,6 +10,7 @@ import {
   LuCopy as Copy,
   LuKeyRound as KeyRound,
   LuLayers as Layers3,
+  LuLoaderCircle as LoaderCircle,
   LuMapPin as MapPin,
   LuMessageSquare as MessageSquare,
   LuPalette as Palette,
@@ -243,6 +244,12 @@ export function AuditLogsPage({ user }: { user: User }) {
       </span>
     </div>
 
+    {query.isFetching && !query.isLoading && !query.isFetchingNextPage && (
+      <div className="fetching-pill" role="status">
+        <LoaderCircle className="spin-icon" aria-hidden="true" />
+        <span>جارٍ تحديث السجل…</span>
+      </div>
+    )}
     {query.isLoading && <Skeleton />}
     {query.isError && (
       <div className="page-error">

@@ -23,7 +23,6 @@ export type PermissionsMap = Record<SectionKey, PermissionLevel>;
 
 export const READ_ONLY_SECTIONS = new Set<SectionKey>([
   "analytics",
-  "feedback",
   "qr",
   "audit_logs",
 ]);
@@ -37,7 +36,7 @@ export const FULL_ADMIN_PERMISSIONS: PermissionsMap = {
   orders: "edit",
   ordering_settings: "edit",
   analytics: "view",
-  feedback: "view",
+  feedback: "edit",
   locations: "edit",
   qr: "view",
   staff: "edit",

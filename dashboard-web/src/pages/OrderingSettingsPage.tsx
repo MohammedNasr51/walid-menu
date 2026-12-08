@@ -469,12 +469,12 @@ export function OrderingSettingsPage({ user }: { user: User }) {
             <div className="audit-actor">
               <span className="audit-action-icon tone-amber" aria-hidden="true"><Clock /></span>
               <div>
-                <h3>مواعيد عمل الكافيه والطلبات</h3>
-                <p>حدّد أوقات استقبال طلبات التوصيل عبر واتساب بتوقيت القاهرة. خارج هذه المواعيد يتوقف الطلب تلقائيًا مع إظهار رسالة لطيفة للعميل.</p>
+                <h3>مواعيد التوصيل والطلب أونلاين</h3>
+                <p>حدّد أوقات استقبال طلبات التوصيل عبر واتساب فقط بتوقيت القاهرة (لا تؤثر على مواعيد عمل الفروع الفعلية). خارج هذه المواعيد يتوقف الطلب أونلاين مع إظهار شارة عائمة للعميل.</p>
               </div>
             </div>
             <span className={`tag-pill ${!workingHours.enabled ? "tone-slate" : openNow ? "tone-emerald" : "tone-amber"}`}>
-              {!workingHours.enabled ? "مفتوح دائمًا" : openNow ? "مفتوح الآن" : "مغلق الآن"}
+              {!workingHours.enabled ? "التوصيل متاح دائمًا" : openNow ? "التوصيل متاح الآن" : "التوصيل متوقف الآن"}
             </span>
           </div>
 
@@ -489,8 +489,8 @@ export function OrderingSettingsPage({ user }: { user: User }) {
               }}
             />
             <div>
-              <strong>تفعيل مواعيد العمل لطلبات واتساب</strong>
-              <small>عند التفعيل، لن يتمكن العملاء من إرسال طلبات واتساب خارج ساعات العمل المحددة.</small>
+              <strong>تفعيل مواعيد التوصيل لطلبات واتساب فقط</strong>
+              <small>عند التفعيل، يتوقف إرسال طلبات التوصيل عبر واتساب خارج ساعات التوصيل المحددة بينما تظل الفروع وفق مواعيدها المعتادة.</small>
             </div>
           </label>
 

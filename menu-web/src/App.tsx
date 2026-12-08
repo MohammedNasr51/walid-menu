@@ -4,6 +4,7 @@ import { Toaster, toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuGrip as Grip,
+  LuHeart as Heart,
   LuList as ListIcon,
   LuMapPin as MapPin,
   LuRotateCcw as RotateCcw,
@@ -11,9 +12,8 @@ import {
   LuShoppingBag as ShoppingBag,
   LuX as X,
 } from "react-icons/lu";
-import { addOfferToCart, addProductToCart, readCart, writeCart, type CartLine } from "./cart";
+import { addOfferToCart, addProductToCart, readCart, removeCartLine, writeCart, type CartLine } from "./cart";
 import { CategorySidebar } from "./components/CategorySidebar";
-import { ClosedFloatingBadge } from "./components/ClosedFloatingBadge";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Locations } from "./components/Locations";
@@ -37,7 +37,25 @@ const ProductModal = lazy(() => import("./components/ProductModal").then((m) => 
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 const MENU_CACHE_PREFIX = "waleed-menu-cache-v1:";
+const FAVORITES_CACHE_PREFIX = "waleed-menu-favorites-v1:";
 const MENU_CACHE_MAX_AGE_MS = 10 * 60_000;
+
+function readFavorites(slug: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(`${FAVORITES_CACHE_PREFIX}${slug}`) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeFavorites(slug: string, ids: string[]): void {
+  try {
+    localStorage.setItem(`${FAVORITES_CACHE_PREFIX}${slug}`, JSON.stringify(ids));
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
 
 function readMenuCache(slug: string): { data: MenuData; savedAt: number } | undefined {
   try {
@@ -103,6 +121,8 @@ export function App() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [discountedOnly, setDiscountedOnly] = useState(false);
   const [featuredOnly, setFeaturedOnly] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => readFavorites(slug));
   const [smartBadgeFilter, setSmartBadgeFilter] = useState<SmartBadgeKey | "all">("all");
   const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
   const [sortBy, setSortBy] = useState<ProductSort>("default");
@@ -183,6 +203,7 @@ export function App() {
   useEffect(() => { localStorage.setItem("menu-view-mode", viewMode); }, [viewMode]);
 
   useEffect(() => { writeCart(cart); }, [cart]);
+  useEffect(() => { writeFavorites(slug, favoriteIds); }, [slug, favoriteIds]);
 
   useEffect(() => {
     if (menuQuery.data && !menuViewRecorded.current) {
@@ -219,6 +240,14 @@ export function App() {
     syncProductUrlParam(null);
   };
 
+  const toggleFavorite = (productId: string) => {
+    setFavoriteIds((current) =>
+      current.includes(productId)
+        ? current.filter((id) => id !== productId)
+        : [productId, ...current],
+    );
+  };
+
   const addToCart = (line: CartLine) => {
     try {
       setCart((current) => addProductToCart(current, line));
@@ -226,8 +255,8 @@ export function App() {
       const itemTitle = t(line.productName) || (language === "ar" ? "الصنف" : "Item");
       toast.success(
         language === "ar"
-          ? `تمت إضافة «${itemTitle}» إلى السلة`
-          : `Added "${itemTitle}" to your cart`,
+          ? `تمت إضافة ${itemTitle} إلى السلة`
+          : `Added ${itemTitle} to your cart`,
         {
           id: "cart-action",
           action: {
@@ -243,6 +272,33 @@ export function App() {
     }
   };
 
+  const quickAddProduct = (product: Product) => {
+    addToCart({
+      id: crypto.randomUUID(),
+      productId: product._id,
+      productName: { ar: product.name.ar || "", en: product.name.en || "" },
+      quantity: 1,
+      choices: [],
+      note: "",
+    });
+  };
+
+  const quickChangeProductQty = (product: Product, nextQty: number) => {
+    setCart((current) => {
+      const target = current.find(
+        (line) =>
+          !line.offerId &&
+          !line.offerItems &&
+          line.productId === product._id &&
+          line.choices.length === 0 &&
+          !line.note.trim(),
+      );
+      if (!target) return current;
+      if (nextQty <= 0) return removeCartLine(current, target.id);
+      return current.map((line) => (line.id === target.id ? { ...line, quantity: nextQty } : line));
+    });
+  };
+
   const chooseOffer = (offer: Offer) => {
     try {
       setCart(addOfferToCart(cart, offer));
@@ -251,8 +307,8 @@ export function App() {
       const offerTitle = t(offer.title) || (language === "ar" ? "العرض" : "Offer");
       toast.success(
         language === "ar"
-          ? `تمت إضافة العرض «${offerTitle}» إلى السلة`
-          : `Added offer "${offerTitle}" to your cart`,
+          ? `تمت إضافة العرض ${offerTitle} إلى السلة`
+          : `Added offer ${offerTitle} to your cart`,
       );
       for (const item of offer.items) void recordMenuEvent("add_to_cart", language, item.productId);
     } catch {
@@ -274,7 +330,20 @@ export function App() {
     });
   }, [menuQuery.data, language, selectedCategory, selectedProduct]);
   const searching = Boolean(search.trim());
-  const hasAnyFilter = availableOnly || discountedOnly || featuredOnly || smartBadgeFilter !== "all" || salesUnitFilter !== "all";
+  const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const activeFavoriteCount = useMemo(
+    () => (menuQuery.data?.products ?? []).filter((p) => favoriteSet.has(p._id)).length,
+    [menuQuery.data, favoriteSet],
+  );
+  const simpleCartQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const line of cart) {
+      if (line.offerId || line.offerItems || line.choices.length > 0 || line.note.trim()) continue;
+      map.set(line.productId, line.quantity);
+    }
+    return map;
+  }, [cart]);
+  const hasAnyFilter = availableOnly || discountedOnly || featuredOnly || favoritesOnly || smartBadgeFilter !== "all" || salesUnitFilter !== "all";
   const showSmartBadges = menuQuery.data?.branding.showSmartBadges !== false;
   const availableSmartBadges = useMemo(() => {
     const found = new Set<SmartBadgeKey>();
@@ -294,17 +363,20 @@ export function App() {
         availableOnly,
         discountedOnly,
         featuredOnly,
+        favoritesOnly,
+        favoriteIds: favoriteSet,
         smartBadge: showSmartBadges ? smartBadgeFilter : "all",
         salesUnit: salesUnitFilter,
         sortBy,
         language,
       }),
-    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
+    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, favoritesOnly, favoriteSet, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
   );
   const resetMenuFilters = () => {
     setAvailableOnly(false);
     setDiscountedOnly(false);
     setFeaturedOnly(false);
+    setFavoritesOnly(false);
     setSmartBadgeFilter("all");
     setSalesUnitFilter("all");
     setSortBy("default");
@@ -337,8 +409,8 @@ export function App() {
   };
 
   return (
-    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
-      <Header branding={data.branding} language={language} t={t} theme={theme} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
+    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${closedCopy ? " has-closed-bar" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
+      <Header branding={data.branding} language={language} t={t} theme={theme} closedCopy={closedCopy} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
       <main className="shell">
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
@@ -388,9 +460,19 @@ export function App() {
                   type="button"
                   className={`menu-filter-chip ${!hasAnyFilter ? "active" : ""}`}
                   aria-pressed={!hasAnyFilter}
-                  onClick={() => { setAvailableOnly(false); setDiscountedOnly(false); setFeaturedOnly(false); setSmartBadgeFilter("all"); setSalesUnitFilter("all"); }}
+                  onClick={() => { setAvailableOnly(false); setDiscountedOnly(false); setFeaturedOnly(false); setFavoritesOnly(false); setSmartBadgeFilter("all"); setSalesUnitFilter("all"); }}
                 >
                   {language === "ar" ? "الكل" : "All"}
+                </button>
+                <button
+                  type="button"
+                  className={`menu-filter-chip menu-filter-chip-fav ${favoritesOnly ? "active" : ""}`}
+                  aria-pressed={favoritesOnly}
+                  onClick={() => setFavoritesOnly((cur) => !cur)}
+                >
+                  <Heart aria-hidden="true" />
+                  <span>{language === "ar" ? "المفضلة" : "Favorites"}</span>
+                  {activeFavoriteCount > 0 && <b>{activeFavoriteCount}</b>}
                 </button>
                 <button
                   type="button"
@@ -474,7 +556,24 @@ export function App() {
               </label>
             </div>
             {visibleProducts.length ? (
-              <div className="product-grid" key={searching ? "search" : selectedCategoryId}>{visibleProducts.map((product, index) => <ProductCard key={product._id} product={product} index={index} language={language} t={t} categoryName={searching ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined} showImage={data.branding.showProductImages} showSmartBadges={showSmartBadges} onOpen={() => openProduct(product)} />)}</div>
+              <div className="product-grid" key={searching ? "search" : favoritesOnly ? "favorites" : selectedCategoryId}>{visibleProducts.map((product, index) => (
+                <ProductCard
+                  key={product._id}
+                  product={product}
+                  index={index}
+                  language={language}
+                  t={t}
+                  categoryName={searching || favoritesOnly ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined}
+                  showImage={data.branding.showProductImages}
+                  showSmartBadges={showSmartBadges}
+                  isFavorite={favoriteSet.has(product._id)}
+                  onToggleFavorite={() => toggleFavorite(product._id)}
+                  cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
+                  onQuickAdd={() => quickAddProduct(product)}
+                  onQuickChangeQty={(nextQty) => quickChangeProductQty(product, nextQty)}
+                  onOpen={() => openProduct(product)}
+                />
+              ))}</div>
             ) : (
               <div className="empty-state">
                 <Search />
@@ -494,7 +593,7 @@ export function App() {
         </ScrollReveal>
         <Suspense fallback={null}>
           <ScrollReveal variant="up" delay={60}>
-            <FeedbackSection language={language} />
+            <FeedbackSection language={language} reviews={data.publicReviews ?? []} />
           </ScrollReveal>
         </Suspense>
       </main>
@@ -523,13 +622,24 @@ export function App() {
         closeButton
         toastOptions={{ className: "brand-sonner-toast" }}
       />
-      {closedCopy && !selectedProduct && !cartOpen && (
-        <ClosedFloatingBadge closedCopy={closedCopy} language={language} />
-      )}
       {!selectedProduct && <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}><ShoppingBag /><span>{cart.length}</span></button>}
       {cartMounted && (
         <Suspense fallback={null}>
-          <CartDrawer open={cartOpen} lines={cart} products={data.products} offers={data.offers ?? []} language={language} t={t} whatsapp={data.tenant.orderingWhatsapp} workingHoursStatus={workingHoursStatus} showProductImages={data.branding.showProductImages} onChange={setCart} onClose={() => setCartOpen(false)} onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }} />
+          <CartDrawer
+            open={cartOpen}
+            lines={cart}
+            products={data.products}
+            offers={data.offers ?? []}
+            language={language}
+            t={t}
+            whatsapp={data.tenant.orderingWhatsapp}
+            workingHoursStatus={workingHoursStatus}
+            showProductImages={data.branding.showProductImages}
+            onChange={setCart}
+            onClose={() => setCartOpen(false)}
+            onOpenProduct={openProduct}
+            onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }}
+          />
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />

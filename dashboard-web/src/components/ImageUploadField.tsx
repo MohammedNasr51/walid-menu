@@ -91,7 +91,6 @@ export function ImageUploadField({
       lastSessionUploadRef.current = uploaded.url;
       onChange(uploaded.url);
       setJustUploaded(true);
-      toast.success("تم رفع الصورة بنجاح");
     } catch (reason) {
       const msg = friendlyError(reason, "تعذر رفع الصورة. يرجى المحاولة مرة أخرى.");
       setError(msg);

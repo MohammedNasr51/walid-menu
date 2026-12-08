@@ -185,4 +185,15 @@ describe("local cart", () => {
     const normal = { id: "normal", productId: "p1", quantity: 1, choices: [], note: "" };
     expect(() => addOfferToCart(Array.from({ length: 29 }, (_, index) => ({ ...normal, id: String(index) })), offer())).toThrow();
   });
+
+  it("places the most recently added item at the top of the cart", () => {
+    let lines = addProductToCart([], { id: "first", productId: "p1", quantity: 1, choices: [], note: "" });
+    lines = addProductToCart(lines, { id: "second", productId: "p2", quantity: 1, choices: [], note: "" });
+    expect(lines[0].id).toBe("second");
+    expect(lines[1].id).toBe("first");
+    // Re-adding the older item moves it back to the top
+    lines = addProductToCart(lines, { id: "third", productId: "p1", quantity: 1, choices: [], note: "" });
+    expect(lines[0].productId).toBe("p1");
+    expect(lines[0].quantity).toBe(2);
+  });
 });

@@ -16,4 +16,35 @@ describe("menu feedback", () => {
     expect(arabic).toContain("رقم الهاتف (اختياري)");
     expect(arabic).toContain("maxLength=\"500\"");
   });
+
+  it("renders approved public reviews in a swipeable infinite marquee when 2+ reviews exist", () => {
+    const html = renderToStaticMarkup(
+      <FeedbackSection
+        language="ar"
+        reviews={[
+          { _id: "r1", rating: "better", comment: "كنافة ممتازة جدًا", name: "أحمد", locale: "ar", createdAt: "2026-12-01T10:00:00Z" },
+          { _id: "r2", rating: "better", comment: "خدمة سريعة وتغليف رائع", name: "سارة", locale: "ar", createdAt: "2026-12-02T10:00:00Z" },
+        ]}
+      />,
+    );
+    expect(html).toContain("guest-stories-marquee is-infinite");
+    expect(html).toContain("كنافة ممتازة جدًا");
+    expect(html).toContain("خدمة سريعة وتغليف رائع");
+    expect(html).toContain("aria-hidden=\"true\"");
+    expect(html).toContain("guest-stories-nav");
+  });
+
+  it("shows a read-more button only for long public reviews", () => {
+    const longComment = "تجربة رائعة جدًا والحلويات طازجة وممتازة ".repeat(6);
+    const html = renderToStaticMarkup(
+      <FeedbackSection
+        language="ar"
+        reviews={[
+          { _id: "r1", rating: "better", comment: longComment, name: "أحمد", locale: "ar", createdAt: "2026-12-01T10:00:00Z" },
+        ]}
+      />,
+    );
+    expect(html).toContain("guest-story-more");
+    expect(html).toContain("اقرأ المزيد");
+  });
 });

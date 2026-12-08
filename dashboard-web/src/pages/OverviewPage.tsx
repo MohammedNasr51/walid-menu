@@ -9,6 +9,7 @@ import {
   LuPencil as Edit3,
   LuExternalLink as ExternalLink,
   LuLayers as Layers3,
+  LuLoaderCircle as LoaderCircle,
   LuPackageX as PackageX,
   LuPlus as Plus,
   LuQrCode as QrCode,
@@ -180,8 +181,33 @@ export function OverviewPage({
             <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
             <span className="chart-legend-item"><i style={{ background: "#cd914d" }} /> إضافات السلة</span>
             <span className="chart-legend-item"><i style={{ background: "#186462" }} /> نقرات الطلب</span>
+            {activityQuery.isFetching && activityQuery.data && (
+              <span className="chart-fetching-note">
+                <LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ التحديث…
+              </span>
+            )}
           </div>
-          {activitySeries.length === 0 ? (
+          {activityQuery.isLoading || (activityQuery.isFetching && !activityQuery.data) ? (
+            <div className="chart-loading-skeleton" role="status" aria-busy="true" aria-label="جارٍ تحميل بيانات النشاط">
+              <div className="chart-loading-bars" aria-hidden="true">
+                <span style={{ height: "42%" }} />
+                <span style={{ height: "68%" }} />
+                <span style={{ height: "54%" }} />
+                <span style={{ height: "84%" }} />
+                <span style={{ height: "62%" }} />
+                <span style={{ height: "90%" }} />
+                <span style={{ height: "72%" }} />
+              </div>
+              <small>جارٍ تحميل بيانات النشاط…</small>
+            </div>
+          ) : activityQuery.isError ? (
+            <div className="table-empty">
+              تعذر تحميل بيانات النشاط.{" "}
+              <button type="button" className="secondary small-button" style={{ marginTop: 10 }} onClick={() => activityQuery.refetch()}>
+                إعادة المحاولة
+              </button>
+            </div>
+          ) : activitySeries.length === 0 ? (
             <div className="table-empty">لا توجد بيانات تفاعل خلال هذه الفترة بعد.</div>
           ) : (
             <ChartHost height={230}>

@@ -268,6 +268,13 @@ export const Order = mongoose.model(
       items: { type: [orderItemSnapshot], required: true },
       total: { type: Number, required: true },
       whatsappUrl: { type: String, required: true },
+      customer: {
+        orderType: { type: String, enum: ["delivery", "pickup"], default: "delivery" },
+        name: { type: String, default: "", maxlength: 100 },
+        phone: { type: String, default: "", maxlength: 30 },
+        address: { type: String, default: "", maxlength: 300 },
+        branch: { type: String, default: "", maxlength: 120 },
+      },
     },
     { timestamps: true },
   )
@@ -304,9 +311,13 @@ export const Feedback = mongoose.model(
       contactName: { type: String, default: "", maxlength: 100 },
       contactPhone: { type: String, default: "", maxlength: 30 },
       locale: { type: String, enum: ["ar", "en"], default: "ar" },
+      approvedForPublic: { type: Boolean, default: false },
+      approvedAt: { type: Date, default: null },
     },
     { timestamps: true },
-  ).index({ tenantId: 1, createdAt: -1 }),
+  )
+    .index({ tenantId: 1, createdAt: -1 })
+    .index({ tenantId: 1, approvedForPublic: 1, createdAt: -1 }),
 );
 const offerChoiceSelection = new mongoose.Schema(
   {

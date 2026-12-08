@@ -151,7 +151,7 @@ export function BrandingPage({ user }: { user?: User }) {
     } finally {
       setRestoringDefaults(false);
       setConfirmResetOpen(false);
-      toast.info("تم استرجاع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط «حفظ التغييرات» لتطبيقها.");
+      toast.info("تم استرجاع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط حفظ التغييرات لتطبيقها.");
     }
   };
 

@@ -105,8 +105,26 @@ describe("cart presentation", () => {
       />,
     );
     expect(html).not.toContain("cart-closed-notice");
-    expect(html).toContain("نستقبل الطلبات فور الفتح");
+    expect(html).toContain("يعود التوصيل قريبًا");
     expect(html).toContain("order-add-closed");
     expect(html).toContain("disabled");
+  });
+
+  it("renders clickable product name links and optional customer info toggle", () => {
+    const html = renderToStaticMarkup(
+      <CartDrawer
+        open
+        lines={[line]}
+        products={[product]}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        whatsapp="201234567890"
+        onChange={() => {}}
+        onClose={() => {}}
+        onOpenProduct={() => {}}
+      />,
+    );
+    expect(html).toContain("cart-line-name-btn");
+    expect(html).toContain("cart-customer-toggle");
   });
 });

@@ -88,7 +88,7 @@ export function StaffPage({ user }: { user: User }) {
       setOneTimeSecret({ email: result.user.email, password: result.temporaryPassword });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
       queryClient.invalidateQueries({ queryKey: ["roles"] });
-      toast.success(`تم إنشاء حساب الموظف «${result.user.name}» بنجاح`);
+      toast.success(`تم إنشاء حساب الموظف ${result.user.name} بنجاح`);
     },
     onError: (err) => {
       toast.error(friendlyError(err, "تعذر إنشاء حساب الموظف."));

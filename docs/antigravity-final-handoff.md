@@ -233,6 +233,13 @@
   - Added `cacheVersion` on `MenuPublication` and in-memory `menu-cache.ts` (`5 min` TTL, version-keyed across Deno Deploy isolates). `GET /api/public/:slug/menu` checks `MenuPublication` first and serves cached JSON or `304 Not Modified` without re-querying products, categories, offers, orders, or analytics buckets on cache hits.
   - Set `Cache-Control: public, max-age=0, must-revalidate` + `ETag` on `/:slug/menu` and `/:slug/offers`, and hooked `bumpMenuCacheVersion` / `invalidateMenuCache` into all dashboard menu/branding/offer/ordering-settings mutations and `POST /publication/publish`.
   - Switched `menu-web` `useQuery` from `initialData` + `initialDataUpdatedAt` to `placeholderData: cachedMenu?.data`, `staleTime: 5 * 60_000`, `refetchOnWindowFocus: false`, and `fetch(..., { cache: "no-cache" })` for instant paint from `localStorage`, zero tab-switch request spam, and immediate updates on reload after dashboard saves/publish.
+- **Menu Ordering UX, Public Reviews Marquee, Delivery-Only Status Bar & Dashboard Polish (2026-12-08):**
+  - **Local Favorites & Quick-Add Card Stepper (`ProductCard.tsx`, `productSearch.ts`, `App.tsx`, `styles.css`):** Added `localStorage`-persisted heart favorite toggles on product cards + a `المفضلة` / `Favorites` filter chip with live count across categories, plus a `+ أضف` / `- qty +` inline stepper on simple available products (no required variants/extras).
+  - **Cart Ordering, Clickable Product Links & Smooth Customer Details (`cart.ts`, `CartDrawer.tsx`, `order-pricing.ts`, `public-order.routes.ts`, `models.ts`):** Prepended newly added/incremented items to the top of the cart, made cart product names close the drawer and open `ProductModal` (`?product=<slug>`), and added a smooth CSS Grid (`0fr -> 1fr`) collapsible customer details drawer (Delivery vs. Branch Pickup, Name, Phone, Address; no branch selector since single-branch) persisted in `localStorage` and saved on orders.
+  - **Compact, Broken-Glyph-Free WhatsApp Message (`api-server/src/order-pricing.ts`):** Removed 4-byte emojis (fixing `` diamonds on Windows WhatsApp Desktop) and `1.`/`•` Markdown list triggers (fixing vertical gaps and RTL bullet misalignment), combining Quantity + Price on one line with item count in the header.
+  - **Delivery-Only Working Hours & Sticky Nav Status Bar (`working-hours.ts`, `workingHours.ts`, `ClosedFloatingBadge.tsx`, `Header.tsx`, `OrderingSettingsPage.tsx`, `styles.css`):** Clarified working hours apply to online/delivery ordering only, fixed `pickCustom` so Arabic custom messages never leak into English mode, and moved the closed notice into the sticky header as a centered status pill on desktop (`> 720px`) and a slim full-width docked bar on mobile (`<= 720px`) with dropdown hours popover and adjusted `--nav-h`.
+  - **Public Approved Guest Reviews Infinite Marquee (`models.ts`, `permissions.ts`, `audit.ts`, `dashboard-insights.routes.ts`, `public.routes.ts`, `FeedbackPage.tsx`, `demoSandbox.ts`, `FeedbackSection.tsx`, `styles.css`):** Added admin `PATCH /feedback/:id/approval` toggle (with audit log + cache bump) and exposed up to 12 approved reviews (excluding `contactPhone`) on `GET /:slug/menu`. Rendered them above the menu feedback form as an infinite auto-gliding, touch/mouse-swipeable marquee with uniform `224px` card height, fixed responsive width (`310px` desktop / `min(272px, calc(100vw - 48px))` mobile), 4-line text clamping, and a `"اقرأ المزيد"` / `"Read more"` modal for long reviews.
+  - **Dashboard Refetch Loading States & Sonner Toast Polish (`OverviewPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `AuditLogsPage.tsx`, `LoginPage.tsx`, `ImageUploadField.tsx`, `BrandingPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `crud.css`, `menu-web/src/styles.css`):** Replaced the Overview chart `"لا توجد بيانات"` flash with shimmer bar skeletons + `.chart-fetching-note` / `.fetching-pill` indicators across dashboard filters, upgraded `.brand-sonner-toast` styling, stripped `«»` guillemets, and removed noisy toasts (per-item cart delete, login/demo entry, image upload success).
 
 ---
 
@@ -250,13 +257,13 @@
 
 ---
 
-## 3. Verified Test & Build Status (as of 2026-12-07)
+## 3. Verified Test & Build Status (as of 2026-12-08)
 
 | App | Tests | Build |
 | --- | --- | --- |
 | `api-server` | 12 files / 75 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`313.40 kB` main + lazy pages) |
-| `menu-web` | 14 files / 53 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`288.61 kB` main + lazy chunks) |
+| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`314.12 kB` main + lazy pages) |
+| `menu-web` | 14 files / 59 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`294.40 kB` main + lazy chunks) |
 
 ---
 

@@ -76,7 +76,40 @@ describe("Product image toggle & closed floating sign", () => {
     );
     const html = renderToStaticMarkup(<ClosedFloatingBadge closedCopy={closedCopy} language="ar" />);
     expect(html).toContain("closed-floating");
-    expect(html).toContain("closed-sign-svg");
-    expect(html).toContain("مغلق الآن");
+    expect(html).toContain("closed-nav-pill");
+    expect(html).toContain("التوصيل متوقف حاليًا");
+  });
+
+  it("renders favorite heart button and quick-add / inline stepper for simple available items", () => {
+    const simpleProduct: Product = { ...sampleProduct, available: true };
+    const htmlAdd = renderToStaticMarkup(
+      <ProductCard
+        product={simpleProduct}
+        language="ar"
+        t={(v) => v?.ar || ""}
+        isFavorite
+        onToggleFavorite={() => {}}
+        cartQuantity={0}
+        onQuickAdd={() => {}}
+        onQuickChangeQty={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    expect(htmlAdd).toContain("product-fav-btn active");
+    expect(htmlAdd).toContain("card-quick-add");
+
+    const htmlStepper = renderToStaticMarkup(
+      <ProductCard
+        product={simpleProduct}
+        language="ar"
+        t={(v) => v?.ar || ""}
+        cartQuantity={2}
+        onQuickAdd={() => {}}
+        onQuickChangeQty={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    expect(htmlStepper).toContain("card-qty-stepper");
+    expect(htmlStepper).toContain(">2<");
   });
 });

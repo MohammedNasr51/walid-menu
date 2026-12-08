@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
+  LuChevronDown as ChevronDown,
   LuClock as Clock,
+  LuMapPin as MapPin,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
+  LuStore as Store,
   LuTrash2 as Trash2,
   LuTriangleAlert as AlertTriangle,
+  LuTruck as Truck,
   LuX as X,
 } from "react-icons/lu";
 import {
@@ -16,10 +20,13 @@ import {
   getCheckoutAttempt,
   isPackedOfferLine,
   maxOfferQuantity,
+  readCustomerInfo,
   reconcileCart,
   removeCartLine,
   updateOfferQuantity,
+  writeCustomerInfo,
   type CartLine,
+  type CustomerCheckoutInfo,
 } from "../cart";
 import type { Language, Offer, Product, Translate } from "../types";
 import { formatMoney, getTenantSlug } from "../utils";
@@ -32,16 +39,26 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
   whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; showProductImages?: boolean;
-  onChange: (lines: CartLine[]) => void; onClose: () => void; onCheckoutClick?: () => void;
+  onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, onChange, onClose, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
   const ar = language === "ar";
   const isClosed = Boolean(workingHoursStatus && !workingHoursStatus.isOpen);
   const closedCopy = isClosed && workingHoursStatus ? getClosedCopy(workingHoursStatus, language) : null;
   const change = (next: CartLine[]) => { onChange(next); setError(""); };
+  const updateCustomer = (patch: Partial<CustomerCheckoutInfo>) => {
+    setCustomer((cur) => {
+      const next = { ...cur, ...patch };
+      writeCustomerInfo(next);
+      return next;
+    });
+  };
+  const hasCustomerInfo = Boolean(customer.name.trim() || customer.phone.trim() || customer.address.trim() || customer.orderType === "pickup");
   const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
   const validLineIds = new Set(validLines.map((line) => line.id));
 
@@ -62,7 +79,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     try {
       const response = await fetch(`${API_URL}/public/${encodeURIComponent(getTenantSlug())}/orders`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers))),
+        body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers, customer), customer)),
       });
       const result = await response.json() as { message?: string; whatsappUrl?: string };
       if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
@@ -120,10 +137,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   <strong>{offerTitle}</strong>
                   <button
                     type="button"
-                    onClick={() => {
-                      change(removeCartLine(lines, line.id));
-                      toast.info(ar ? `تم حذف العرض «${offerTitle}»` : `Removed offer "${offerTitle}"`);
-                    }}
+                    onClick={() => change(removeCartLine(lines, line.id))}
                     aria-label={ar ? `حذف العرض ${offerTitle}` : `Remove offer ${offerTitle}`}
                   ><Trash2 aria-hidden="true" /></button>
                 </div>
@@ -180,10 +194,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                 <strong>{fallbackName}</strong>
                 <button
                   type="button"
-                  onClick={() => {
-                    change(removeCartLine(lines, line.id));
-                    toast.info(ar ? `تم حذف «${fallbackName}»` : `Removed "${fallbackName}"`);
-                  }}
+                  onClick={() => change(removeCartLine(lines, line.id))}
                   aria-label={ar ? `حذف ${fallbackName}` : `Remove ${fallbackName}`}
                 ><Trash2 aria-hidden="true" /></button>
               </div>
@@ -198,14 +209,26 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             {showProductImages && (
               <div className="cart-product-image">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
             )}
-            <div className="cart-line-info"><div className="cart-line-title"><strong>{t(product.name)}</strong><button
-              type="button"
-              onClick={() => {
-                change(removeCartLine(lines, line.id));
-                toast.info(ar ? `تم حذف «${t(product.name)}»` : `Removed "${t(product.name)}"`);
-              }}
-              aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}
-            ><Trash2 aria-hidden="true" /></button></div>
+            <div className="cart-line-info"><div className="cart-line-title">
+              {onOpenProduct ? (
+                <button
+                  type="button"
+                  className="cart-line-name-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenProduct(product);
+                  }}
+                >
+                  <strong>{t(product.name)}</strong>
+                </button>
+              ) : (
+                <strong>{t(product.name)}</strong>
+              )}
+              <button
+                type="button"
+                onClick={() => change(removeCartLine(lines, line.id))}
+                aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}
+              ><Trash2 aria-hidden="true" /></button></div>
               {line.choices.length > 0 && <small>{line.choices.flatMap((choice) => choice.choiceIndexes.map((index) => t(groups[choice.groupIndex]?.choices[index]?.name))).filter(Boolean).join("، ")}</small>}
               <b>{formatMoney(cartLinePrice(line, product, offers), language)}</b>
             </div>
@@ -216,6 +239,85 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         </article>;
       })}</div>
       <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
+        {!isClosed && validLines.length > 0 && (
+          <div className={`cart-customer-box${customerOpen ? " open" : ""}`}>
+            <button
+              type="button"
+              className="cart-customer-toggle"
+              aria-expanded={customerOpen}
+              onClick={() => setCustomerOpen((openState) => !openState)}
+            >
+              <span className="cart-customer-toggle-label">
+                <MapPin aria-hidden="true" />
+                <span>{ar ? "بيانات التوصيل / الاستلام (اختياري)" : "Delivery / Pickup details (optional)"}</span>
+              </span>
+              <span className="cart-customer-toggle-meta">
+                {hasCustomerInfo && <i className="cart-customer-dot" aria-hidden="true" />}
+                <ChevronDown className="cart-customer-chevron" aria-hidden="true" />
+              </span>
+            </button>
+            <div
+              className="cart-customer-collapse"
+              aria-hidden={!customerOpen}
+              inert={!customerOpen}
+            >
+              <div className="cart-customer-collapse-inner">
+                <div className="cart-customer-fields">
+                  <div className="cart-order-type" role="group" aria-label={ar ? "طريقة الاستلام" : "Order type"}>
+                    <button
+                      type="button"
+                      className={customer.orderType === "delivery" ? "active" : ""}
+                      aria-pressed={customer.orderType === "delivery"}
+                      onClick={() => updateCustomer({ orderType: "delivery" })}
+                    >
+                      <Truck aria-hidden="true" />
+                      <span>{ar ? "توصيل" : "Delivery"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={customer.orderType === "pickup" ? "active" : ""}
+                      aria-pressed={customer.orderType === "pickup"}
+                      onClick={() => updateCustomer({ orderType: "pickup" })}
+                    >
+                      <Store aria-hidden="true" />
+                      <span>{ar ? "استلام من الفرع" : "Branch pickup"}</span>
+                    </button>
+                  </div>
+                  <div className="cart-customer-grid">
+                    <input
+                      type="text"
+                      maxLength={100}
+                      value={customer.name}
+                      onChange={(event) => updateCustomer({ name: event.target.value })}
+                      placeholder={ar ? "الاسم" : "Your name"}
+                      aria-label={ar ? "الاسم" : "Your name"}
+                    />
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      dir="ltr"
+                      maxLength={30}
+                      value={customer.phone}
+                      onChange={(event) => updateCustomer({ phone: event.target.value })}
+                      placeholder={ar ? "رقم الهاتف" : "Phone number"}
+                      aria-label={ar ? "رقم الهاتف" : "Phone number"}
+                    />
+                  </div>
+                  {customer.orderType === "delivery" && (
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={customer.address}
+                      onChange={(event) => updateCustomer({ address: event.target.value })}
+                      placeholder={ar ? "العنوان بالتفصيل" : "Delivery address"}
+                      aria-label={ar ? "العنوان بالتفصيل" : "Delivery address"}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         {!whatsapp && !isClosed && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
         {error && <div role="alert" className="cart-error"><AlertTriangle aria-hidden="true" /><span>{error}</span></div>}
         <button className={`order-add${isClosed ? " order-add-closed" : ""}`} disabled={pending || isClosed || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}>

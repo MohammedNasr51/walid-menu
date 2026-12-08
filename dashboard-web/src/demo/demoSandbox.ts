@@ -62,6 +62,7 @@ type DemoFeedbackEntry = {
   contactName: string;
   contactPhone: string;
   locale: "ar" | "en";
+  approvedForPublic?: boolean;
   createdAt: string;
 };
 
@@ -1264,6 +1265,20 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
       recentComments: entries.filter((e) => e.comment || e.contactName || e.contactPhone),
     };
     return feedbackRes as T;
+  }
+
+  // Feedback approval toggle
+  const feedbackApprovalMatch = pathname.match(/^\/dashboard\/feedback\/([^/]+)\/approval$/);
+  if (feedbackApprovalMatch && method === "PATCH") {
+    const id = feedbackApprovalMatch[1];
+    const entry = state.feedback.find((f) => f._id === id);
+    if (!entry) throw new Error("Feedback entry not found");
+    entry.approvedForPublic = Boolean(body.approved);
+    return {
+      _id: entry._id,
+      approvedForPublic: entry.approvedForPublic,
+      approvedAt: entry.approvedForPublic ? new Date().toISOString() : null,
+    } as T;
   }
 
   // QR

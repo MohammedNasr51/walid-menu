@@ -22,9 +22,50 @@ export type CartLine = {
   offerItems?: CartOfferItem[];
 };
 
+export type CustomerCheckoutInfo = {
+  orderType: "delivery" | "pickup";
+  name: string;
+  phone: string;
+  address: string;
+  branch: string;
+};
+
 const KEY = "waleed-menu-cart-v1";
 const ATTEMPT_KEY = "waleed-menu-checkout-v1";
+const CUSTOMER_KEY = "waleed-menu-customer-v1";
 const MAX_CHECKOUT_LINES = 30;
+
+export const DEFAULT_CUSTOMER_INFO: CustomerCheckoutInfo = {
+  orderType: "delivery",
+  name: "",
+  phone: "",
+  address: "",
+  branch: "",
+};
+
+export function readCustomerInfo(): CustomerCheckoutInfo {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOMER_KEY) || "null") as Partial<CustomerCheckoutInfo> | null;
+    if (!raw || typeof raw !== "object") return { ...DEFAULT_CUSTOMER_INFO };
+    return {
+      orderType: raw.orderType === "pickup" ? "pickup" : "delivery",
+      name: typeof raw.name === "string" ? raw.name.slice(0, 100) : "",
+      phone: typeof raw.phone === "string" ? raw.phone.slice(0, 30) : "",
+      address: typeof raw.address === "string" ? raw.address.slice(0, 300) : "",
+      branch: typeof raw.branch === "string" ? raw.branch.slice(0, 120) : "",
+    };
+  } catch {
+    return { ...DEFAULT_CUSTOMER_INFO };
+  }
+}
+
+export function writeCustomerInfo(info: CustomerCheckoutInfo): void {
+  try {
+    localStorage.setItem(CUSTOMER_KEY, JSON.stringify(info));
+  } catch {
+    /* Ignore storage quota errors. */
+  }
+}
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
@@ -141,17 +182,16 @@ export function addProductToCart(lines: CartLine[], incoming: CartLine): CartLin
   );
 
   if (matchIndex !== -1) {
-    return lines.map((line, index) => {
-      if (index !== matchIndex) return line;
-      const nextQuantity = Math.min(1000, round2(line.quantity + incoming.quantity));
-      return { ...line, quantity: nextQuantity };
-    });
+    const existing = lines[matchIndex];
+    const nextQuantity = Math.min(1000, round2(existing.quantity + incoming.quantity));
+    const updated = { ...existing, quantity: nextQuantity };
+    return [updated, ...lines.filter((_, index) => index !== matchIndex)];
   }
 
   if (checkoutLineCount(lines) + 1 > MAX_CHECKOUT_LINES) {
     throw new Error("Cart can contain at most 30 items");
   }
-  return [...lines, { ...incoming, note: incomingNote }];
+  return [{ ...incoming, note: incomingNote }, ...lines];
 }
 
 function offerItemsSignature(items: ReadonlyArray<{ productId: string; quantity: number; choices: CartChoice[] }>): string {
@@ -181,10 +221,9 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
 
   if (existingIndex !== -1) {
     const limit = maxOfferQuantity(nextOfferItems);
-    return lines.map((line, index) => {
-      if (index !== existingIndex) return line;
-      return { ...line, quantity: Math.min(limit, line.quantity + 1) };
-    });
+    const existing = lines[existingIndex];
+    const updated = { ...existing, quantity: Math.min(limit, existing.quantity + 1) };
+    return [updated, ...lines.filter((_, index) => index !== existingIndex)];
   }
 
   if (checkoutLineCount(lines) + offer.items.length > MAX_CHECKOUT_LINES) {
@@ -192,7 +231,6 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
   }
 
   return [
-    ...lines,
     {
       id: crypto.randomUUID(),
       productId: offer._id,
@@ -203,6 +241,7 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
       offerTitle: { ar: offer.title.ar || "", en: offer.title.en || "" },
       offerItems: nextOfferItems,
     },
+    ...lines,
   ];
 }
 
@@ -337,7 +376,23 @@ function combineNotes(baseNote: string, extraNote: string): string {
   return (a || b).slice(0, 500);
 }
 
-export function buildOrderPayload(lines: CartLine[], locale: Language, attemptId: string) {
+function normalizeCustomerPayload(customer?: CustomerCheckoutInfo) {
+  if (!customer) return undefined;
+  const orderType = customer.orderType === "pickup" ? "pickup" : "delivery";
+  const name = customer.name.trim().slice(0, 100);
+  const phone = customer.phone.trim().slice(0, 30);
+  const address = orderType === "delivery" ? customer.address.trim().slice(0, 300) : "";
+  const branch = orderType === "pickup" ? customer.branch.trim().slice(0, 120) : "";
+  if (orderType === "delivery" && !name && !phone && !address) return undefined;
+  return { orderType, name, phone, address, branch };
+}
+
+export function buildOrderPayload(
+  lines: CartLine[],
+  locale: Language,
+  attemptId: string,
+  customer?: CustomerCheckoutInfo,
+) {
   const items = lines.flatMap((line) => {
     if (isPackedOfferLine(line)) {
       return line.offerItems!.map((item) => ({
@@ -357,12 +412,24 @@ export function buildOrderPayload(lines: CartLine[], locale: Language, attemptId
     }];
   });
 
-  return { attemptId, locale, items };
+  const normalizedCustomer = normalizeCustomerPayload(customer);
+  return {
+    attemptId,
+    locale,
+    items,
+    ...(normalizedCustomer ? { customer: normalizedCustomer } : {}),
+  };
 }
 
-export function getCheckoutAttempt(lines: CartLine[], products: Product[] = [], offers: Offer[] = []): string {
+export function getCheckoutAttempt(
+  lines: CartLine[],
+  products: Product[] = [],
+  offers: Offer[] = [],
+  customer?: CustomerCheckoutInfo,
+): string {
   const signature = JSON.stringify({
     lines,
+    customer: normalizeCustomerPayload(customer) ?? null,
     prices: lines.flatMap((line) => {
       const ids = isPackedOfferLine(line) ? line.offerItems!.map((item) => item.productId) : [line.productId];
       return ids.map((id) => {

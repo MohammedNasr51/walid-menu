@@ -229,21 +229,37 @@ function formatArabicQuantityWithUnit(quantity: number, salesUnit: SalesUnit): s
   return salesUnit === "kg" ? `${quantity} كجم` : `${quantity} قطعة`;
 }
 
+export type OrderCustomerInfo = {
+  orderType?: "delivery" | "pickup";
+  name?: string;
+  phone?: string;
+  address?: string;
+  branch?: string;
+};
+
+function formatArabicItemCount(count: number): string {
+  if (count === 1) return "صنف واحد";
+  if (count === 2) return "صنفان";
+  if (count >= 3 && count <= 10) return `${count} أصناف`;
+  return `${count} صنف`;
+}
+
 export function buildWhatsappMessage(params: {
   reference: string;
   locale: OrderLocale;
   items: OrderItemSnapshot[];
   total: number;
+  customer?: OrderCustomerInfo;
 }): string {
-  const { reference, items, total } = params;
+  const { reference, items, total, customer } = params;
   const currency = "ج.م";
-  const divider = "━━━━━━━━━━━━━━━";
+  const divider = "──────────────";
   const lines: string[] = [];
 
-  lines.push("🛍️ *طلب جديد*");
+  lines.push("*طلب جديد*");
   lines.push(`رقم الطلب: *${reference}*`);
   lines.push(divider);
-  lines.push("📋 *تفاصيل الطلب:*");
+  lines.push(`*تفاصيل الطلب (${formatArabicItemCount(items.length)}):*`);
   lines.push("");
 
   let totalDiscount = 0;
@@ -254,8 +270,17 @@ export function buildWhatsappMessage(params: {
     const offerName = item.offerTitle ? pickArabicFirst(item.offerTitle) : "";
     const titleSuffix = offerName ? ` _(عرض: ${offerName})_` : "";
 
-    lines.push(`${index + 1}. *${itemName}*${titleSuffix}`);
-    lines.push(`   • الكمية: ${qtyLabel}`);
+    const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
+      ? roundMoney(item.discountAmount)
+      : 0;
+    totalDiscount = roundMoney(totalDiscount + discountAmt);
+
+    const priceLabel = discountAmt > 0
+      ? `*${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`
+      : `*${formatMoneyAmount(item.lineTotal)} ${currency}*`;
+
+    lines.push(`*${index + 1}) ${itemName}*${titleSuffix}`);
+    lines.push(`الكمية: ${qtyLabel} | السعر: ${priceLabel}`);
 
     if (item.choices.length > 0) {
       const formattedChoices = item.choices
@@ -265,22 +290,11 @@ export function buildWhatsappMessage(params: {
           return groupLabel ? `${groupLabel}: ${choiceLabel}` : choiceLabel;
         })
         .join("، ");
-      lines.push(`   • الاختيارات: ${formattedChoices}`);
+      lines.push(`الاختيارات: ${formattedChoices}`);
     }
 
     if (item.note) {
-      lines.push(`   • ملاحظة: ${item.note}`);
-    }
-
-    const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
-      ? roundMoney(item.discountAmount)
-      : 0;
-    totalDiscount = roundMoney(totalDiscount + discountAmt);
-
-    if (discountAmt > 0) {
-      lines.push(`   • السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`);
-    } else {
-      lines.push(`   • السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}*`);
+      lines.push(`ملاحظة: ${item.note}`);
     }
 
     if (index < items.length - 1) {
@@ -290,14 +304,27 @@ export function buildWhatsappMessage(params: {
 
   lines.push(divider);
   if (totalDiscount > 0) {
-    lines.push(`🏷️ إجمالي الخصم: ${formatMoneyAmount(totalDiscount)} ${currency}`);
+    lines.push(`إجمالي الخصم: ${formatMoneyAmount(totalDiscount)} ${currency}`);
   }
-  lines.push(`💰 *الإجمالي المطلوب: ${formatMoneyAmount(total)} ${currency}*`);
+  lines.push(`*الإجمالي المطلوب: ${formatMoneyAmount(total)} ${currency}*`);
   lines.push(divider);
-  lines.push("📍 *بيانات التوصيل (يرجى استكمالها):*");
-  lines.push("• الاسم: ");
-  lines.push("• رقم الهاتف: ");
-  lines.push("• العنوان بالتفصيل: ");
+
+  const orderType = customer?.orderType === "pickup" ? "pickup" : "delivery";
+  const customerName = customer?.name?.trim() || "";
+  const customerPhone = customer?.phone?.trim() || "";
+  const customerAddress = customer?.address?.trim() || "";
+  const hasAnyCustomerInfo = Boolean(customerName || customerPhone || customerAddress || customer?.orderType === "pickup");
+
+  if (orderType === "pickup") {
+    lines.push("*نوع الطلب:* استلام من الفرع");
+    lines.push(`الاسم: ${customerName}`);
+    lines.push(`الهاتف: ${customerPhone}`);
+  } else {
+    lines.push(hasAnyCustomerInfo ? "*بيانات التوصيل:*" : "*بيانات التوصيل (يرجى استكمالها):*");
+    lines.push(`الاسم: ${customerName}`);
+    lines.push(`الهاتف: ${customerPhone}`);
+    lines.push(`العنوان: ${customerAddress}`);
+  }
 
   return lines.join("\n");
 }
@@ -308,6 +335,7 @@ export function buildWhatsappUrl(params: {
   locale: OrderLocale;
   items: OrderItemSnapshot[];
   total: number;
+  customer?: OrderCustomerInfo;
 }): string {
   const message = buildWhatsappMessage(params);
   return `https://wa.me/${params.whatsappDigits}?text=${encodeURIComponent(message)}`;

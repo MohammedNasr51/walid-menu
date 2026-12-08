@@ -38,10 +38,19 @@ const orderItemSchema = z.object({
   offerId: z.string().trim().min(1).optional(),
 });
 
+const customerInfoSchema = z.object({
+  orderType: z.enum(["delivery", "pickup"]).default("delivery"),
+  name: z.string().trim().max(100).default(""),
+  phone: z.string().trim().max(30).default(""),
+  address: z.string().trim().max(300).default(""),
+  branch: z.string().trim().max(120).default(""),
+}).optional();
+
 const createOrderSchema = z.object({
   attemptId: z.string().trim().min(1).max(128),
   locale: z.enum(["ar", "en"]).default("ar"),
   items: z.array(orderItemSchema).min(1).max(30),
+  customer: customerInfoSchema,
 });
 
 const orderCheckoutLimiter = rateLimit({
@@ -252,6 +261,7 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
       locale: parsed.locale,
       items,
       total,
+      customer: parsed.customer,
     });
 
     try {
@@ -264,6 +274,7 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
         items,
         total,
         whatsappUrl,
+        ...(parsed.customer ? { customer: parsed.customer } : {}),
       });
       return void response.status(201).json(formatOrderResponse(created));
     } catch (error: any) {

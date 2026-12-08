@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
   LuSparkles as Sparkles,
@@ -39,15 +38,14 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
         method: "POST",
         body: JSON.stringify({ email: trimmedEmail, password }),
       });
-      toast.success("تم تسجيل الدخول بنجاح");
       onSuccess();
     } catch (reason) {
-      const msg = friendlyError(
-        reason,
-        "تعذر تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور.",
+      setError(
+        friendlyError(
+          reason,
+          "تعذر تسجيل الدخول. تأكد من البريد الإلكتروني وكلمة المرور.",
+        ),
       );
-      setError(msg);
-      toast.error(msg);
     } finally {
       setPending(false);
     }
@@ -108,7 +106,6 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
             className="login-demo-btn"
             onClick={() => {
               enterDemoMode();
-              toast.success("تم تفعيل الوضع التجريبي التفاعلي");
               onSuccess();
             }}
           >

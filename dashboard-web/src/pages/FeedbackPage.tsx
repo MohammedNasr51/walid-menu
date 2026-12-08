@@ -1,14 +1,25 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
-import { LuMinus as Minus, LuThumbsDown as ThumbsDown, LuThumbsUp as ThumbsUp, LuUser as UserIcon } from "react-icons/lu";
+import {
+  LuEye as Eye,
+  LuEyeOff as EyeOff,
+  LuLoaderCircle as LoaderCircle,
+  LuMinus as Minus,
+  LuThumbsDown as ThumbsDown,
+  LuThumbsUp as ThumbsUp,
+  LuUser as UserIcon,
+} from "react-icons/lu";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest } from "../api/client";
+import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
 import type { DateRangeValue } from "../dateRange";
-import type { FeedbackData } from "../types";
+import { canEditSection } from "../permissions";
+import type { FeedbackData, User } from "../types";
 
 const RATING_LABELS: Record<"better" | "same" | "worse", string> = {
   better: "أعجبتهم التجربة",
@@ -35,8 +46,11 @@ function buildFeedbackWhatsappUrl(rawPhone: string): string {
   return digits ? `https://wa.me/${digits}` : "#";
 }
 
-export function FeedbackPage() {
+export function FeedbackPage({ user }: { user?: User }) {
+  const queryClient = useQueryClient();
+  const canEdit = user ? canEditSection(user, "feedback") : true;
   const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
+  const [commentFilter, setCommentFilter] = useState<"all" | "approved">("all");
   const hasRange = Boolean(period.from || period.to);
 
   const query = useQuery<FeedbackData>({
@@ -47,6 +61,21 @@ export function FeedbackPage() {
       if (period.to) params.set("to", period.to);
       const qs = params.toString();
       return apiRequest(`/dashboard/feedback${qs ? `?${qs}` : ""}`);
+    },
+  });
+
+  const toggleApproval = useMutation({
+    mutationFn: ({ id, approved }: { id: string; approved: boolean }) =>
+      apiRequest(`/dashboard/feedback/${id}/approval`, {
+        method: "PATCH",
+        body: JSON.stringify({ approved }),
+      }),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["feedback"] });
+      toast.success(vars.approved ? "تم اعتماد التقييم للعرض في المنيو العام" : "تم إخفاء التقييم من المنيو العام");
+    },
+    onError: (err) => {
+      toast.error(friendlyError(err, "تعذر تحديث حالة عرض التقييم."));
     },
   });
 
@@ -84,6 +113,12 @@ export function FeedbackPage() {
 
     <PeriodFilter value={period} onChange={setPeriod} allowAll allLabel="كل الفترات" />
 
+    {query.isFetching && !query.isLoading && (
+      <div className="fetching-pill" role="status">
+        <LoaderCircle className="spin-icon" aria-hidden="true" />
+        <span>جارٍ تحديث آراء العملاء…</span>
+      </div>
+    )}
     {query.isLoading && <Skeleton />}
     {query.isError && (
       <div className="page-error">
@@ -191,45 +226,105 @@ export function FeedbackPage() {
         </section>
 
         <section className="order-card">
-          <h3>أحدث التعليقات ({query.data.recentComments.length})</h3>
-          {query.data.recentComments.length === 0 ? (
-            <div className="table-empty">لا توجد تعليقات مكتوبة بعد.</div>
-          ) : (
-            <div className="feedback-comments">
-              {query.data.recentComments.map((item) => (
-                <article key={item._id} className="feedback-comment-item">
-                  <header>
-                    <span className={RATING_CLASS[item.rating]}>{RATING_LABELS[item.rating]}</span>
-                    <small>
-                      {item.createdAt ? new Date(item.createdAt).toLocaleString("ar-EG") : ""}
-                    </small>
-                  </header>
-                  {item.comment && <p>{item.comment}</p>}
-                  {(item.contactName || item.contactPhone) && (
-                    <div className="feedback-contact-bar">
-                      {item.contactName && (
-                        <span className="feedback-contact-chip">
-                          <UserIcon aria-hidden="true" /> {item.contactName}
-                        </span>
-                      )}
-                      {item.contactPhone && (
-                        <a
-                          className="feedback-contact-chip phone"
-                          href={buildFeedbackWhatsappUrl(item.contactPhone)}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          title="مراسلة عبر واتساب"
-                          dir="ltr"
-                        >
-                          <FaWhatsapp aria-hidden="true" /> {item.contactPhone}
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
+          {(() => {
+            const approvedCount = query.data.recentComments.filter((c) => c.approvedForPublic).length;
+            const visibleComments =
+              commentFilter === "approved"
+                ? query.data.recentComments.filter((c) => c.approvedForPublic)
+                : query.data.recentComments;
+            return (
+              <>
+                <div className="feedback-comments-head">
+                  <h3>أحدث التعليقات ({visibleComments.length})</h3>
+                  <div className="feedback-filter-bar" role="group" aria-label="تصفية التعليقات">
+                    <button
+                      type="button"
+                      className={`period-preset-btn${commentFilter === "all" ? " active" : ""}`}
+                      onClick={() => setCommentFilter("all")}
+                    >
+                      الكل ({query.data.recentComments.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`period-preset-btn${commentFilter === "approved" ? " active" : ""}`}
+                      onClick={() => setCommentFilter("approved")}
+                    >
+                      المعروضة في المنيو ({approvedCount})
+                    </button>
+                  </div>
+                </div>
+                {visibleComments.length === 0 ? (
+                  <div className="table-empty">
+                    {commentFilter === "approved"
+                      ? "لم تعتمد أي تعليقات للعرض في المنيو العام بعد."
+                      : "لا توجد تعليقات مكتوبة بعد."}
+                  </div>
+                ) : (
+                  <div className="feedback-comments">
+                    {visibleComments.map((item) => {
+                      const isPendingThis = toggleApproval.isPending && toggleApproval.variables?.id === item._id;
+                      const isApproved = Boolean(item.approvedForPublic);
+                      return (
+                        <article key={item._id} className={`feedback-comment-item${isApproved ? " is-approved" : ""}`}>
+                          <header>
+                            <div className="feedback-item-badges">
+                              <span className={RATING_CLASS[item.rating]}>{RATING_LABELS[item.rating]}</span>
+                              {isApproved && (
+                                <span className="tag-pill tone-teal">معروض في المنيو</span>
+                              )}
+                            </div>
+                            <small>
+                              {item.createdAt ? new Date(item.createdAt).toLocaleString("ar-EG") : ""}
+                            </small>
+                          </header>
+                          {item.comment && <p>{item.comment}</p>}
+                          <div className="feedback-item-footer">
+                            {(item.contactName || item.contactPhone) ? (
+                              <div className="feedback-contact-bar">
+                                {item.contactName && (
+                                  <span className="feedback-contact-chip">
+                                    <UserIcon aria-hidden="true" /> {item.contactName}
+                                  </span>
+                                )}
+                                {item.contactPhone && (
+                                  <a
+                                    className="feedback-contact-chip phone"
+                                    href={buildFeedbackWhatsappUrl(item.contactPhone)}
+                                    target="_blank"
+                                    rel="noreferrer noopener"
+                                    title="مراسلة عبر واتساب"
+                                    dir="ltr"
+                                  >
+                                    <FaWhatsapp aria-hidden="true" /> {item.contactPhone}
+                                  </a>
+                                )}
+                              </div>
+                            ) : <span />}
+                            {canEdit && item.comment && (
+                              <button
+                                type="button"
+                                className={`small-button feedback-approve-btn ${isApproved ? "secondary" : "primary"}`}
+                                disabled={toggleApproval.isPending}
+                                onClick={() => toggleApproval.mutate({ id: item._id, approved: !isApproved })}
+                              >
+                                {isPendingThis ? (
+                                  <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ التحديث…</>
+                                ) : isApproved ? (
+                                  <><EyeOff aria-hidden="true" /> إخفاء من المنيو</>
+                                ) : (
+                                  <><Eye aria-hidden="true" /> عرض في المنيو</>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </section>
       </>
     )}

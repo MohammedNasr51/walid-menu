@@ -61,4 +61,24 @@ describe("menu workingHours", () => {
     expect(en.body).toBe("Custom banner body");
     expect(en.cartBody).toBe("Custom cart body");
   });
+
+  it("uses English delivery-only fallback instead of Arabic custom text when English custom fields are blank", () => {
+    const status = evaluateWorkingHours(
+      {
+        enabled: true,
+        timezone: "Africa/Cairo",
+        openTime: "09:00",
+        closeTime: "23:00",
+        days: [0, 1, 2, 3, 4, 5, 6],
+        bannerTitle: { ar: "عنوان عربي فقط", en: "" },
+        bannerMessage: { ar: "رسالة عربية فقط", en: "" },
+      },
+      new Date("2026-12-06T03:00:00Z"),
+    );
+
+    const en = getClosedCopy(status, "en");
+    expect(en.headline).toContain("delivery");
+    expect(en.headline).not.toContain("عربي");
+    expect(en.body).not.toContain("عربية");
+  });
 });

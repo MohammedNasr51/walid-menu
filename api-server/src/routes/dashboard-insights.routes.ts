@@ -1,5 +1,8 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import { z } from "zod";
+import { recordAudit } from "../audit.ts";
+import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { AnalyticsBucket, Feedback, Order, Product } from "../models.ts";
@@ -260,6 +263,7 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
     contactName: string;
     contactPhone: string;
     locale: "ar" | "en";
+    approvedForPublic: boolean;
     createdAt: unknown;
   }> = [];
 
@@ -279,6 +283,7 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
         contactName,
         contactPhone,
         locale: entry.locale === "en" ? "en" : "ar",
+        approvedForPublic: Boolean(entry.approvedForPublic),
         createdAt: entry.createdAt ?? null,
       });
     }
@@ -294,5 +299,57 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
       worse: roundPercent(counts.worse, total),
     },
     recentComments,
+  });
+}));
+
+const approvalSchema = z.object({
+  approved: z.boolean(),
+}).strict();
+
+dashboardInsightsRouter.patch("/feedback/:id/approval", requirePermission("feedback", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const feedbackId = String(request.params.id ?? "");
+  if (!mongoose.Types.ObjectId.isValid(feedbackId)) {
+    return void response.status(400).json({ message: "Invalid feedback ID" });
+  }
+
+  const parsed = approvalSchema.parse(request.body);
+  const user = request.user!;
+
+  const beforeDoc = await Feedback.findOne({ _id: feedbackId, tenantId: user.tenantId }).lean();
+  if (!beforeDoc) {
+    return void response.status(404).json({ message: "Feedback entry not found" });
+  }
+
+  const updated = await Feedback.findOneAndUpdate(
+    { _id: feedbackId, tenantId: user.tenantId },
+    {
+      $set: {
+        approvedForPublic: parsed.approved,
+        approvedAt: parsed.approved ? new Date() : null,
+      },
+    },
+    { new: true },
+  ).lean();
+
+  if (!updated) {
+    return void response.status(404).json({ message: "Feedback entry not found" });
+  }
+
+  await recordAudit({
+    user,
+    action: parsed.approved ? "enable" : "disable",
+    entity: "feedback",
+    entityId: updated._id,
+    summary: parsed.approved ? "Approved guest review for public menu" : "Hid guest review from public menu",
+    before: { approvedForPublic: Boolean((beforeDoc as any).approvedForPublic) },
+    after: { approvedForPublic: parsed.approved },
+  });
+
+  await bumpMenuCacheVersion(user.tenantId);
+
+  response.json({
+    _id: String(updated._id),
+    approvedForPublic: Boolean((updated as any).approvedForPublic),
+    approvedAt: (updated as any).approvedAt ?? null,
   });
 }));

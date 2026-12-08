@@ -11,6 +11,7 @@ export type AuditEntity =
   | "staff"
   | "role"
   | "offer"
+  | "feedback"
   | "publication";
 
 export type AuditAction =

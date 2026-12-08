@@ -5,13 +5,30 @@ import {
   LuCoffee as Coffee,
   LuEye as Eye,
   LuFlame as Flame,
+  LuHeart as Heart,
+  LuMinus as Minus,
+  LuPlus as Plus,
   LuSparkles as Sparkles,
 } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, LocalizedText, Product, SmartBadgeKey, Translate } from "../types";
 import { formatMoney } from "../utils";
 
-type Props = { product: Product; language: Language; t: Translate; categoryName?: LocalizedText; showImage?: boolean; showSmartBadges?: boolean; index?: number; onOpen: () => void };
+type Props = {
+  product: Product;
+  language: Language;
+  t: Translate;
+  categoryName?: LocalizedText;
+  showImage?: boolean;
+  showSmartBadges?: boolean;
+  isFavorite?: boolean;
+  onToggleFavorite?: () => void;
+  cartQuantity?: number;
+  onQuickAdd?: () => void;
+  onQuickChangeQty?: (nextQty: number) => void;
+  index?: number;
+  onOpen: () => void;
+};
 
 const SMART_BADGE_META: Record<SmartBadgeKey, { ar: string; en: string; className: string }> = {
   most_ordered: { ar: "الأكثر طلبًا", en: "Most ordered", className: "smart-badge smart-badge-ordered" },
@@ -27,12 +44,34 @@ function shouldAnimateOnScroll(): boolean {
   return true;
 }
 
-export function ProductCard({ product, language, t, categoryName, showImage = true, showSmartBadges = true, index = 0, onOpen }: Props) {
+export function ProductCard({
+  product,
+  language,
+  t,
+  categoryName,
+  showImage = true,
+  showSmartBadges = true,
+  isFavorite = false,
+  onToggleFavorite,
+  cartQuantity = 0,
+  onQuickAdd,
+  onQuickChangeQty,
+  index = 0,
+  onOpen,
+}: Props) {
   const isDrink = /drink|latte|coffee|shake|matcha/i.test(product.name.en);
   const Arrow = language === "ar" ? ArrowUpLeft : ArrowUpRight;
   const discount = product.discount;
-  const cardRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(() => !shouldAnimateOnScroll());
+  const ar = language === "ar";
+  const unit = product.salesUnit === "kg" ? "kg" : "piece";
+  const step = unit === "kg" ? 0.5 : 1;
+  const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+  const hasRequiredOptions =
+    (product.variantGroups || []).some((g) => g.required) ||
+    (product.extraGroups || []).some((g) => g.required);
+  const canQuickAdd = Boolean(product.available && !hasRequiredOptions && onQuickAdd);
 
   useEffect(() => {
     if (inView || !shouldAnimateOnScroll()) return;
@@ -57,12 +96,36 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
   const showInlineBadges = !showImage && (hasDiscount || !product.available);
   const hasMetaRow = hasSmartBadges || hasTags || showInlineBadges;
 
-  return (
+  const favButton = onToggleFavorite ? (
     <button
+      type="button"
+      className={`product-fav-btn${isFavorite ? " active" : ""}${!showImage ? " inline" : ""}`}
+      aria-pressed={isFavorite}
+      aria-label={isFavorite ? (ar ? "إزالة من المفضلة" : "Remove from favorites") : (ar ? "إضافة إلى المفضلة" : "Add to favorites")}
+      title={isFavorite ? (ar ? "في المفضلة" : "In favorites") : (ar ? "أضف للمفضلة" : "Add to favorites")}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggleFavorite();
+      }}
+    >
+      <Heart aria-hidden="true" />
+    </button>
+  ) : null;
+
+  return (
+    <article
       ref={cardRef}
+      role="button"
+      tabIndex={0}
       className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
       style={{ "--item-index": index % 6 } as React.CSSProperties}
       onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
     >
       {showImage && (
         <div className="product-art">
@@ -76,11 +139,18 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
                 : `-${formatMoney(discount.value, language)}`}
             </span>
           )}
+          {favButton}
           {!product.available && <b>{getCopy(language).unavailable}</b>}
         </div>
       )}
       <div className="product-body">
-        {categoryName && <span className="product-category">{t(categoryName)}</span>}
+        {!showImage && favButton && (
+          <div className="product-no-image-head">
+            {categoryName ? <span className="product-category">{t(categoryName)}</span> : <span />}
+            {favButton}
+          </div>
+        )}
+        {showImage && categoryName && <span className="product-category">{t(categoryName)}</span>}
         {hasMetaRow && (
           <div className="tags">
             {showInlineBadges && hasDiscount && discount && (
@@ -113,9 +183,45 @@ export function ProductCard({ product, language, t, categoryName, showImage = tr
         <div className="price">
           <span><strong>{formatMoney(product.basePrice, language)}</strong>{product.salesUnit === "kg" && <small>{language === "ar" ? "للكيلو" : "per kg"}</small>}</span>
           {product.oldPrice && <del>{formatMoney(product.oldPrice, language)}</del>}
-          <span className="product-open" aria-hidden="true"><Arrow /></span>
+          {canQuickAdd && cartQuantity > 0 && onQuickChangeQty ? (
+            <div className="card-qty-stepper" onClick={(event) => event.stopPropagation()}>
+              <button
+                type="button"
+                aria-label={ar ? "تقليل الكمية" : "Decrease quantity"}
+                onClick={() => {
+                  const next = round2(cartQuantity - step);
+                  onQuickChangeQty(next > 0 ? next : 0);
+                }}
+              >
+                <Minus aria-hidden="true" />
+              </button>
+              <span aria-live="polite">{cartQuantity}</span>
+              <button
+                type="button"
+                aria-label={ar ? "زيادة الكمية" : "Increase quantity"}
+                onClick={() => onQuickChangeQty(Math.min(1000, round2(cartQuantity + step)))}
+              >
+                <Plus aria-hidden="true" />
+              </button>
+            </div>
+          ) : canQuickAdd ? (
+            <button
+              type="button"
+              className="card-quick-add"
+              aria-label={ar ? `إضافة ${t(product.name)} إلى السلة` : `Add ${t(product.name)} to cart`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onQuickAdd?.();
+              }}
+            >
+              <Plus aria-hidden="true" />
+              <span>{ar ? "أضف" : "Add"}</span>
+            </button>
+          ) : (
+            <span className="product-open" aria-hidden="true"><Arrow /></span>
+          )}
         </div>
       </div>
-    </button>
+    </article>
   );
 }

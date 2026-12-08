@@ -57,7 +57,7 @@ export function RolesPage({ user }: { user: User }) {
     onSuccess: (res) => {
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["roles"] });
-      toast.success(`تم إنشاء الدور «${res.role.name}» بنجاح`);
+      toast.success(`تم إنشاء الدور ${res.role.name} بنجاح`);
     },
     onError: (err) => toast.error(friendlyError(err, "تعذر إنشاء الدور.")),
   });
@@ -72,7 +72,7 @@ export function RolesPage({ user }: { user: User }) {
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["roles"] });
       queryClient.invalidateQueries({ queryKey: ["staff"] });
-      toast.success(`تم تحديث صلاحيات الدور «${res.role.name}» بنجاح`);
+      toast.success(`تم تحديث صلاحيات الدور ${res.role.name} بنجاح`);
     },
     onError: (err) => toast.error(friendlyError(err, "تعذر تحديث الدور.")),
   });

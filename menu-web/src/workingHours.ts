@@ -182,7 +182,7 @@ export function getClosedCopy(status: WorkingHoursStatus, language: Language) {
   const closeStr = formatTime12h(status.closeTime, language);
   const pickCustom = (field?: LocalizedText): string => {
     if (!field) return "";
-    return (field[language] || field.ar || field.en || "").trim();
+    return (field[language] || "").trim();
   };
 
   const customBannerTitle = pickCustom(status.bannerTitle);
@@ -199,18 +199,18 @@ export function getClosedCopy(status: WorkingHoursStatus, language: Language) {
           : openStr;
 
     return {
-      badge: "نستعد لاستقبالكم قريبًا!",
-      headline: customBannerTitle || "أهلًا بك! فريقنا وخدمة التوصيل في استراحة قصيرة الآن",
+      badge: "مواعيد التوصيل والطلب أونلاين",
+      headline: customBannerTitle || "خدمة التوصيل والطلب أونلاين متوقفة مؤقتًا الآن",
       body:
         customBannerMessage ||
-        "تقدر تتصفح المنيو وتجهّز سلتك بكل اللي بتحبه دلوقتي، وهنكون متحمسين جدًا نستقبل طلبك عبر واتساب فور فتح أبوابنا!",
-      cartHeadline: "سلتك جاهزة.. وبنستناك فور الفتح!",
+        "الفروع تعمل وفق مواعيدها المعتادة، ويمكنك تصفح المنيو وتجهيز سلتك الآن وسنسعد باستقبال طلب التوصيل عبر واتساب فور بدء مواعيد التوصيل!",
+      cartHeadline: "سلتك جاهزة فور عودة التوصيل!",
       cartBody:
         customCartMessage ||
-        "الطلب عبر واتساب متوقف مؤقتًا خارج مواعيد العمل لأن فريق التوصيل في استراحة. احتفظ بسلتك وهنكون في قمة الحماس نجهز طلبك أول ما نفتح!",
-      hoursLabel: `مواعيد الطلب: ${openStr} – ${closeStr}`,
-      nextOpenText: `نفتح من جديد: ${nextOpenLabel}`,
-      ctaLabel: "نستقبل الطلبات فور الفتح",
+        "الطلب أونلاين والتوصيل متوقف مؤقتًا خارج مواعيد التوصيل. احتفظ بسلتك وسنجهز طلبك فور عودة الخدمة!",
+      hoursLabel: `مواعيد التوصيل: ${openStr} – ${closeStr}`,
+      nextOpenText: `يعود التوصيل: ${nextOpenLabel}`,
+      ctaLabel: "يعود التوصيل قريبًا",
     };
   }
 
@@ -223,17 +223,17 @@ export function getClosedCopy(status: WorkingHoursStatus, language: Language) {
         : openStr;
 
   return {
-    badge: "Opening again soon!",
-    headline: customBannerTitle || "Welcome! Our team & delivery service are taking a quick breather",
+    badge: "Online Delivery Hours",
+    headline: customBannerTitle || "Online delivery ordering is currently paused",
     body:
       customBannerMessage ||
-      "Feel free to browse the menu and fill your cart with your favorites — we can't wait to receive your WhatsApp order as soon as we're back open!",
-    cartHeadline: "Your cart is saved — we can't wait to serve you!",
+      "Our branches follow their regular in-store hours. Feel free to browse the menu and prepare your cart — we'll be happy to receive your WhatsApp delivery order as soon as delivery resumes!",
+    cartHeadline: "Your cart is saved for when delivery resumes!",
     cartBody:
       customCartMessage ||
-      "WhatsApp delivery ordering is paused outside working hours while our delivery team is away. Keep your cart ready and we'll be thrilled to prepare it the moment we open!",
-    hoursLabel: `Ordering hours: ${openStr} – ${closeStr}`,
-    nextOpenText: `Back open: ${nextOpenLabel}`,
-    ctaLabel: "Ordering opens soon",
+      "WhatsApp delivery ordering is paused outside delivery hours. Keep your cart ready and we'll prepare your order once delivery opens!",
+    hoursLabel: `Delivery hours: ${openStr} – ${closeStr}`,
+    nextOpenText: `Delivery resumes: ${nextOpenLabel}`,
+    ctaLabel: "Delivery opens soon",
   };
 }

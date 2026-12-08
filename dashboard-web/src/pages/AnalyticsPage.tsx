@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   LuCircleCheck as CheckCircle2,
   LuEye as Eye,
+  LuLoaderCircle as LoaderCircle,
   LuMousePointerClick as MousePointerClick,
   LuShoppingBag as ShoppingBag,
   LuShoppingCart as ShoppingCart,
@@ -46,6 +47,12 @@ export function AnalyticsPage() {
 
     <PeriodFilter value={period} onChange={setPeriod} allowAll={false} showLast30 />
 
+    {query.isFetching && !query.isLoading && (
+      <div className="fetching-pill" role="status">
+        <LoaderCircle className="spin-icon" aria-hidden="true" />
+        <span>جارٍ تحديث التحليلات…</span>
+      </div>
+    )}
     {query.isLoading && <Skeleton />}
     {query.isError && (
       <div className="page-error">

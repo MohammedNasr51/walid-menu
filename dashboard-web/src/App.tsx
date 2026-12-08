@@ -108,7 +108,7 @@ export function App() {
           {activePage === "ordering-settings" && <OrderingSettingsPage user={currentUser} />}
           {activePage === "offers" && <OffersPage user={currentUser} />}
           {activePage === "analytics" && <AnalyticsPage />}
-          {activePage === "feedback" && <FeedbackPage />}
+          {activePage === "feedback" && <FeedbackPage user={currentUser} />}
           {activePage === "staff" && <StaffPage user={currentUser} />}
           {activePage === "roles" && <RolesPage user={currentUser} />}
           {activePage === "audit-logs" && <AuditLogsPage user={currentUser} />}

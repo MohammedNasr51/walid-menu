@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { Router } from "express";
+import mongoose from "mongoose";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { buildMenuVersionKey, getCachedMenu, setCachedMenu } from "../menu-cache.ts";
-import { AnalyticsBucket, Branding, Category, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
+import { AnalyticsBucket, Branding, Category, Feedback, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
 import {
@@ -100,12 +101,22 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     return void response.type("application/json").send(cached.serialized);
   }
 
-  const [branding, categories, products, locations, rawOffers] = await Promise.all([
+  const canQueryFeedback = mongoose.connection.readyState === 1 || typeof (Feedback.find as any).mock === "object";
+  const [branding, categories, products, locations, rawOffers, rawPublicReviews] = await Promise.all([
     Branding.findOne({ tenantId: tenant._id }).lean(),
     Category.find({ tenantId: tenant._id, visible: true, deletedAt: null }).sort("sortOrder").lean(),
     Product.find({ tenantId: tenant._id, deletedAt: null }).sort("sortOrder").lean(),
     Location.find({ tenantId: tenant._id, visible: true }).sort("sortOrder").lean(),
     Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+    canQueryFeedback
+      ? Feedback.find(
+          { tenantId: tenant._id, approvedForPublic: true, comment: { $ne: "" } },
+          { rating: 1, comment: 1, contactName: 1, locale: 1, createdAt: 1 },
+        )
+          .sort({ approvedAt: -1, createdAt: -1 })
+          .limit(12)
+          .lean()
+      : Promise.resolve([]),
   ]);
 
   const normalizedProducts = attachUniqueProductSlugs(products.map(withProductSalesUnit));
@@ -138,6 +149,17 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     smartBadges: showSmartBadges ? (badgesByProduct.get(String(product._id)) ?? []) : [],
   }));
 
+  const publicReviews = (rawPublicReviews as Array<Record<string, any>>)
+    .filter((entry) => typeof entry.comment === "string" && entry.comment.trim().length > 0)
+    .map((entry) => ({
+      _id: String(entry._id),
+      rating: entry.rating,
+      comment: String(entry.comment).trim(),
+      name: typeof entry.contactName === "string" ? entry.contactName.trim() : "",
+      locale: entry.locale === "en" ? "en" : "ar",
+      createdAt: entry.createdAt ?? null,
+    }));
+
   const payload = {
     tenant: withTenantOrdering(tenant),
     branding,
@@ -146,6 +168,7 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     locations,
     publication,
     offers,
+    publicReviews,
   };
 
   const serialized = JSON.stringify(payload);

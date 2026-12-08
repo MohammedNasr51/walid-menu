@@ -328,21 +328,21 @@ export function buildClosedOrderMessage(status: WorkingHoursStatus, locale: "ar"
 
   if (locale === "ar") {
     const nextHint = status.opensToday
-      ? `ونفتح أبوابنا اليوم الساعة ${openFormatted}`
+      ? `ويعود التوصيل اليوم الساعة ${openFormatted}`
       : status.opensTomorrow
-        ? `ونفتح أبوابنا غدًا الساعة ${openFormatted}`
+        ? `ويعود التوصيل غدًا الساعة ${openFormatted}`
         : status.nextOpenDay !== null
-          ? `ونفتح أبوابنا يوم ${DAY_NAMES_AR[status.nextOpenDay]} الساعة ${openFormatted}`
+          ? `ويعود التوصيل يوم ${DAY_NAMES_AR[status.nextOpenDay]} الساعة ${openFormatted}`
           : "";
-    return `نعتذر بلطف! فريق التوصيل في استراحة الآن خارج مواعيد العمل (${openFormatted} – ${closeFormatted}). ${nextHint}، وسنكون متحمسين جدًا لاستقبال طلبك فور الفتح!`;
+    return `نعتذر بلطف! خدمة التوصيل والطلب أونلاين متوقفة مؤقتًا خارج مواعيد التوصيل (${openFormatted} – ${closeFormatted}) بينما تعمل الفروع وفق مواعيدها المعتادة. ${nextHint}، وسنسعد بتجهيز طلبك فور عودة التوصيل!`;
   }
 
   const nextHint = status.opensToday
-    ? `We'll be back open today at ${openFormatted}`
+    ? `Online delivery resumes today at ${openFormatted}`
     : status.opensTomorrow
-      ? `We'll be back open tomorrow at ${openFormatted}`
+      ? `Online delivery resumes tomorrow at ${openFormatted}`
       : status.nextOpenDay !== null
-        ? `We'll be back open on ${DAY_NAMES_EN[status.nextOpenDay]} at ${openFormatted}`
-        : "We'll be back open soon";
-  return `Our delivery team is taking a quick break outside working hours (${openFormatted} – ${closeFormatted}). ${nextHint}, and we can't wait to prepare your order!`;
+        ? `Online delivery resumes on ${DAY_NAMES_EN[status.nextOpenDay]} at ${openFormatted}`
+        : "Online delivery resumes soon";
+  return `Online delivery ordering is currently paused outside delivery hours (${openFormatted} – ${closeFormatted}); our branches remain open during regular store hours. ${nextHint}, and we'd love to prepare your order!`;
 }
