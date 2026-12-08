@@ -227,10 +227,10 @@ export function FeedbackPage({ user }: { user?: User }) {
 
         <section className="order-card">
           {(() => {
-            const approvedCount = query.data.recentComments.filter((c) => c.approvedForPublic).length;
+            const approvedCount = query.data.recentComments.filter((c) => c.approvedForPublic && c.allowPublicReview).length;
             const visibleComments =
               commentFilter === "approved"
-                ? query.data.recentComments.filter((c) => c.approvedForPublic)
+                ? query.data.recentComments.filter((c) => c.approvedForPublic && c.allowPublicReview)
                 : query.data.recentComments;
             return (
               <>
@@ -263,7 +263,9 @@ export function FeedbackPage({ user }: { user?: User }) {
                   <div className="feedback-comments">
                     {visibleComments.map((item) => {
                       const isPendingThis = toggleApproval.isPending && toggleApproval.variables?.id === item._id;
-                      const isApproved = Boolean(item.approvedForPublic);
+                      const hasConsent = item.allowPublicReview === true;
+                      const isApproved = Boolean(item.approvedForPublic && hasConsent);
+                      const legacyApproval = Boolean(item.approvedForPublic && !hasConsent);
                       return (
                         <article key={item._id} className={`feedback-comment-item${isApproved ? " is-approved" : ""}`}>
                           <header>
@@ -272,6 +274,8 @@ export function FeedbackPage({ user }: { user?: User }) {
                               {isApproved && (
                                 <span className="tag-pill tone-teal">معروض في المنيو</span>
                               )}
+                              {legacyApproval && <span className="tag-pill">مخفي لعدم وجود موافقة العميل</span>}
+                              {!hasConsent && !legacyApproval && <span className="tag-pill">خاص بالمقهى فقط</span>}
                             </div>
                             <small>
                               {item.createdAt ? new Date(item.createdAt).toLocaleString("ar-EG") : ""}
@@ -300,17 +304,17 @@ export function FeedbackPage({ user }: { user?: User }) {
                                 )}
                               </div>
                             ) : <span />}
-                            {canEdit && item.comment && (
+                            {canEdit && item.comment && (hasConsent || legacyApproval) && (
                               <button
                                 type="button"
-                                className={`small-button feedback-approve-btn ${isApproved ? "secondary" : "primary"}`}
+                                className={`small-button feedback-approve-btn ${item.approvedForPublic ? "secondary" : "primary"}`}
                                 disabled={toggleApproval.isPending}
-                                onClick={() => toggleApproval.mutate({ id: item._id, approved: !isApproved })}
+                                onClick={() => toggleApproval.mutate({ id: item._id, approved: !item.approvedForPublic })}
                               >
                                 {isPendingThis ? (
                                   <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ التحديث…</>
-                                ) : isApproved ? (
-                                  <><EyeOff aria-hidden="true" /> إخفاء من المنيو</>
+                                ) : item.approvedForPublic ? (
+                                  <><EyeOff aria-hidden="true" /> {legacyApproval ? "إلغاء الاعتماد القديم" : "إخفاء من المنيو"}</>
                                 ) : (
                                   <><Eye aria-hidden="true" /> عرض في المنيو</>
                                 )}

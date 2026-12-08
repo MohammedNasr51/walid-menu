@@ -74,11 +74,10 @@ Import the repository as another Vercel project:
 Set:
 
 ```text
-VITE_API_URL=https://YOUR-APP.YOUR-ORG.deno.net/api
 VITE_PUBLIC_MENU_URL=https://YOUR-MENU.vercel.app/waleed-eltantawy
 ```
 
-Update `CLIENT_ORIGINS` and `PUBLIC_MENU_URL` on Deno Deploy if Vercel assigned different final domains, then redeploy the API.
+The dashboard uses same-origin `/api` requests in production. Its `vercel.json` proxies those requests to Deno Deploy before the SPA fallback; change that rewrite target if the API domain changes. Keep the dashboard origin in `CLIENT_ORIGINS` for the API's CSRF checks. Update `PUBLIC_MENU_URL` if the public menu domain changes, then redeploy the API.
 
 ## 5. Demo safety checklist
 
@@ -88,14 +87,14 @@ Update `CLIENT_ORIGINS` and `PUBLIC_MENU_URL` on Deno Deploy if Vercel assigned 
 - Keep exact HTTPS origins in `CLIENT_ORIGINS`; do not use `*` with credentialed requests.
 - Use an Atlas user scoped only to the demo database.
 - Back up any data you care about before running `npm run seed`.
-- Test login in Safari/Chrome. Cross-site dashboard cookies use `Secure; SameSite=None`; strict third-party-cookie blocking can still affect unrelated Vercel and Deno domains. Custom subdomains under one parent domain provide the most reliable production authentication.
+- Test login and reload in Safari/Chrome after deploying the dashboard rewrite. Dashboard API calls now use a first-party path, even while the API remains on a separate Deno Deploy domain. Keep `Secure` cookies and the CSRF origin allowlist.
 
 ## Cafe acceptance checks
 
 - From the owner dashboard, set the cafe's WhatsApp ordering number and verify it appears in the public menu configuration. Do not use a demo number for customer orders.
 - Check product prices, availability, kilogram quantities, and preparation notes in Arabic and English on a mobile screen.
 - Create an offer in the dashboard, verify its schedule and public banner, add it to the cart, and compare the displayed total with the saved order and WhatsApp message. Confirm that removing an offer removes its whole bundle.
-- Submit anonymous feedback and check the dashboard totals. Verify that menu views, product views, cart additions, order-button clicks, saved order starts, and staff-confirmed orders have distinct labels.
+- Submit private feedback and consented public feedback, confirm only the latter can be approved for display, and check the dashboard totals. Verify that menu views, product views, cart additions, order-button clicks, saved order starts, and staff-confirmed orders have distinct labels.
 - Check owner/editor permissions and audit records, then test the final printed QR URL on multiple phones before distributing it.
 - Do not run `npm run seed` against a database containing real cafe settings, orders, staff accounts, or feedback.
 

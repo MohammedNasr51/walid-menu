@@ -6,6 +6,7 @@ import { clearAllMenuCache, invalidateMenuCache } from "../src/menu-cache.ts";
 import {
   Branding,
   Category,
+  Feedback,
   Location,
   MenuPublication,
   Offer,
@@ -17,6 +18,7 @@ function makeQuery<T>(result: T) {
   const chain: any = {
     sort: () => chain,
     select: () => chain,
+    limit: () => chain,
     lean: async () => result,
     then: (onFulfilled: any, onRejected: any) => Promise.resolve(result).then(onFulfilled, onRejected),
   };
@@ -27,6 +29,7 @@ describe("Public menu version-keyed server cache & ETag revalidation", () => {
   const tenantId = new mongoose.Types.ObjectId();
   let publicationDoc: Record<string, any>;
   let brandingDoc: Record<string, any>;
+  let reviewDocs: Record<string, any>[];
   let productFindSpy: ReturnType<typeof vi.spyOn>;
   let categoryFindSpy: ReturnType<typeof vi.spyOn>;
   let brandingFindOneSpy: ReturnType<typeof vi.spyOn>;
@@ -50,6 +53,7 @@ describe("Public menu version-keyed server cache & ETag revalidation", () => {
       showProductImages: true,
       showSmartBadges: false,
     };
+    reviewDocs = [];
 
     vi.spyOn(Tenant, "findOne").mockImplementation(((query: Record<string, any>) => {
       if (query.slug === "waleed-eltantawy" && query.status === "active") {
@@ -70,6 +74,12 @@ describe("Public menu version-keyed server cache & ETag revalidation", () => {
     productFindSpy = vi.spyOn(Product, "find").mockImplementation((() => makeQuery([]) as any) as any);
     vi.spyOn(Location, "find").mockImplementation((() => makeQuery([]) as any) as any);
     vi.spyOn(Offer, "find").mockImplementation((() => makeQuery([]) as any) as any);
+    vi.spyOn(Feedback, "find").mockImplementation(((filter: Record<string, any>) => makeQuery(
+      reviewDocs.filter((review) =>
+        String(review.tenantId) === String(filter.tenantId) &&
+        review.approvedForPublic === filter.approvedForPublic &&
+        review.allowPublicReview === filter.allowPublicReview),
+    ) as any) as any);
   });
 
   afterEach(() => {
@@ -120,5 +130,20 @@ describe("Public menu version-keyed server cache & ETag revalidation", () => {
     const res3 = await request(app).get("/api/public/waleed-eltantawy/menu");
     expect(res3.status).toBe(200);
     expect(productFindSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it("publishes only consented reviews and never exposes follow-up contact details", async () => {
+    reviewDocs = [
+      { _id: new mongoose.Types.ObjectId(), tenantId, rating: "better", comment: "Consented review", contactName: "Private name", contactPhone: "01012345678", approvedForPublic: true, allowPublicReview: true },
+      { _id: new mongoose.Types.ObjectId(), tenantId, rating: "same", comment: "Old review", contactName: "Old name", approvedForPublic: true, allowPublicReview: false },
+    ];
+
+    const response = await request(app).get("/api/public/waleed-eltantawy/menu");
+    expect(response.status).toBe(200);
+    expect(response.body.publicReviews).toHaveLength(1);
+    expect(response.body.publicReviews[0].comment).toBe("Consented review");
+    expect(response.body.publicReviews[0].name).toBe("");
+    expect(JSON.stringify(response.body.publicReviews)).not.toContain("01012345678");
+    expect(JSON.stringify(response.body.publicReviews)).not.toContain("Private name");
   });
 });

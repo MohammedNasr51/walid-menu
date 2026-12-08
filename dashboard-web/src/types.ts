@@ -111,6 +111,7 @@ export type FeedbackData = {
     contactName?: string;
     contactPhone?: string;
     locale: "ar" | "en";
+    allowPublicReview?: boolean;
     approvedForPublic?: boolean;
     createdAt: string | null;
   }>;

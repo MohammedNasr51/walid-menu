@@ -13,7 +13,7 @@ The repository includes polished bilingual demo content and generated product ph
 - Arabic and English public menu with search across all categories, product options, and piece or kilogram quantities. Kilogram quantities accept up to two decimal places.
 - Local cart with preparation notes. Checkout saves an order before opening a prefilled WhatsApp conversation. A saved order or WhatsApp click is not a confirmed sale; staff confirm orders in the dashboard.
 - Dashboard staff accounts with owner/editor permissions and an owner-only audit log.
-- Anonymous menu usage events and digital-versus-paper feedback with optional customer name and phone number (for follow-up on issues) and dashboard summaries + charts.
+- Anonymous menu usage events and digital-versus-paper feedback with optional private contact details for follow-up, explicit opt-in for publicly displayed comments, and dashboard summaries + charts.
 - Dashboard-managed offers with schedule, HD Cloudflare R2 image upload, contents and discount. Active offers appear in a moving public banner and add their full bundle to the cart. The API validates and prices the offer again at checkout.
 - Direct HD image uploads (up to 8 MB, magic-byte validated) stored in Cloudflare R2 across products, offers, and branding logo, with only public image URLs saved in MongoDB.
 
@@ -50,6 +50,9 @@ Demo credentials: `owner@waleed-menu.demo` / `WaleedDemo123!`
 - `npm run dev` — start API, menu and dashboard
 - `npm run seed` — replace the local database with demo data
 - `npm test` — run all test suites
+- `npm run test:e2e` — build the dashboard and run Edge/WebKit browser smoke tests against local mock API responses
+
+Before the first browser run, install Playwright WebKit with `npx playwright install webkit`. The `edge` project uses a locally installed Microsoft Edge browser.
 - `npm run build` — create all production builds
 
 Set the real WhatsApp ordering number from the owner account before testing checkout. Customers provide their name and delivery details in the WhatsApp conversation.
@@ -60,9 +63,12 @@ Dashboard requests never accept a trusted tenant ID from the browser. Authentica
 
 Images uploaded from the dashboard (Products, Offers, Branding Logo) are validated by MIME type and binary magic bytes (up to 8 MB) and stored in **Cloudflare R2**, while MongoDB stores only the public image URLs. See `api-server/.env.example` for the `CF_*` environment variables.
 
+Production dashboard API requests use same-origin `/api` through the dashboard Vercel rewrite, keeping session cookies first party. The public menu continues to call the API using `VITE_API_URL`.
+
 ## Production notes
 
 Set a strong `JWT_SECRET`, configure exact production `CLIENT_ORIGINS` (HTTPS, no trailing slashes), configure Cloudflare R2 (`CF_ACCOUNT_ID`, `CF_R2_BUCKET`, `CF_R2_PUBLIC_URL`, `CF_R2_API_TOKEN`), use MongoDB Atlas with backups, serve all apps over HTTPS, and replace demo data before deployment. Google Fonts are loaded remotely; self-host them when offline guarantees are required.
 
 - For the prepared Vercel + Deno Deploy flow, required environment variables, MongoDB Atlas setup, and the demo safety checklist, see [`DEPLOYMENT.md`](./DEPLOYMENT.md).
 - For the complete up-to-date architecture, live deployment details, Cloudflare R2 setup, and agent continuation handoff, see [`docs/antigravity-final-handoff.md`](./docs/antigravity-final-handoff.md).
+- For the latest read-only production checks and remaining cafe acceptance work, see [`docs/launch-acceptance-2026-12-08.md`](./docs/launch-acceptance-2026-12-08.md).

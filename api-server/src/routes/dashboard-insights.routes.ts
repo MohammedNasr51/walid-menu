@@ -263,6 +263,7 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
     contactName: string;
     contactPhone: string;
     locale: "ar" | "en";
+    allowPublicReview: boolean;
     approvedForPublic: boolean;
     createdAt: unknown;
   }> = [];
@@ -283,6 +284,7 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
         contactName,
         contactPhone,
         locale: entry.locale === "en" ? "en" : "ar",
+        allowPublicReview: entry.allowPublicReview === true,
         approvedForPublic: Boolean(entry.approvedForPublic),
         createdAt: entry.createdAt ?? null,
       });
@@ -318,6 +320,9 @@ dashboardInsightsRouter.patch("/feedback/:id/approval", requirePermission("feedb
   const beforeDoc = await Feedback.findOne({ _id: feedbackId, tenantId: user.tenantId }).lean();
   if (!beforeDoc) {
     return void response.status(404).json({ message: "Feedback entry not found" });
+  }
+  if (parsed.approved && beforeDoc.allowPublicReview !== true) {
+    return void response.status(403).json({ message: "Customer consent is required to publish this review" });
   }
 
   const updated = await Feedback.findOneAndUpdate(

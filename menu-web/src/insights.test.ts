@@ -23,12 +23,16 @@ describe("public insights requests", () => {
     }));
   });
 
-  it("submits anonymous feedback and reports a failed response", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
+  it("keeps feedback private by default, sends explicit publication consent, and reports a failed response", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce({ ok: false });
     vi.stubGlobal("fetch", fetchMock);
     await submitFeedback("better", "en", "Easy to use");
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/public/waleed-eltantawy/feedback"), expect.objectContaining({
-      method: "POST", body: JSON.stringify({ rating: "better", comment: "Easy to use", locale: "en" }),
+      method: "POST", body: JSON.stringify({ rating: "better", comment: "Easy to use", locale: "en", allowPublicReview: false }),
+    }));
+    await submitFeedback("better", "en", "Excellent", { name: "Private name", phone: "01012345678" }, true);
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.stringContaining("/public/waleed-eltantawy/feedback"), expect.objectContaining({
+      body: JSON.stringify({ rating: "better", comment: "Excellent", locale: "en", allowPublicReview: true, name: "Private name", phone: "01012345678" }),
     }));
     await expect(submitFeedback("same", "ar", "")).rejects.toThrow();
   });

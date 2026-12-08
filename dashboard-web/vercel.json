@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    { "source": "/api/(.*)", "destination": "https://walid-menu.mohamednasr.deno.net/api/$1" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

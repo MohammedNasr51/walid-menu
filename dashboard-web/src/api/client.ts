@@ -1,7 +1,8 @@
 import { handleDemoApiRequest, handleDemoImageUpload, isDemoMode } from "../demo/demoSandbox";
 import { formatApiError, friendlyError } from "./errors";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+// The deployed dashboard proxies /api through its own origin so session cookies are first party.
+const API_URL = import.meta.env.PROD ? "/api" : (import.meta.env.VITE_API_URL || "http://localhost:4000/api");
 
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB HD images
 

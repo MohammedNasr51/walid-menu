@@ -27,6 +27,7 @@ const publicFeedbackSchema = z.object({
   comment: z.string().max(500).optional(),
   name: z.string().max(100).optional(),
   phone: z.string().max(30).optional(),
+  allowPublicReview: z.boolean().default(false),
   locale: z.enum(["ar", "en"]).default("ar"),
 }).strict();
 
@@ -141,6 +142,7 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
       comment: cleanedComment,
       contactName: cleanedName,
       contactPhone: cleanedPhone,
+      allowPublicReview: parsed.allowPublicReview,
       locale: parsed.locale,
     });
 

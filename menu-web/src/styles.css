@@ -720,6 +720,11 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
 .feedback-comment { display: grid; gap: 8px; }
 .feedback-comment textarea { width: 100%; min-height: 82px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); color: var(--text); font: inherit; resize: vertical; }
 .feedback-comment textarea:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.feedback-public-consent { display: flex; align-items: flex-start; gap: 10px; color: var(--text); font-size: 12.5px; line-height: 1.7; cursor: pointer; }
+.feedback-public-consent input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--brand); cursor: pointer; }
+.feedback-public-consent input:disabled { cursor: not-allowed; }
+.feedback-public-consent:has(input:disabled) { color: var(--muted); }
+.feedback-public-consent input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .feedback-contact-block { display: grid; gap: 8px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 14px; background: var(--surface-soft); }
 .feedback-contact-hint { color: var(--muted); font-size: 12px; font-weight: 600; }
 .feedback-contact-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

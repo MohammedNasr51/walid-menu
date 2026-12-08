@@ -311,6 +311,7 @@ export const Feedback = mongoose.model(
       contactName: { type: String, default: "", maxlength: 100 },
       contactPhone: { type: String, default: "", maxlength: 30 },
       locale: { type: String, enum: ["ar", "en"], default: "ar" },
+      allowPublicReview: { type: Boolean, default: false },
       approvedForPublic: { type: Boolean, default: false },
       approvedAt: { type: Date, default: null },
     },

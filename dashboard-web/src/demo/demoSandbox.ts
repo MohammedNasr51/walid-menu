@@ -62,6 +62,7 @@ type DemoFeedbackEntry = {
   contactName: string;
   contactPhone: string;
   locale: "ar" | "en";
+  allowPublicReview?: boolean;
   approvedForPublic?: boolean;
   createdAt: string;
 };
@@ -578,6 +579,7 @@ function createInitialDemoState(): DemoState {
       comment: "المنيو سريع جدًا وواضح خصوصًا اختيار الكميات بالكيلو!",
       contactName: "كريم حسن",
       contactPhone: "01012345678",
+      allowPublicReview: false,
       locale: "ar",
       createdAt: isoDaysAgo(0, 10),
     },
@@ -587,6 +589,7 @@ function createInitialDemoState(): DemoState {
       comment: "صور المنتجات واضحة والطلب عبر واتساب ممتاز.",
       contactName: "",
       contactPhone: "",
+      allowPublicReview: true,
       locale: "ar",
       createdAt: isoDaysAgo(1, 15),
     },
@@ -596,6 +599,7 @@ function createInitialDemoState(): DemoState {
       comment: "تجربة جيدة، أتمنى إضافة المزيد من عروض التورت.",
       contactName: "نور محمد",
       contactPhone: "",
+      allowPublicReview: false,
       locale: "ar",
       createdAt: isoDaysAgo(3, 19),
     },
@@ -605,6 +609,7 @@ function createInitialDemoState(): DemoState {
       comment: "",
       contactName: "",
       contactPhone: "",
+      allowPublicReview: false,
       locale: "ar",
       createdAt: isoDaysAgo(5, 12),
     },
@@ -1273,6 +1278,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
     const id = feedbackApprovalMatch[1];
     const entry = state.feedback.find((f) => f._id === id);
     if (!entry) throw new Error("Feedback entry not found");
+    if (body.approved && entry.allowPublicReview !== true) throw new Error("Customer consent is required to publish this review");
     entry.approvedForPublic = Boolean(body.approved);
     return {
       _id: entry._id,

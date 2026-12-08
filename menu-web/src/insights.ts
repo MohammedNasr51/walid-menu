@@ -25,8 +25,9 @@ export async function submitFeedback(
   locale: Language,
   comment: string,
   contact?: { name?: string; phone?: string },
+  allowPublicReview = false,
 ): Promise<void> {
-  const payload: Record<string, string> = { rating, comment: comment.trim(), locale };
+  const payload: Record<string, string | boolean> = { rating, comment: comment.trim(), locale, allowPublicReview };
   const trimmedName = contact?.name?.trim();
   const trimmedPhone = contact?.phone?.trim();
   if (trimmedName) payload.name = trimmedName;

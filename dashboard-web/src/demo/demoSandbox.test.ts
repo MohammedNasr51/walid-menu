@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "../api/client";
 import { enterDemoMode, exitDemoMode, isDemoMode, resetDemoData } from "./demoSandbox";
-import type { AuditLogEntry, CustomRole, ResourceItem, StaffUser } from "../types";
+import type { AuditLogEntry, CustomRole, FeedbackData, ResourceItem, StaffUser } from "../types";
 
 describe("Interactive Demo Sandbox mode", () => {
   afterEach(() => {
@@ -75,5 +75,23 @@ describe("Interactive Demo Sandbox mode", () => {
 
     // Never touched network fetch
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps private demo feedback out of the public approval flow", async () => {
+    enterDemoMode();
+    const feedback = await apiRequest<FeedbackData>("/dashboard/feedback");
+    expect(feedback.recentComments.find((entry) => entry._id === "demo-fb-1")?.allowPublicReview).toBe(false);
+    expect(feedback.recentComments.find((entry) => entry._id === "demo-fb-2")?.allowPublicReview).toBe(true);
+
+    await expect(apiRequest("/dashboard/feedback/demo-fb-1/approval", {
+      method: "PATCH",
+      body: JSON.stringify({ approved: true }),
+    })).rejects.toThrow(/consent/i);
+
+    const approval = await apiRequest<{ approvedForPublic: boolean }>("/dashboard/feedback/demo-fb-2/approval", {
+      method: "PATCH",
+      body: JSON.stringify({ approved: true }),
+    });
+    expect(approval.approvedForPublic).toBe(true);
   });
 });

@@ -273,6 +273,7 @@ describe("Phase B: analytics events, feedback, and dashboard insights", () => {
       createdAt: expect.any(String),
     });
     expect(feedbackStore[0].comment).toBe("المنيو ممتاز وسريع script");
+    expect(feedbackStore[0].allowPublicReview).toBe(false);
     expect(feedbackStore[0]).not.toHaveProperty("name");
     expect(feedbackStore[0]).not.toHaveProperty("phone");
 
@@ -302,9 +303,16 @@ describe("Phase B: analytics events, feedback, and dashboard insights", () => {
         comment: "الموقع بطيء على موبايلي",
         name: "أحمد محمود",
         phone: "01012345678",
+        allowPublicReview: true,
         locale: "ar",
       });
     expect(withContact.status).toBe(201);
+    expect(feedbackStore[2].allowPublicReview).toBe(true);
+
+    const invalidConsent = await request(app)
+      .post("/api/public/waleed-eltantawy/feedback")
+      .send({ rating: "better", allowPublicReview: "yes" });
+    expect(invalidConsent.status).toBe(400);
 
     const invalidPhone = await request(app)
       .post("/api/public/waleed-eltantawy/feedback")
@@ -316,6 +324,28 @@ describe("Phase B: analytics events, feedback, and dashboard insights", () => {
       .post("/api/public/waleed-eltantawy/feedback")
       .send({ rating: "better", email: "user@example.com" });
     expect(piiFeedback.status).toBe(400);
+  });
+
+  it("does not let staff publish feedback without the customer's explicit opt-in", async () => {
+    const feedbackId = new mongoose.Types.ObjectId();
+    feedbackStore.push({
+      _id: feedbackId,
+      tenantId: tenantAId,
+      rating: "better",
+      comment: "Private feedback",
+      approvedForPublic: false,
+      allowPublicReview: false,
+    });
+    vi.spyOn(Feedback, "findOne").mockImplementation((() => makeQuery(feedbackStore[0])) as any);
+
+    const response = await request(app)
+      .patch(`/api/dashboard/feedback/${feedbackId}/approval`)
+      .set("Cookie", ownerACookie)
+      .send({ approved: true });
+
+    expect(response.status).toBe(403);
+    expect(response.body.message).toMatch(/consent|permission/i);
+    expect(feedbackStore[0].approvedForPublic).toBe(false);
   });
 
   it("enforces rate limits on public events and public feedback endpoints with 429", async () => {

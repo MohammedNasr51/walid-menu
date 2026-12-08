@@ -110,8 +110,8 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
     canQueryFeedback
       ? Feedback.find(
-          { tenantId: tenant._id, approvedForPublic: true, comment: { $ne: "" } },
-          { rating: 1, comment: 1, contactName: 1, locale: 1, createdAt: 1 },
+          { tenantId: tenant._id, approvedForPublic: true, allowPublicReview: true, comment: { $ne: "" } },
+          { rating: 1, comment: 1, locale: 1, createdAt: 1 },
         )
           .sort({ approvedAt: -1, createdAt: -1 })
           .limit(12)
@@ -155,7 +155,7 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
       _id: String(entry._id),
       rating: entry.rating,
       comment: String(entry.comment).trim(),
-      name: typeof entry.contactName === "string" ? entry.contactName.trim() : "",
+      name: "",
       locale: entry.locale === "en" ? "en" : "ar",
       createdAt: entry.createdAt ?? null,
     }));

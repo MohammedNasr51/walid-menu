@@ -32,6 +32,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
   const [comment, setComment] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
+  const [allowPublicReview, setAllowPublicReview] = useState(false);
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
@@ -249,7 +250,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
       await submitFeedback(rating, language, comment, {
         name: contactName,
         phone: trimmedPhone,
-      });
+      }, allowPublicReview && Boolean(comment.trim()));
       setSubmitted(true);
       toast.success(ar ? "شكرًا لك! تم إرسال رأيك بنجاح." : "Thank you! Your feedback has been sent.");
     } catch {
@@ -420,6 +421,10 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
         </fieldset>
         <label className="feedback-comment">{ar ? "تعليق إضافي (اختياري)" : "Additional comment (optional)"}
           <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "اكتب اقتراحك أو أي مشكلة واجهتك هنا..." : "Write a suggestion or any issue you faced here..."} />
+        </label>
+        <label className="feedback-public-consent">
+          <input type="checkbox" checked={allowPublicReview} disabled={!comment.trim()} onChange={(event) => setAllowPublicReview(event.target.checked)} />
+          <span>{ar ? "أوافق على عرض تعليقي وتقييمي علنًا على المنيو بعد مراجعته. لن يُعرض اسمي أو رقم هاتفي." : "I agree to display my comment and rating publicly on the menu after review. My name and phone number will not be shown."}</span>
         </label>
         <div className="feedback-contact-block">
           <small className="feedback-contact-hint">

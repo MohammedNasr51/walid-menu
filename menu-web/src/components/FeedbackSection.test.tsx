@@ -15,6 +15,10 @@ describe("menu feedback", () => {
     expect(arabic).toContain("الاسم (اختياري)");
     expect(arabic).toContain("رقم الهاتف (اختياري)");
     expect(arabic).toContain("maxLength=\"500\"");
+    expect(english).toContain("I agree to display my comment and rating publicly");
+    expect(arabic).toContain("أوافق على عرض تعليقي وتقييمي علنًا");
+    expect(english).toContain("type=\"checkbox\"");
+    expect(english).not.toContain("type=\"checkbox\" checked");
   });
 
   it("renders approved public reviews in a swipeable infinite marquee when 2+ reviews exist", () => {

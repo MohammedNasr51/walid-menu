@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-07
+- **Last Updated:** 2026-12-08
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -21,7 +21,7 @@
   - Live `PUT` + `DELETE` smoke test verified via Cloudflare MCP.
 
 ### Critical Deployment Env Vars (never commit secrets)
-- **Vercel (`menu-web` & `dashboard-web`):** `VITE_API_URL=https://walid-menu.mohamednasr.deno.net/api` (must end with `/api`).
+- **Vercel (`menu-web`):** `VITE_API_URL=https://walid-menu.mohamednasr.deno.net/api` (must end with `/api`). The production dashboard uses same-origin `/api` through `dashboard-web/vercel.json`; its old `VITE_API_URL` value is ignored by the new build.
 - **Deno Deploy (`api-server`):**
   - `CLIENT_ORIGINS=https://walid-menu.vercel.app,https://walid-menu-dashboard.vercel.app` (strictly HTTPS, comma-separated, no trailing slashes or quotes)
   - `CF_ACCOUNT_ID=c63cf7cf777999213f66bd6c220a66d7`
@@ -35,6 +35,9 @@
 3. **Optional future enhancements:**
    - Attach a custom Cloudflare domain (e.g. `media.waleed-menu.com`) to the R2 bucket for on-the-fly Cloudflare Image Transformations (`/cdn-cgi/image/width=480,...`).
    - Add a Service Worker for offline shell caching alongside the new PWA manifest.
+4. **Launch-readiness changes in this commit:** Review publication requires explicit customer opt-in and keeps follow-up contact details private. The production dashboard build uses a first-party `/api` proxy. Before this push, the live dashboard `/api/health` returned HTML. Once Vercel finishes auto-deploying, verify it returns `{ "ok": true }` as JSON, then test a real staff login and reload in Chrome and Safari. A successful push does not itself prove the new deployment is healthy.
+5. **Cafe acceptance is still open:** See `docs/launch-acceptance-2026-12-08.md`. The last read-only public API check found 26 products, 0 kilogram products, and 0 active offers; the manager must confirm whether those values are intended. Actual prices, photos, WhatsApp number, hours, and the printed QR still need comparison with cafe-approved sources.
+6. **Production R2 app flow is still unverified:** The earlier Cloudflare MCP `PUT`/`DELETE` check proves the bucket is reachable, and two public R2 product images loaded, but it does not prove that an authenticated dashboard upload and deletion succeed with Deno Deploy's current `CF_*` settings. Use the procedure in Section 1.16 below.
 
 ---
 
@@ -243,6 +246,21 @@
 
 ---
 
+### 1.15 Launch Readiness: Review Consent, First-Party Dashboard Sessions & Browser Smokes (2026-12-08)
+- Added `Feedback.allowPublicReview` (default `false`), a bilingual default-off consent checkbox, a server-side approval guard, and a public menu filter. Legacy approved feedback without recorded consent is hidden; follow-up names and phone numbers never appear in the public review response.
+- Added the dashboard Vercel `/api` reverse proxy and switched production dashboard calls to same-origin `/api`. This removes the separate-site cookie dependency once deployed; the menu continues to use `VITE_API_URL` for public API calls.
+- Added Playwright browser smoke tests for product → cart → order save → WhatsApp handoff and dashboard login/session reload in Edge and mobile WebKit. They use local mock responses and do not touch production data.
+- Read-only production checks and remaining acceptance gates are recorded in `docs/launch-acceptance-2026-12-08.md`.
+
+### 1.16 Authenticated Production R2 Smoke Procedure
+- Sign in to the live dashboard with a role that can edit Products. Open **Products → Add product** and choose a disposable JPG, PNG, or WebP smaller than 8 MB. Do not save the product.
+- In the browser Network panel, confirm `POST /api/dashboard/uploads/image?folder=products` returns `201` with `provider: "cloudflare-r2"`, a public `url`, and an object `key`. Open the URL to confirm the image loads.
+- Click **إزالة** while the form is still open. Confirm `DELETE /api/dashboard/uploads/image` returns `200` with `deleted: true`. The UI clears the preview even if its fire-and-forget deletion request fails, so the Network response matters.
+- Confirm the object `key` is absent from Cloudflare R2 bucket `waleed-menu-media`. The public URL alone is not reliable deletion proof because uploaded objects use a long immutable cache lifetime. Then close the form. Do not use Branding for this unsaved test: its logo uploader has removal disabled.
+- This checks authenticated upload and unsaved-image deletion without publishing a test product. Saved-product automatic cleanup is a separate test for a disposable item in staging.
+
+---
+
 ## 2. Key File Map
 
 | Area | Key Files |
@@ -257,13 +275,18 @@
 
 ---
 
-## 3. Verified Test & Build Status (as of 2026-12-08)
+## 3. Verification History (not rerun for this commit)
+
+The user explicitly requested this handoff commit and push **without running tests**. These are the last observed results from the preceding work session, not a fresh verification of the commit:
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 75 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 27 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed (`314.12 kB` main + lazy pages) |
-| `menu-web` | 14 files / 59 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed (`294.40 kB` main + lazy chunks) |
+| `api-server` | 12 files / 77 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 27 tests passed before the additional demo-consent test was added | TypeScript compiled after the demo change; the last Vite build passed before that change |
+| `menu-web` | 14 files / 59 tests passed | TypeScript compiled after the consent change; a final Vite bundle was blocked by sandbox `spawn EPERM` and unsandboxed approval-review usage limits |
+| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit | Local mocked API; no live writes |
+
+`npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 
 ---
 
