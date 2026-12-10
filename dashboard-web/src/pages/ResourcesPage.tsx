@@ -17,11 +17,13 @@ import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
+import { DeliveryTimingCard } from "../components/DeliveryTimingCard";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
 import {
   DEFAULT_RESOURCE_FILTERS,
   filterAndSortResources,
+  getResourceTimestamp,
   type ResourceFilterState,
   type ResourceSort,
   type ResourceStatusFilter,
@@ -32,8 +34,14 @@ import type { ResourceItem, ResourceType, User } from "../types";
 const labels = {
   categories: { title: "الأقسام", singular: "قسم" },
   products: { title: "المنتجات", singular: "منتج" },
-  locations: { title: "الفروع والتواصل", singular: "فرع" },
+  locations: { title: "الفروع والمواعيد", singular: "فرع" },
 };
+
+function formatAddedDate(item: ResourceItem): string {
+  const ts = getResourceTimestamp(item);
+  if (!ts) return "";
+  return new Date(ts).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
+}
 
 export function ResourcesPage({ type, user }: { type: ResourceType; user?: User }) {
   const queryClient = useQueryClient();
@@ -163,6 +171,8 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
             onChange={(event) => setFilters((cur) => ({ ...cur, sortBy: event.target.value as ResourceSort }))}
           >
             <option value="order-asc">الترتيب الافتراضي</option>
+            <option value="newest">الأحدث إضافة</option>
+            <option value="oldest">الأقدم إضافة</option>
             <option value="name-asc">الاسم (أ - ي)</option>
             <option value="name-desc">الاسم (ي - أ)</option>
             {type === "products" && <option value="price-asc">السعر: من الأقل للأعلى</option>}
@@ -214,11 +224,12 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
       {query.isLoading ? <Skeleton /> : items.map((item) => {
         const active = type === "products" ? item.available : item.visible;
         const catLabel = type === "products" && item.categoryId ? categoryNames.get(item.categoryId) : "";
+        const addedLabel = (filters.sortBy === "newest" || filters.sortBy === "oldest") ? formatAddedDate(item) : "";
         return <div className="tr" key={item._id}>
           <span className="item">
             <i>{type === "products" ? <CakeSlice aria-hidden="true" /> : type === "locations" ? <MapPin aria-hidden="true" /> : <Layers3 aria-hidden="true" />}</i>
             <b>{item.name?.ar || item.label?.ar}</b>
-            <small>{[item.name?.en || item.label?.en, catLabel].filter(Boolean).join(" · ")}</small>
+            <small>{[item.name?.en || item.label?.en, catLabel, addedLabel ? `أُضيف ${addedLabel}` : ""].filter(Boolean).join(" · ")}</small>
           </span>
           <span>
             {type === "products"
@@ -252,6 +263,8 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
         </div>
       )}
     </div>
+
+    {type === "locations" && <DeliveryTimingCard user={user} />}
 
     {formItem && <CreateResourceModal type={type} item={formItem === "new" ? undefined : formItem} onClose={() => setFormItem(null)} />}
     {deleteItem && <ConfirmDialog

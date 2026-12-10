@@ -13,6 +13,8 @@ import {
   LuPackageX as PackageX,
   LuPlus as Plus,
   LuQrCode as QrCode,
+  LuShoppingBag as ShoppingBag,
+  LuTag as Tag,
   LuTags as Tags,
   LuCloudUpload as UploadCloud,
 } from "react-icons/lu";
@@ -84,7 +86,11 @@ export function OverviewPage({
   const [activityPeriod, setActivityPeriod] = useState<OverviewPeriod>("7d");
   const canPublish = user ? canEditSection(user, "overview") : true;
   const canViewAnalytics = user ? canViewSection(user, "analytics") : true;
+  const canViewOrders = user ? canViewSection(user, "orders") : true;
+  const canViewCategories = user ? canViewSection(user, "categories") : true;
+  const canViewProducts = user ? canViewSection(user, "products") : true;
   const canAddProduct = user ? canEditSection(user, "products") : true;
+  const canViewOffers = user ? canViewSection(user, "offers") : true;
   const canViewBranding = user ? canViewSection(user, "branding") : true;
   const canViewQr = user ? canViewSection(user, "qr") : true;
   const query = useQuery<Overview>({
@@ -146,10 +152,34 @@ export function OverviewPage({
         }
       />
       <div className="stats">
-        <Stat icon={Layers3} value={data.categories} label="إجمالي الأقسام" tone="indigo" />
-        <Stat icon={CakeSlice} value={data.products} label="إجمالي المنتجات" tone="teal" />
-        <Stat icon={PackageX} value={data.unavailable} label="غير متوفر" tone="rose" />
-        <Stat icon={Tags} value={data.discounts} label="خصومات فعالة" tone="amber" />
+        <Stat
+          icon={Layers3}
+          value={data.categories}
+          label="إجمالي الأقسام"
+          tone="indigo"
+          onClick={canViewCategories ? () => onNavigate("categories") : undefined}
+        />
+        <Stat
+          icon={CakeSlice}
+          value={data.products}
+          label="إجمالي المنتجات"
+          tone="teal"
+          onClick={canViewProducts ? () => onNavigate("products") : undefined}
+        />
+        <Stat
+          icon={PackageX}
+          value={data.unavailable}
+          label="غير متوفر"
+          tone="rose"
+          onClick={canViewProducts ? () => onNavigate("products") : undefined}
+        />
+        <Stat
+          icon={Tags}
+          value={data.discounts}
+          label="خصومات فعالة"
+          tone="amber"
+          onClick={canViewOffers ? () => onNavigate("offers") : undefined}
+        />
       </div>
 
       <div className="overview-charts">
@@ -338,19 +368,29 @@ export function OverviewPage({
         </section>
         <section className="quick">
           <h3>إجراءات سريعة</h3>
+          {canViewOrders && (
+            <button type="button" onClick={() => onNavigate("orders")}>
+              <span className="quick-icon tone-teal"><ShoppingBag /></span> متابعة الطلبات
+            </button>
+          )}
           {canAddProduct && (
-            <button onClick={() => onNavigate("products")}>
+            <button type="button" onClick={() => onNavigate("products")}>
               <span className="quick-icon tone-emerald"><Plus /></span> إضافة منتج جديد
             </button>
           )}
-          {canViewBranding && (
-            <button onClick={() => onNavigate("branding")}>
-              <span className="quick-icon tone-amber"><Edit3 /></span> تعديل الهوية
+          {canViewOffers && (
+            <button type="button" onClick={() => onNavigate("offers")}>
+              <span className="quick-icon tone-amber"><Tag /></span> إدارة العروض
             </button>
           )}
           {canViewQr && (
-            <button onClick={() => onNavigate("qr")}>
+            <button type="button" onClick={() => onNavigate("qr")}>
               <span className="quick-icon tone-indigo"><QrCode /></span> تحميل رمز QR
+            </button>
+          )}
+          {canViewBranding && (
+            <button type="button" onClick={() => onNavigate("branding")}>
+              <span className="quick-icon tone-rose"><Edit3 /></span> تعديل الهوية
             </button>
           )}
         </section>
@@ -364,20 +404,37 @@ function Stat({
   value,
   label,
   tone,
+  onClick,
 }: {
   icon: IconType;
   value: number;
   label: string;
   tone: "teal" | "indigo" | "rose" | "amber";
+  onClick?: () => void;
 }) {
   return (
-    <article className="stat">
+    <article
+      className={`stat${onClick ? " stat-interactive" : ""}`}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className={`stat-icon tone-${tone}`}>
         <Icon />
       </div>
       <span>{label}</span>
       <strong>{value ?? "—"}</strong>
-      <small>بيانات القائمة الحالية</small>
+      <small>{onClick ? "اضغط للإدارة ←" : "بيانات القائمة الحالية"}</small>
     </article>
   );
 }

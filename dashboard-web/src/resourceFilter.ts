@@ -2,7 +2,14 @@ import type { ResourceItem, ResourceType } from "./types";
 
 export type ResourceStatusFilter = "all" | "active" | "inactive";
 export type ResourceUnitFilter = "all" | "piece" | "kg";
-export type ResourceSort = "order-asc" | "name-asc" | "name-desc" | "price-asc" | "price-desc";
+export type ResourceSort =
+  | "order-asc"
+  | "newest"
+  | "oldest"
+  | "name-asc"
+  | "name-desc"
+  | "price-asc"
+  | "price-desc";
 
 export type ResourceFilterState = {
   search: string;
@@ -27,6 +34,19 @@ export const DEFAULT_RESOURCE_FILTERS: ResourceFilterState = {
 function hasDiscount(item: ResourceItem): boolean {
   if (item.discount && item.discount.type !== "none" && item.discount.value > 0) return true;
   return typeof item.oldPrice === "number" && typeof item.basePrice === "number" && item.oldPrice > item.basePrice;
+}
+
+const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
+
+export function getResourceTimestamp(item: Pick<ResourceItem, "_id" | "createdAt">): number {
+  if (item.createdAt) {
+    const parsed = Date.parse(item.createdAt);
+    if (!Number.isNaN(parsed)) return parsed;
+  }
+  if (typeof item._id === "string" && OBJECT_ID_RE.test(item._id)) {
+    return parseInt(item._id.slice(0, 8), 16) * 1000;
+  }
+  return 0;
 }
 
 function displayName(item: ResourceItem): string {
@@ -77,6 +97,14 @@ export function filterAndSortResources(
   const sorted = [...filtered];
   sorted.sort((a, b) => {
     switch (filters.sortBy) {
+      case "newest": {
+        const diff = getResourceTimestamp(b) - getResourceTimestamp(a);
+        return diff !== 0 ? diff : (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      }
+      case "oldest": {
+        const diff = getResourceTimestamp(a) - getResourceTimestamp(b);
+        return diff !== 0 ? diff : (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      }
       case "name-asc":
         return displayName(a).localeCompare(displayName(b), "ar");
       case "name-desc":

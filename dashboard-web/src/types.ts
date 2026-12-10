@@ -198,4 +198,6 @@ export type ResourceItem = {
   featured?: boolean;
   visible?: boolean;
   sortOrder?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };

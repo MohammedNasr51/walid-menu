@@ -4,7 +4,7 @@ import { z } from "zod";
 import { recordAudit } from "../audit.ts";
 import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
+import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Order, Tenant } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 import { normalizeWorkingHours, validateWorkingHoursInput } from "../working-hours.ts";
@@ -201,6 +201,61 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
   });
 }));
+
+const workingHoursUpdateBodySchema = z.object({
+  workingHours: workingHoursSchema,
+}).strict();
+
+dashboardOrderRouter.get(
+  "/working-hours",
+  requireAnyPermission([["locations", "view"], ["ordering_settings", "view"]]),
+  asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const tenant = await Tenant.findById(getUser(request).tenantId).lean();
+    if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+    response.json({
+      workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+    });
+  }),
+);
+
+dashboardOrderRouter.patch(
+  "/working-hours",
+  requireAnyPermission([["locations", "edit"], ["ordering_settings", "edit"]]),
+  asyncHandler(async (request: AuthenticatedRequest, response) => {
+    const user = getUser(request);
+    const parsed = workingHoursUpdateBodySchema.parse(request.body);
+    const previousTenant = await Tenant.findById(user.tenantId).lean();
+    const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
+
+    const validated = validateWorkingHoursInput(parsed.workingHours as Record<string, unknown>, previousWorkingHours);
+    if (!validated.ok) {
+      return void response.status(400).json({ message: validated.message });
+    }
+
+    const tenant = await Tenant.findOneAndUpdate(
+      { _id: user.tenantId },
+      { $set: { workingHours: validated.value } },
+      { new: true, runValidators: true },
+    ).lean();
+
+    if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+
+    await recordAudit({
+      user,
+      action: "update",
+      entity: "ordering_settings",
+      entityId: tenant._id,
+      summary: "Updated working hours",
+      before: { workingHours: previousWorkingHours },
+      after: { workingHours: validated.value },
+    });
+
+    await bumpMenuCacheVersion(user.tenantId);
+    response.json({
+      workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+    });
+  }),
+);
 
 const updateOrderStatusSchema = z.object({
   status: z.enum(["confirmed", "cancelled"]),

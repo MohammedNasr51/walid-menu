@@ -19,4 +19,22 @@ describe("orders dashboard", () => {
     expect(html).toContain("الحجم: كبير");
     expect(html).toContain("تأكيد الاستلام");
   });
+
+  it("collapses multi-item orders to a balanced preview with a More Info button", () => {
+    const client = new QueryClient();
+    client.setQueryData(["orders"], [{
+      _id: "order-2", reference: "ORD-456", createdAt: "2026-11-28T13:00:00.000Z",
+      status: "confirmed", total: 420,
+      items: [
+        { name: { ar: "كنافة مانجو", en: "Mango Kunafa" }, salesUnit: "piece", quantity: 1, lineTotal: 120 },
+        { name: { ar: "بسبوسة بالقشطة", en: "Basbousa" }, salesUnit: "kg", quantity: 1, lineTotal: 150 },
+        { name: { ar: "جاتوه شوكولاتة", en: "Chocolate Gateau" }, salesUnit: "piece", quantity: 3, lineTotal: 150 },
+      ],
+    }]);
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}><OrdersPage /></QueryClientProvider>);
+    expect(html).toContain("كنافة مانجو");
+    expect(html).not.toContain("بسبوسة بالقشطة");
+    expect(html).not.toContain("جاتوه شوكولاتة");
+    expect(html).toContain("عرض المزيد (صنفان إضافيان)");
+  });
 });

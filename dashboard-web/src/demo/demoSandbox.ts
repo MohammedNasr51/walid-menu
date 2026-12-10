@@ -909,6 +909,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         sortOrder: list.length,
         available: true,
         visible: true,
+        createdAt: new Date().toISOString(),
         ...body,
       };
       list.push(created);
@@ -923,6 +924,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         ...src,
         _id: nextId("demo-product", state),
         name: { ar: `${src.name?.ar || ""} - نسخة`, en: `${src.name?.en || ""} - Copy` },
+        createdAt: new Date().toISOString(),
       };
       list.push(copy);
       pushDemoAudit(state, "create", "product", `Duplicated product: ${copy.name?.ar}`, null, { name: copy.name }, copy._id);
@@ -1034,6 +1036,19 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
       body.workingHours ? "Updated working hours" : "Updated WhatsApp ordering number and social links",
     );
     return state.orderingSettings as T;
+  }
+  if (pathname === "/dashboard/working-hours" && method === "GET") {
+    return { workingHours: state.orderingSettings.workingHours } as T;
+  }
+  if (pathname === "/dashboard/working-hours" && method === "PATCH") {
+    state.orderingSettings = {
+      ...state.orderingSettings,
+      workingHours: body.workingHours
+        ? { ...state.orderingSettings.workingHours, ...body.workingHours }
+        : state.orderingSettings.workingHours,
+    };
+    pushDemoAudit(state, "update", "ordering_settings", "Updated working hours");
+    return { workingHours: state.orderingSettings.workingHours } as T;
   }
 
   // Roles

@@ -10,16 +10,16 @@ export type SectionDefinition = {
 
 export const SECTION_DEFINITIONS: SectionDefinition[] = [
   { key: "overview", label: "نظرة عامة والنشر", hint: "عرض الإحصائيات ونشر التغييرات على المنيو العام", pageId: "overview" },
-  { key: "branding", label: "الهوية والتذييل", hint: "تعديل اسم النشاط والشعار والألوان وتذييل الصفحة", pageId: "branding" },
+  { key: "orders", label: "الطلبات", hint: "متابعة طلبات واتساب وتأكيدها أو إلغاؤها", pageId: "orders" },
   { key: "categories", label: "الأقسام", hint: "إضافة وتعديل وحذف أقسام القائمة", pageId: "categories" },
   { key: "products", label: "المنتجات", hint: "إدارة المنتجات والأسعار والأحجام والإضافات", pageId: "products" },
   { key: "offers", label: "العروض", hint: "إنشاء وتعديل وترتيب العروض الترويجية", pageId: "offers" },
-  { key: "orders", label: "الطلبات", hint: "متابعة طلبات واتساب وتأكيدها أو إلغاؤها", pageId: "orders" },
-  { key: "ordering_settings", label: "واتساب والتواصل", hint: "تعديل رقم واتساب الطلبات وروابط السوشيال ميديا", pageId: "ordering-settings" },
-  { key: "analytics", label: "التحليلات", hint: "الاطلاع على الزيارات وإحصائيات الطلبات", readOnly: true, pageId: "analytics" },
   { key: "feedback", label: "آراء العملاء", hint: "الاطلاع على تقييمات العملاء واعتمادها للعرض في المنيو", pageId: "feedback" },
-  { key: "locations", label: "الفروع والتواصل", hint: "إدارة عناوين وأرقام ومواعيد الفروع", pageId: "locations" },
-  { key: "qr", label: "رمز QR", hint: "عرض وتحميل رمز QR للمنيو", readOnly: true, pageId: "qr" },
+  { key: "analytics", label: "التحليلات", hint: "الاطلاع على الزيارات وإحصائيات الطلبات", readOnly: true, pageId: "analytics" },
+  { key: "branding", label: "الهوية والتصميم", hint: "تعديل اسم النشاط والشعار والألوان وتذييل الصفحة", pageId: "branding" },
+  { key: "locations", label: "الفروع والمواعيد", hint: "إدارة عناوين وأرقام الفروع ومواعيد التوصيل", pageId: "locations" },
+  { key: "ordering_settings", label: "واتساب والسوشيال", hint: "تعديل رقم واتساب الطلبات وروابط السوشيال ميديا", pageId: "ordering-settings" },
+  { key: "qr", label: "رمز QR للمنيو", hint: "عرض وتحميل رمز QR للمنيو", readOnly: true, pageId: "qr" },
   { key: "staff", label: "الموظفون", hint: "عرض أو إضافة الموظفين وتعيين أدوارهم", pageId: "staff" },
   { key: "audit_logs", label: "سجل النشاط", hint: "الاطلاع على سجل التعديلات والرقابة", readOnly: true, pageId: "audit-logs" },
 ];

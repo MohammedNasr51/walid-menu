@@ -317,4 +317,29 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
     expect(Tenant.findOneAndUpdate).not.toHaveBeenCalled();
     expect(tenantDoc.slug).toBe("waleed-eltantawy");
   });
+
+  it("allows reading and updating delivery timing via /dashboard/working-hours for locations editors and owners", async () => {
+    const getRes = await request(app)
+      .get("/api/dashboard/working-hours")
+      .set("Cookie", editorCookie);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.workingHours.openTime).toBe("09:00");
+
+    const patchRes = await request(app)
+      .patch("/api/dashboard/working-hours")
+      .set("Cookie", editorCookie)
+      .send({
+        workingHours: {
+          enabled: true,
+          timezone: "Africa/Cairo",
+          openTime: "10:00",
+          closeTime: "23:30",
+          days: [0, 1, 2, 3, 4, 5, 6],
+        },
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.workingHours.enabled).toBe(true);
+    expect(patchRes.body.workingHours.openTime).toBe("10:00");
+    expect(patchRes.body.workingHours.closeTime).toBe("23:30");
+  });
 });

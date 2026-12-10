@@ -74,4 +74,33 @@ describe("dashboard resource filtering and sorting", () => {
       filterAndSortResources(products, "products", { ...DEFAULT_RESOURCE_FILTERS, sortBy: "price-desc" }).map((p) => p._id),
     ).toEqual(["p2", "p1", "p3"]);
   });
+
+  it("sorts products and categories by newest and oldest added date (with ObjectId fallback)", () => {
+    const datedProducts: ResourceItem[] = [
+      { _id: "p-old", name: { ar: "قديم", en: "Old" }, createdAt: "2026-01-10T10:00:00.000Z", sortOrder: 1 },
+      { _id: "p-new", name: { ar: "جديد", en: "New" }, createdAt: "2026-05-20T15:30:00.000Z", sortOrder: 2 },
+      { _id: "p-mid", name: { ar: "متوسط", en: "Mid" }, createdAt: "2026-03-01T08:00:00.000Z", sortOrder: 3 },
+    ];
+
+    expect(
+      filterAndSortResources(datedProducts, "products", { ...DEFAULT_RESOURCE_FILTERS, sortBy: "newest" }).map((p) => p._id),
+    ).toEqual(["p-new", "p-mid", "p-old"]);
+
+    expect(
+      filterAndSortResources(datedProducts, "products", { ...DEFAULT_RESOURCE_FILTERS, sortBy: "oldest" }).map((p) => p._id),
+    ).toEqual(["p-old", "p-mid", "p-new"]);
+
+    const categoriesWithObjectIdFallback: ResourceItem[] = [
+      { _id: "650000000000000000000001", name: { ar: "قسم قديم", en: "Old Cat" }, visible: true, sortOrder: 2 },
+      { _id: "690000000000000000000002", name: { ar: "قسم حديث", en: "New Cat" }, visible: true, sortOrder: 1 },
+    ];
+
+    expect(
+      filterAndSortResources(categoriesWithObjectIdFallback, "categories", { ...DEFAULT_RESOURCE_FILTERS, sortBy: "newest" }).map((c) => c._id),
+    ).toEqual(["690000000000000000000002", "650000000000000000000001"]);
+
+    expect(
+      filterAndSortResources(categoriesWithObjectIdFallback, "categories", { ...DEFAULT_RESOURCE_FILTERS, sortBy: "oldest" }).map((c) => c._id),
+    ).toEqual(["650000000000000000000001", "690000000000000000000002"]);
+  });
 });

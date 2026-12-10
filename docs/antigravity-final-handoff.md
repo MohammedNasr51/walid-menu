@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-08
+- **Last Updated:** 2026-12-10
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -259,6 +259,21 @@
 - Confirm the object `key` is absent from Cloudflare R2 bucket `waleed-menu-media`. The public URL alone is not reliable deletion proof because uploaded objects use a long immutable cache lifetime. Then close the form. Do not use Branding for this unsaved test: its logo uploader has removal disabled.
 - This checks authenticated upload and unsaved-image deletion without publishing a test product. Saved-product automatic cleanup is a separate test for a disposable item in staging.
 
+### 1.17 Dashboard Workflow Reorganization, Date Sorting, Orders Expand/Collapse & Delivery Timing Relocation (2026-12-09 / 2026-12-10)
+- **Date Sorting on Products, Sections & Locations (`types.ts`, `resourceFilter.ts`, `resourceFilter.test.ts`, `ResourcesPage.tsx`, `demoSandbox.ts`):**
+  - Added `newest` (**الأحدث إضافة**) and `oldest` (**الأقدم إضافة**) sort options using `createdAt` with automatic MongoDB `_id` timestamp fallback (`getResourceTimestamp`).
+  - Displays subtle `أُضيف <date>` metadata in row subtitles when sorting by date and populates `createdAt` on demo-created/duplicated items.
+- **Collapsible Workflow-Grouped Sidebar & Overview Shortcuts (`DashboardLayout.tsx`, `permissions.ts`, `OverviewPage.tsx`, `crud.css`):**
+  - Reorganized navigation into 5 workflow dropdown groups (**العمليات اليومية**, **إدارة المنيو**, **العملاء والأداء**, **المتجر والنشر**, **الفريق والنظام**) with prominent gold dropdown trigger headers, smooth CSS grid-row collapse (`0fr -> 1fr`), indented inner border guide, tightened inner spacing, automatic hiding of empty permission groups, auto-opening of the active page's group, and a time-aware header greeting (`صباح الخير،` / `مساء الخير،`).
+  - Disambiguated labels (**الفروع والمواعيد** and **واتساب والسوشيال**) and aligned `SECTION_DEFINITIONS` order in `permissions.ts` to match the sidebar 1-to-1.
+  - Reordered `OverviewPage.tsx` Quick Actions by daily frequency (Orders → Add Product → Offers → QR → Branding) and made the 4 top KPI stat cards clickable shortcuts (`.stat-interactive`).
+- **Orders Card «عرض المزيد / عرض أقل» (`OrdersPage.tsx`, `OrdersPage.test.tsx`, `crud.css`):**
+  - Kept default order cards at a balanced height by previewing the first item (`COLLAPSED_ITEM_LIMIT = 1`) and showing a full-width **عرض المزيد (صنف إضافي واحد / N أصناف إضافية)** / **عرض أقل** toggle button on multi-item orders.
+- **Delivery Timing Moved to «الفروع والمواعيد» (`DeliveryTimingCard.tsx`, `ResourcesPage.tsx`, `OrderingSettingsPage.tsx`, `dashboard-order.routes.ts`, `demoSandbox.ts`, `ordering-settings.test.ts`):**
+  - Extracted the delivery/working-hours schedule, weekday selector, live status pill, preview, and custom bilingual closed-message editors into `dashboard-web/src/components/DeliveryTimingCard.tsx` and mounted it inside **«الفروع والمواعيد»** (`ResourcesPage.tsx` when `type === "locations"`).
+  - Simplified `OrderingSettingsPage.tsx` to focus strictly on WhatsApp ordering number & social media links (**واتساب والسوشيال**).
+  - Added `GET /api/dashboard/working-hours` and `PATCH /api/dashboard/working-hours` in `api-server/src/routes/dashboard-order.routes.ts` allowing either `locations` or `ordering_settings` permissions (`requireAnyPermission`), kept `/dashboard/ordering-settings` backward-compatible, mirrored `/dashboard/working-hours` in `demoSandbox.ts`, and added API coverage in `ordering-settings.test.ts`.
+
 ---
 
 ## 2. Key File Map
@@ -268,7 +283,7 @@
 | **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
@@ -277,14 +292,14 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-The user explicitly requested this handoff commit and push **without running tests**. These are the last observed results from the preceding work session, not a fresh verification of the commit:
+The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-09`) before updating this handoff document:
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 77 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 27 tests passed before the additional demo-consent test was added | TypeScript compiled after the demo change; the last Vite build passed before that change |
-| `menu-web` | 14 files / 59 tests passed | TypeScript compiled after the consent change; a final Vite bundle was blocked by sandbox `spawn EPERM` and unsandboxed approval-review usage limits |
-| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit | Local mocked API; no live writes |
+| `api-server` | 12 files / 78 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 30 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 14 files / 59 tests passed (unchanged since `c2a5169`) | TypeScript compiled in `c2a5169` |
+| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

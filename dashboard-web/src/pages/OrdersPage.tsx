@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuCheck as Check,
+  LuChevronDown as ChevronDown,
+  LuChevronUp as ChevronUp,
   LuCircleCheck as CheckCircle2,
   LuCircleX as XCircle,
   LuClock as Clock,
@@ -54,13 +56,27 @@ const STATUS_META: Record<Order["status"], { label: string; tone: "amber" | "eme
   cancelled: { label: "ملغي", tone: "rose", Icon: XCircle },
 };
 
+const COLLAPSED_ITEM_LIMIT = 1;
+
+function formatExtraItemsLabel(count: number): string {
+  if (count === 1) return "صنف إضافي واحد";
+  if (count === 2) return "صنفان إضافيان";
+  if (count <= 10) return `${count} أصناف إضافية`;
+  return `${count} صنفًا إضافيًا`;
+}
+
 export function OrdersPage({ user }: { user?: User }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "orders") : true;
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
+  const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<OrderSort>("newest");
+
+  const toggleOrderExpanded = (orderId: string) => {
+    setExpandedOrders((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
+  };
 
   const query = useQuery<Order[]>({
     queryKey: ["orders"],
@@ -292,9 +308,13 @@ export function OrdersPage({ user }: { user?: User }) {
       {visibleOrders.map((order) => {
         const meta = STATUS_META[order.status] || STATUS_META.whatsapp_opened;
         const StatusIcon = meta.Icon;
+        const isExpanded = Boolean(expandedOrders[order._id]);
+        const hiddenItemsCount = Math.max(0, order.items.length - COLLAPSED_ITEM_LIMIT);
+        const hasMoreItems = hiddenItemsCount > 0;
+        const displayedItems = isExpanded ? order.items : order.items.slice(0, COLLAPSED_ITEM_LIMIT);
 
         return (
-          <article key={order._id} className={`order-card order-ticket tone-${meta.tone}`}>
+          <article key={order._id} className={`order-card order-ticket tone-${meta.tone}${hasMoreItems && !isExpanded ? " is-collapsed" : ""}`}>
             <header className="order-ticket-head">
               <div className="audit-actor">
                 <span className={`audit-action-icon tone-${meta.tone}`} aria-hidden="true">
@@ -316,7 +336,7 @@ export function OrdersPage({ user }: { user?: User }) {
             </header>
 
             <div className="order-items-list">
-              {order.items.map((item, index) => {
+              {displayedItems.map((item, index) => {
                 const isKg = item.salesUnit === "kg" || item.unit === "kg";
                 const qtyText = `${item.quantity} ${isKg ? "كجم" : "قطعة"}`;
                 const hasDiscount = typeof item.discountAmount === "number" && item.discountAmount > 0;
@@ -361,6 +381,27 @@ export function OrdersPage({ user }: { user?: User }) {
                   </div>
                 );
               })}
+
+              {hasMoreItems && (
+                <button
+                  type="button"
+                  className={`order-expand-btn${isExpanded ? " is-expanded" : ""}`}
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleOrderExpanded(order._id)}
+                >
+                  {isExpanded ? (
+                    <>
+                      <ChevronUp aria-hidden="true" />
+                      <span>عرض أقل</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown aria-hidden="true" />
+                      <span>عرض المزيد ({formatExtraItemsLabel(hiddenItemsCount)})</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             <footer className="order-ticket-foot">
