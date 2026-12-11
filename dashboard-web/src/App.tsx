@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { apiRequest } from "./api/client";
@@ -7,6 +7,7 @@ import { DashboardLayout } from "./components/DashboardLayout";
 import { Skeleton } from "./components/PageTitle";
 import { canViewSection, getFirstAllowedPage, isSuperAdmin } from "./permissions";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
+import { PAGE_TITLES, readCurrentRoutePage, syncBrowserUrl } from "./routing";
 import { LoginPage } from "./pages/LoginPage";
 import type { PageId, SectionKey, User } from "./types";
 
@@ -50,10 +51,38 @@ function canAccessPage(user: User, pageId: PageId): boolean {
 
 export function App() {
   const queryClient = useQueryClient();
-  const [page, setPage] = useState<PageId>("overview");
+  const [page, setPage] = useState<PageId>(readCurrentRoutePage);
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
   const session = useQuery<{ user: User }>({ queryKey: ["me"], queryFn: () => apiRequest("/auth/me"), retry: false });
+
+  const navigate = useCallback((nextPage: PageId) => {
+    setPage(nextPage);
+    syncBrowserUrl(nextPage, "push");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPage(readCurrentRoutePage());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const currentUser = session.data?.user;
+  const resolvedPage =
+    currentUser && !currentUser.mustChangePassword
+      ? (canAccessPage(currentUser, page) ? page : getFirstAllowedPage(currentUser))
+      : null;
+
+  useEffect(() => {
+    if (!resolvedPage) return;
+    syncBrowserUrl(resolvedPage, "replace");
+    document.title = `${PAGE_TITLES[resolvedPage]} · إدارة منيو وليد الطنطاوي`;
+  }, [resolvedPage]);
 
   useEffect(() => {
     if (!isPwaRef.current) {
@@ -93,26 +122,26 @@ export function App() {
       </Suspense>
     );
   } else {
-    const currentUser = session.data.user;
-    const activePage = canAccessPage(currentUser, page) ? page : getFirstAllowedPage(currentUser);
+    const loggedInUser = session.data.user;
+    const activePage = resolvedPage ?? getFirstAllowedPage(loggedInUser);
     content = (
-      <DashboardLayout user={currentUser} page={activePage} onNavigate={setPage}>
+      <DashboardLayout user={loggedInUser} page={activePage} onNavigate={navigate}>
         <Suspense fallback={<Skeleton />}>
-          {activePage === "overview" && <OverviewPage user={currentUser} onNavigate={setPage} />}
-          {activePage === "branding" && <BrandingPage user={currentUser} />}
+          {activePage === "overview" && <OverviewPage user={loggedInUser} onNavigate={navigate} />}
+          {activePage === "branding" && <BrandingPage user={loggedInUser} />}
           {(activePage === "categories" || activePage === "products" || activePage === "locations") && (
-            <ResourcesPage type={activePage} user={currentUser} />
+            <ResourcesPage type={activePage} user={loggedInUser} />
           )}
           {activePage === "qr" && <QrPage />}
-          {activePage === "orders" && <OrdersPage user={currentUser} />}
-          {activePage === "ordering-settings" && <OrderingSettingsPage user={currentUser} />}
-          {activePage === "offers" && <OffersPage user={currentUser} />}
+          {activePage === "orders" && <OrdersPage user={loggedInUser} />}
+          {activePage === "ordering-settings" && <OrderingSettingsPage user={loggedInUser} />}
+          {activePage === "offers" && <OffersPage user={loggedInUser} />}
           {activePage === "analytics" && <AnalyticsPage />}
-          {activePage === "feedback" && <FeedbackPage user={currentUser} />}
-          {activePage === "staff" && <StaffPage user={currentUser} />}
-          {activePage === "roles" && <RolesPage user={currentUser} />}
-          {activePage === "audit-logs" && <AuditLogsPage user={currentUser} />}
-          {activePage === "account" && <AccountPage user={currentUser} />}
+          {activePage === "feedback" && <FeedbackPage user={loggedInUser} />}
+          {activePage === "staff" && <StaffPage user={loggedInUser} />}
+          {activePage === "roles" && <RolesPage user={loggedInUser} />}
+          {activePage === "audit-logs" && <AuditLogsPage user={loggedInUser} />}
+          {activePage === "account" && <AccountPage user={loggedInUser} />}
         </Suspense>
       </DashboardLayout>
     );

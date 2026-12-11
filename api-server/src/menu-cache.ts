@@ -73,7 +73,8 @@ export async function bumpMenuCacheVersion(tenantId: unknown): Promise<void> {
       { tenantId },
       {
         $inc: { cacheVersion: 1 },
-        $setOnInsert: { status: "published", version: 1, publishedAt: new Date() },
+        $set: { status: "published", publishedAt: new Date() },
+        $setOnInsert: { version: 1 },
       },
       { upsert: true },
     );

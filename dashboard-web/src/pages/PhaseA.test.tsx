@@ -277,6 +277,6 @@ describe("Phase A dashboard UI", () => {
     );
     expect(brandingHtml).toContain("استعادة البيانات الافتراضية");
     expect(brandingHtml).toContain("إعدادات تذييل الصفحة");
-    expect(brandingHtml).toContain("واتساب والتواصل");
+    expect(brandingHtml).toContain("واتساب والسوشيال");
   });
 });

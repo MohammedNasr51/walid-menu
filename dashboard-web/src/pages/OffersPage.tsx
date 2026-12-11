@@ -26,6 +26,16 @@ type DraftOfferItem = {
   note: string;
 };
 
+type OfferMode = "bundle" | "standalone";
+
+const OFFERS_CATEGORY_RE = /(?:^|\s)(?:ال)?عروض(?:\s|$)|(?:^|\s)offers?(?:\s|$)/i;
+
+function isOffersCategory(cat: ResourceItem): boolean {
+  const ar = (cat.name?.ar || "").trim();
+  const en = (cat.name?.en || "").trim();
+  return OFFERS_CATEGORY_RE.test(ar) || OFFERS_CATEGORY_RE.test(en);
+}
+
 const STATUS_LABELS: Record<DashboardOffer["status"], string> = {
   active: "نشط الآن",
   scheduled: "مجدول",
@@ -76,7 +86,13 @@ export function OffersPage({ user }: { user?: User }) {
     queryFn: () => apiRequest("/dashboard/products"),
   });
 
+  const categoriesQuery = useQuery<ResourceItem[]>({
+    queryKey: ["categories"],
+    queryFn: () => apiRequest("/dashboard/categories"),
+  });
+
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [offerMode, setOfferMode] = useState<OfferMode>("bundle");
   const [titleAr, setTitleAr] = useState("");
   const [titleEn, setTitleEn] = useState("");
   const [descAr, setDescAr] = useState("");
@@ -84,6 +100,8 @@ export function OffersPage({ user }: { user?: User }) {
   const [badgeAr, setBadgeAr] = useState("");
   const [badgeEn, setBadgeEn] = useState("");
   const [image, setImage] = useState("");
+  const [customPrice, setCustomPrice] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
   const [discountType, setDiscountType] = useState<"none" | "percentage" | "fixed">("none");
   const [discountValue, setDiscountValue] = useState("0");
   const [validFrom, setValidFrom] = useState("");
@@ -97,13 +115,29 @@ export function OffersPage({ user }: { user?: User }) {
   const [deleteTarget, setDeleteTarget] = useState<DashboardOffer | null>(null);
 
   const products = productsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
   const productsById = useMemo(
     () => new Map(products.map((p) => [p._id, p])),
     [products],
   );
 
+  // Exclude products that belong to an "Offers / العروض" category so other offers don't clutter the product picker
+  const offerCategoryIds = useMemo(
+    () => new Set(categories.filter(isOffersCategory).map((cat) => cat._id)),
+    [categories],
+  );
+  const selectableProducts = useMemo(
+    () => products.filter((p) => !p.categoryId || !offerCategoryIds.has(p.categoryId)),
+    [products, offerCategoryIds],
+  );
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((cat) => [cat._id, cat.name?.ar || cat.name?.en || ""])),
+    [categories],
+  );
+
   const resetForm = () => {
     setEditingId(null);
+    setOfferMode("bundle");
     setTitleAr("");
     setTitleEn("");
     setDescAr("");
@@ -111,6 +145,8 @@ export function OffersPage({ user }: { user?: User }) {
     setBadgeAr("");
     setBadgeEn("");
     setImage("");
+    setCustomPrice("");
+    setOriginalPrice("");
     setDiscountType("none");
     setDiscountValue("0");
     setValidFrom("");
@@ -123,7 +159,9 @@ export function OffersPage({ user }: { user?: User }) {
   };
 
   const loadForEdit = (offer: DashboardOffer) => {
+    const isStandalone = offer.items.length === 0;
     setEditingId(offer._id);
+    setOfferMode(isStandalone ? "standalone" : "bundle");
     setTitleAr(offer.title.ar);
     setTitleEn(offer.title.en);
     setDescAr(offer.description.ar);
@@ -131,6 +169,8 @@ export function OffersPage({ user }: { user?: User }) {
     setBadgeAr(offer.badge.ar);
     setBadgeEn(offer.badge.en);
     setImage(offer.image);
+    setCustomPrice(isStandalone && offer.offerTotal > 0 ? String(offer.customPrice ?? offer.offerTotal) : "");
+    setOriginalPrice(isStandalone && offer.originalPrice && offer.originalPrice > (offer.customPrice ?? offer.offerTotal) ? String(offer.originalPrice) : "");
     setDiscountType(offer.discount.type);
     setDiscountValue(String(offer.discount.value));
     const localFrom = toLocalDatetimeInput(offer.validFrom);
@@ -213,7 +253,8 @@ export function OffersPage({ user }: { user?: User }) {
   });
 
   const addDraftItem = () => {
-    const first = products.find((p) => p.available !== false) ?? products[0];
+    const pool = selectableProducts.length > 0 ? selectableProducts : products;
+    const first = pool.find((p) => p.available !== false) ?? pool[0];
     if (!first) return;
     setItems((prev) => [
       ...prev,
@@ -264,6 +305,14 @@ export function OffersPage({ user }: { user?: User }) {
 
   // Live preview calculation matching server-side discount pricing
   const preview = useMemo(() => {
+    if (offerMode === "standalone") {
+      const priceVal = Math.max(0, roundMoney(Number(customPrice) || 0));
+      const origVal = Math.max(0, roundMoney(Number(originalPrice) || 0));
+      const regularTotal = origVal > priceVal ? origVal : priceVal;
+      const discountAmount = roundMoney(Math.max(0, regularTotal - priceVal));
+      return { lines: [], regularTotal, discountAmount, offerTotal: priceVal };
+    }
+
     const lines = items.map((item) => {
       const product = productsById.get(item.productId);
       const groups = [...(product?.variantGroups ?? []), ...(product?.extraGroups ?? [])];
@@ -300,7 +349,7 @@ export function OffersPage({ user }: { user?: User }) {
     }
     const offerTotal = roundMoney(Math.max(0, regularTotal - discountAmount));
     return { lines, regularTotal, discountAmount, offerTotal };
-  }, [items, productsById, discountType, discountValue]);
+  }, [offerMode, customPrice, originalPrice, items, productsById, discountType, discountValue]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -309,10 +358,25 @@ export function OffersPage({ user }: { user?: User }) {
       setFormError("يرجى إدخال عنوان العرض بالعربية.");
       return;
     }
-    if (items.length === 0) {
-      setFormError("أضف منتجًا واحدًا على الأقل داخل العرض.");
+
+    const isStandalone = offerMode === "standalone";
+    const parsedCustomPrice = Number(customPrice);
+    const parsedOriginalPrice = originalPrice.trim() ? Number(originalPrice) : null;
+
+    if (isStandalone) {
+      if (!Number.isFinite(parsedCustomPrice) || parsedCustomPrice <= 0) {
+        setFormError("يرجى إدخال سعر صحيح للعرض (أكبر من صفر).");
+        return;
+      }
+      if (parsedOriginalPrice !== null && (!Number.isFinite(parsedOriginalPrice) || parsedOriginalPrice <= parsedCustomPrice)) {
+        setFormError("السعر قبل الخصم يجب أن يكون أكبر من سعر العرض الحالي (أو اتركه فارغًا).");
+        return;
+      }
+    } else if (items.length === 0) {
+      setFormError("أضف منتجًا واحدًا على الأقل داخل العرض، أو اختر «عرض مستقل بسعر خاص».");
       return;
     }
+
     const cutoffMs = Date.now() - 60_000;
     const checkFromNotPast = !editingId || validFrom !== originalValidFrom;
     const checkToNotPast = !editingId || validTo !== originalValidTo;
@@ -328,40 +392,44 @@ export function OffersPage({ user }: { user?: User }) {
       setFormError("تاريخ بداية العرض يجب أن يكون قبل تاريخ الانتهاء أو مساويًا له.");
       return;
     }
-    if (discountType === "percentage") {
-      const numericDiscount = Number(discountValue);
-      if (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100) {
-        setFormError("نسبة الخصم يجب أن تكون رقمًا بين 1% و 100%.");
-        return;
+
+    if (!isStandalone) {
+      if (discountType === "percentage") {
+        const numericDiscount = Number(discountValue);
+        if (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100) {
+          setFormError("نسبة الخصم يجب أن تكون رقمًا بين 1% و 100%.");
+          return;
+        }
+      } else if (discountType === "fixed") {
+        const numericDiscount = Number(discountValue);
+        if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) {
+          setFormError("قيمة الخصم الثابتة يجب أن تكون رقمًا أكبر من صفر.");
+          return;
+        }
       }
-    } else if (discountType === "fixed") {
-      const numericDiscount = Number(discountValue);
-      if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) {
-        setFormError("قيمة الخصم الثابتة يجب أن تكون رقمًا أكبر من صفر.");
-        return;
+      for (const item of items) {
+        const product = productsById.get(item.productId);
+        if (!product) {
+          setFormError("يرجى اختيار منتج صالح لكل صنف داخل العرض.");
+          return;
+        }
+        if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+          setFormError(`يرجى إدخال كمية صحيحة للمنتج «${product.name?.ar || product.name?.en || ""}».`);
+          return;
+        }
+        const groups = [...(product.variantGroups ?? []), ...(product.extraGroups ?? [])];
+        const missingRequired = groups.some((group, idx) => {
+          if (!group.required) return false;
+          const selected = item.choices.find((c) => c.groupIndex === idx);
+          return !selected || selected.choiceIndexes.length === 0;
+        });
+        if (missingRequired) {
+          setFormError(`المنتج «${product.name?.ar || product.name?.en || ""}» يحتاج تحديد خيار إجباري (مثل الحجم) داخل العرض.`);
+          return;
+        }
       }
     }
-    for (const item of items) {
-      const product = productsById.get(item.productId);
-      if (!product) {
-        setFormError("يرجى اختيار منتج صالح لكل صنف داخل العرض.");
-        return;
-      }
-      if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
-        setFormError(`يرجى إدخال كمية صحيحة للمنتج «${product.name?.ar || product.name?.en || ""}».`);
-        return;
-      }
-      const groups = [...(product.variantGroups ?? []), ...(product.extraGroups ?? [])];
-      const missingRequired = groups.some((group, idx) => {
-        if (!group.required) return false;
-        const selected = item.choices.find((c) => c.groupIndex === idx);
-        return !selected || selected.choiceIndexes.length === 0;
-      });
-      if (missingRequired) {
-        setFormError(`المنتج «${product.name?.ar || product.name?.en || ""}» يحتاج تحديد خيار إجباري (مثل الحجم) داخل العرض.`);
-        return;
-      }
-    }
+
     const trimmedImage = image.trim();
     const isValidImage =
       !trimmedImage ||
@@ -377,11 +445,15 @@ export function OffersPage({ user }: { user?: User }) {
       description: { ar: descAr.trim(), en: descEn.trim() },
       badge: { ar: badgeAr.trim(), en: badgeEn.trim() },
       image: trimmedImage,
-      discount: {
-        type: discountType,
-        value: discountType === "none" ? 0 : Number(discountValue) || 0,
-      },
-      items,
+      discount: isStandalone
+        ? { type: "none", value: 0 }
+        : {
+            type: discountType,
+            value: discountType === "none" ? 0 : Number(discountValue) || 0,
+          },
+      customPrice: isStandalone ? roundMoney(parsedCustomPrice) : null,
+      originalPrice: isStandalone && parsedOriginalPrice ? roundMoney(parsedOriginalPrice) : null,
+      items: isStandalone ? [] : items,
       validFrom: validFrom ? new Date(validFrom).toISOString() : null,
       validTo: validTo ? new Date(validTo).toISOString() : null,
       active,
@@ -407,6 +479,27 @@ export function OffersPage({ user }: { user?: User }) {
       {canEdit && (
         <form className="order-card offer-form" onSubmit={submit} noValidate>
         <h3>{editingId ? "تعديل العرض" : "إنشاء عرض جديد"}</h3>
+
+        <div className="offer-mode-tabs" role="tablist" aria-label="نوع العرض">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={offerMode === "bundle"}
+            className={`offer-mode-tab${offerMode === "bundle" ? " active" : ""}`}
+            onClick={() => { setFormError(""); setOfferMode("bundle"); }}
+          >
+            عرض من منتجات المنيو
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={offerMode === "standalone"}
+            className={`offer-mode-tab${offerMode === "standalone" ? " active" : ""}`}
+            onClick={() => { setFormError(""); setOfferMode("standalone"); }}
+          >
+            عرض مستقل بسعر خاص
+          </button>
+        </div>
 
         <div className="two">
           <label>عنوان العرض (عربي)
@@ -445,27 +538,55 @@ export function OffersPage({ user }: { user?: User }) {
           hint="ارفع صورة عالية الجودة لبنر العرض (JPG أو PNG أو WebP أو AVIF، بحد أقصى 8 ميجابايت)"
         />
 
-        <div className="two">
-          <label>نوع الخصم على العرض
-            <select value={discountType} onChange={(e) => setDiscountType(e.target.value as any)}>
-              <option value="none">بدون خصم إضافي</option>
-              <option value="percentage">نسبة مئوية (%)</option>
-              <option value="fixed">خصم ثابت (ج.م)</option>
-            </select>
-          </label>
-          <label>قيمة الخصم
-            <input
-              dir="ltr"
-              type="number"
-              min="0"
-              max={discountType === "percentage" ? "100" : undefined}
-              step="0.01"
-              disabled={discountType === "none"}
-              value={discountValue}
-              onChange={(e) => setDiscountValue(e.target.value)}
-            />
-          </label>
-        </div>
+        {offerMode === "standalone" ? (
+          <div className="two">
+            <label>سعر العرض (ج.م)
+              <input
+                dir="ltr"
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                placeholder="مثال: 350"
+                value={customPrice}
+                onChange={(e) => { setFormError(""); setCustomPrice(e.target.value); }}
+              />
+            </label>
+            <label>السعر قبل الخصم (اختياري)
+              <input
+                dir="ltr"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="مثال: 420"
+                value={originalPrice}
+                onChange={(e) => { setFormError(""); setOriginalPrice(e.target.value); }}
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="two">
+            <label>نوع الخصم على العرض
+              <select value={discountType} onChange={(e) => setDiscountType(e.target.value as any)}>
+                <option value="none">بدون خصم إضافي</option>
+                <option value="percentage">نسبة مئوية (%)</option>
+                <option value="fixed">خصم ثابت (ج.م)</option>
+              </select>
+            </label>
+            <label>قيمة الخصم
+              <input
+                dir="ltr"
+                type="number"
+                min="0"
+                max={discountType === "percentage" ? "100" : undefined}
+                step="0.01"
+                disabled={discountType === "none"}
+                value={discountValue}
+                onChange={(e) => setDiscountValue(e.target.value)}
+              />
+            </label>
+          </div>
+        )}
 
         <div className="two">
           <label>يبدأ العرض في (اختياري)
@@ -497,10 +618,11 @@ export function OffersPage({ user }: { user?: User }) {
           تفعيل العرض للظهور ضمن الجدول المحدد
         </label>
 
+        {offerMode === "bundle" && (
         <div className="product-options">
           <div className="option-heading">
             <h3>أصناف العرض ({items.length})</h3>
-            <button type="button" className="secondary small-button" onClick={addDraftItem} disabled={products.length === 0}>
+            <button type="button" className="secondary small-button" onClick={addDraftItem} disabled={selectableProducts.length === 0 && products.length === 0}>
               <Plus /> إضافة صنف
             </button>
           </div>
@@ -511,16 +633,22 @@ export function OffersPage({ user }: { user?: User }) {
             const product = productsById.get(item.productId);
             const isKg = product?.salesUnit === "kg";
             const groups = [...(product?.variantGroups ?? []), ...(product?.extraGroups ?? [])];
+            const optionsPool = selectableProducts.some((p) => p._id === item.productId) || !product
+              ? selectableProducts
+              : [product, ...selectableProducts];
             return (
               <div key={idx} className="offer-item-row">
                 <div className="two">
                   <label>المنتج
                     <select value={item.productId} onChange={(e) => updateItemProduct(idx, e.target.value)}>
-                      {products.map((p) => (
-                        <option key={p._id} value={p._id}>
-                          {p.name?.ar || p.name?.en} ({p.basePrice} ج.م / {p.salesUnit === "kg" ? "كجم" : "قطعة"})
-                        </option>
-                      ))}
+                      {optionsPool.map((p) => {
+                        const catName = p.categoryId ? categoryNameById.get(p.categoryId) : "";
+                        return (
+                          <option key={p._id} value={p._id}>
+                            {p.name?.ar || p.name?.en}{catName ? ` [${catName}]` : ""} ({p.basePrice} ج.م / {p.salesUnit === "kg" ? "كجم" : "قطعة"})
+                          </option>
+                        );
+                      })}
                     </select>
                   </label>
                   <label>الكمية ({isKg ? "كجم - حتى منزلتين عشريتين" : "قطعة"})
@@ -582,6 +710,7 @@ export function OffersPage({ user }: { user?: User }) {
             );
           })}
         </div>
+        )}
 
         {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
 
@@ -607,7 +736,17 @@ export function OffersPage({ user }: { user?: User }) {
         </div>
 
         <h4><ShoppingBag /> محتويات السلة عند الضغط على العرض</h4>
-        {preview.lines.length === 0 ? (
+        {offerMode === "standalone" ? (
+          <ul className="ranking-list">
+            <li>
+              <div>
+                <b>{titleAr || "عرض مستقل"}</b>
+                <small>{descAr || "عرض خاص بسعر مستقل بدون ربط بمنتجات حالية"}</small>
+              </div>
+              <b>{preview.offerTotal} ج.م</b>
+            </li>
+          </ul>
+        ) : preview.lines.length === 0 ? (
           <div className="table-empty">أضف أصنافًا لمعاينة محتويات السلة والسعر النهائي.</div>
         ) : (
           <ul className="ranking-list">
@@ -668,18 +807,22 @@ export function OffersPage({ user }: { user?: User }) {
               </div>
             </header>
 
-            <ul>
-              {offer.items.map((item, idx) => (
-                <li key={idx}>
-                  <b>{item.productName.ar || item.productName.en || "صنف"}</b> · {item.quantity}{" "}
-                  {item.salesUnit === "kg" ? "كجم" : "قطعة"} — {item.lineTotal} ج.م
-                  {item.choiceLabels.length > 0 && (
-                    <p>الاختيارات: {item.choiceLabels.map((c) => `${c.groupName.ar}: ${c.choiceName.ar}`).join("، ")}</p>
-                  )}
-                  {item.note && <p>ملاحظة: {item.note}</p>}
-                </li>
-              ))}
-            </ul>
+            {offer.items.length > 0 ? (
+              <ul>
+                {offer.items.map((item, idx) => (
+                  <li key={idx}>
+                    <b>{item.productName.ar || item.productName.en || "صنف"}</b> · {item.quantity}{" "}
+                    {item.salesUnit === "kg" ? "كجم" : "قطعة"} — {item.lineTotal} ج.م
+                    {item.choiceLabels.length > 0 && (
+                      <p>الاختيارات: {item.choiceLabels.map((c) => `${c.groupName.ar}: ${c.choiceName.ar}`).join("، ")}</p>
+                    )}
+                    {item.note && <p>ملاحظة: {item.note}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="offer-standalone-note">عرض مستقل بسعر خاص (غير مرتبط بمنتجات حالية)</p>
+            )}
 
             <footer>
               <strong>

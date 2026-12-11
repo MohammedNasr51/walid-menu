@@ -14,6 +14,7 @@ import {
 import {
   buildWhatsappUrl,
   generateOrderReference,
+  isValidQuantityForUnit,
   normalizeLocalizedText,
   OrderValidationError,
   priceOrderItems,
@@ -242,8 +243,79 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
 
   let finalPricing: { items: OrderItemSnapshot[]; total: number };
   try {
-    const basePriced = priceOrderItems(parsed.items, productsById);
-    finalPricing = applyActiveOfferDiscounts(parsed.items, basePriced.items, offersById, productsById);
+    const standaloneIndices = new Set<number>();
+    const standaloneSnapshots = new Map<number, OrderItemSnapshot>();
+    const now = new Date();
+
+    parsed.items.forEach((reqItem, index) => {
+      if (!reqItem.offerId) return;
+      const offer = offersById.get(reqItem.offerId);
+      const isStandaloneOffer = Boolean(
+        offer &&
+        (!Array.isArray(offer.items) || offer.items.length === 0) &&
+        typeof offer.customPrice === "number" &&
+        offer.customPrice > 0,
+      );
+      if (!isStandaloneOffer || !offer) return;
+
+      const evaluated = priceOffer(offer, productsById, now);
+      if (evaluated.status !== "active") {
+        throw new OrderValidationError("Selected offer is no longer active");
+      }
+      if (!isValidQuantityForUnit(reqItem.quantity, "piece")) {
+        throw new OrderValidationError("Offer quantity must be a positive whole number");
+      }
+
+      const regularLineTotal = roundMoney(evaluated.regularTotal * reqItem.quantity);
+      const lineTotal = roundMoney(evaluated.offerTotal * reqItem.quantity);
+      const discountAmount = roundMoney(Math.max(0, regularLineTotal - lineTotal));
+
+      standaloneIndices.add(index);
+      standaloneSnapshots.set(index, {
+        productId: offer._id,
+        name: evaluated.title,
+        salesUnit: "piece",
+        quantity: reqItem.quantity,
+        basePrice: evaluated.offerTotal,
+        unitPrice: evaluated.offerTotal,
+        regularLineTotal,
+        discountAmount,
+        lineTotal,
+        note: (reqItem.note || "").trim(),
+        choices: [],
+        offerId: offer._id,
+        offerTitle: evaluated.title,
+      });
+    });
+
+    const productReqItems: RequestedOrderItem[] = [];
+    const productIndexMap: number[] = [];
+    parsed.items.forEach((item, index) => {
+      if (!standaloneIndices.has(index)) {
+        productReqItems.push(item);
+        productIndexMap.push(index);
+      }
+    });
+
+    let pricedProductItems: OrderItemSnapshot[] = [];
+    if (productReqItems.length > 0) {
+      const basePriced = priceOrderItems(productReqItems, productsById);
+      const withOffers = applyActiveOfferDiscounts(productReqItems, basePriced.items, offersById, productsById, now);
+      pricedProductItems = withOffers.items;
+    }
+
+    const mergedItems: OrderItemSnapshot[] = new Array(parsed.items.length);
+    for (const [idx, snapshot] of standaloneSnapshots.entries()) {
+      mergedItems[idx] = snapshot;
+    }
+    productIndexMap.forEach((origIdx, pos) => {
+      mergedItems[origIdx] = pricedProductItems[pos];
+    });
+
+    finalPricing = {
+      items: mergedItems,
+      total: roundMoney(mergedItems.reduce((sum, item) => sum + item.lineTotal, 0)),
+    };
   } catch (error) {
     if (error instanceof OrderValidationError) {
       return void response.status(error.status).json({ message: error.message });

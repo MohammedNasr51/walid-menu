@@ -32,6 +32,8 @@ export type OfferDocumentLike = {
   badge?: Partial<LocalizedText>;
   image?: string;
   discount?: { type?: string; value?: number };
+  customPrice?: number | null;
+  originalPrice?: number | null;
   items?: Array<{
     productId: unknown;
     quantity: number;
@@ -74,6 +76,8 @@ export type SerializedOffer = {
   badge: LocalizedText;
   image: string;
   discount: OfferDiscount;
+  customPrice: number | null;
+  originalPrice: number | null;
   validFrom: string | null;
   validTo: string | null;
   active: boolean;
@@ -225,6 +229,44 @@ export function priceOffer(
 ): SerializedOffer {
   const discount = normalizeOfferDiscount(offer.discount);
   const rawItems = Array.isArray(offer.items) ? offer.items : [];
+
+  if (rawItems.length === 0) {
+    const customPrice =
+      typeof offer.customPrice === "number" && Number.isFinite(offer.customPrice) && offer.customPrice > 0
+        ? roundMoney(offer.customPrice)
+        : null;
+
+    if (customPrice !== null) {
+      const originalPrice =
+        typeof offer.originalPrice === "number" && Number.isFinite(offer.originalPrice) && offer.originalPrice > customPrice
+          ? roundMoney(offer.originalPrice)
+          : null;
+      const regularTotal = originalPrice ?? customPrice;
+      const discountAmount = roundMoney(Math.max(0, regularTotal - customPrice));
+      const status = computeOfferScheduleStatus(offer, false, now);
+
+      return {
+        _id: String(offer._id),
+        title: normalizeLocalizedText(offer.title),
+        description: normalizeLocalizedText(offer.description),
+        badge: normalizeLocalizedText(offer.badge),
+        image: typeof offer.image === "string" ? offer.image : "",
+        discount: { type: "none", value: 0 },
+        customPrice,
+        originalPrice,
+        validFrom: offer.validFrom ? new Date(offer.validFrom).toISOString() : null,
+        validTo: offer.validTo ? new Date(offer.validTo).toISOString() : null,
+        active: offer.active !== false,
+        sortOrder: typeof offer.sortOrder === "number" ? offer.sortOrder : 0,
+        status,
+        regularTotal,
+        discountAmount,
+        offerTotal: customPrice,
+        items: [],
+      };
+    }
+  }
+
   let hasUnavailableItem = rawItems.length === 0;
 
   const preliminary = rawItems.map((item) => {
@@ -355,6 +397,8 @@ export function priceOffer(
     badge: normalizeLocalizedText(offer.badge),
     image: typeof offer.image === "string" ? offer.image : "",
     discount,
+    customPrice: null,
+    originalPrice: null,
     validFrom: offer.validFrom ? new Date(offer.validFrom).toISOString() : null,
     validTo: offer.validTo ? new Date(offer.validTo).toISOString() : null,
     active: offer.active !== false,

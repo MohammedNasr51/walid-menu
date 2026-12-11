@@ -757,8 +757,37 @@ function parseBody(options?: RequestInit): Record<string, any> {
 
 function buildOfferResponse(state: DemoState, raw: Record<string, any>, existingId?: string): DashboardOffer {
   const productsById = new Map(state.products.map((p) => [p._id, p]));
+  const rawItems = Array.isArray(raw.items) ? raw.items : [];
+  if (rawItems.length === 0 && typeof raw.customPrice === "number" && raw.customPrice > 0) {
+    const customPrice = Number(raw.customPrice.toFixed(2));
+    const originalPrice =
+      typeof raw.originalPrice === "number" && raw.originalPrice > customPrice
+        ? Number(raw.originalPrice.toFixed(2))
+        : null;
+    const regTotal = originalPrice ?? customPrice;
+    return {
+      _id: existingId || nextId("demo-offer", state),
+      title: raw.title || { ar: "عرض تجريبي", en: "Demo Offer" },
+      description: raw.description || { ar: "", en: "" },
+      badge: raw.badge || { ar: "", en: "" },
+      image: raw.image || "",
+      discount: { type: "none", value: 0 },
+      customPrice,
+      originalPrice,
+      validFrom: raw.validFrom ?? null,
+      validTo: raw.validTo ?? null,
+      active: raw.active !== false,
+      sortOrder: typeof raw.sortOrder === "number" ? raw.sortOrder : state.offers.length,
+      status: raw.active === false ? "disabled" : "active",
+      regularTotal: regTotal,
+      discountAmount: Number(Math.max(0, regTotal - customPrice).toFixed(2)),
+      offerTotal: customPrice,
+      items: [],
+    };
+  }
+
   let regularTotal = 0;
-  const items = (Array.isArray(raw.items) ? raw.items : []).map((it: any) => {
+  const items = rawItems.map((it: any) => {
     const product = productsById.get(it.productId);
     const unitPrice = Number(product?.basePrice ?? 0);
     const qty = Number(it.quantity) || 1;
@@ -796,6 +825,8 @@ function buildOfferResponse(state: DemoState, raw: Record<string, any>, existing
     badge: raw.badge || { ar: "", en: "" },
     image: raw.image || "",
     discount: { type: discountType, value: discountVal },
+    customPrice: null,
+    originalPrice: null,
     validFrom: raw.validFrom ?? null,
     validTo: raw.validTo ?? null,
     active: raw.active !== false,
@@ -848,6 +879,19 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
   if (pathname === "/auth/change-password" && method === "POST") {
     pushDemoAudit(state, "password_change", "staff", `Password changed by ${state.user.email}`);
     return { user: state.user } as T;
+  }
+
+  // Notifications summary
+  if (pathname === "/dashboard/notifications" && method === "GET") {
+    const pendingOrdersCount = state.orders.filter((o) => o.status === "whatsapp_opened").length;
+    const latestOrderAt = state.orders[0]?.createdAt ?? null;
+    const latestFeedbackAt = state.feedback[0]?.createdAt ?? null;
+    return {
+      pendingOrdersCount,
+      latestOrderAt,
+      totalFeedbackCount: state.feedback.length,
+      latestFeedbackAt,
+    } as T;
   }
 
   // Overview & Publication

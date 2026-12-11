@@ -141,6 +141,8 @@ export type DashboardOffer = {
   badge: LocalizedText;
   image: string;
   discount: { type: "none" | "percentage" | "fixed"; value: number };
+  customPrice?: number | null;
+  originalPrice?: number | null;
   validFrom: string | null;
   validTo: string | null;
   active: boolean;

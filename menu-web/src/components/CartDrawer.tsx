@@ -145,15 +145,21 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   {offerValid ? offerBadge : (ar ? "لم يعد متاحًا" : "No longer available")}
                 </small>
                 <div className="cart-offer-contents">
-                  {line.offerItems!.map((item, idx) => {
-                    const prod = products.find((p) => p._id === item.productId);
-                    const offerItemMeta = offer?.items[idx];
-                    const itemName = t(prod?.name) || t(offerItemMeta?.productName) || (ar ? "صنف" : "Item");
-                    const itemUnit = prod?.salesUnit || offerItemMeta?.salesUnit || "piece";
-                    const scaledQty = round2(item.quantity * line.quantity);
-                    const unitLabel = itemUnit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : scaledQty === 1 ? "piece" : "pieces");
-                    return <small key={`${item.productId}-${idx}`}>{scaledQty} {unitLabel} {itemName}</small>;
-                  })}
+                  {line.offerItems!.length > 0 ? (
+                    line.offerItems!.map((item, idx) => {
+                      const prod = products.find((p) => p._id === item.productId);
+                      const offerItemMeta = offer?.items[idx];
+                      const itemName = t(prod?.name) || t(offerItemMeta?.productName) || (ar ? "صنف" : "Item");
+                      const itemUnit = prod?.salesUnit || offerItemMeta?.salesUnit || "piece";
+                      const scaledQty = round2(item.quantity * line.quantity);
+                      const unitLabel = itemUnit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : scaledQty === 1 ? "piece" : "pieces");
+                      return <small key={`${item.productId}-${idx}`}>{scaledQty} {unitLabel} {itemName}</small>;
+                    })
+                  ) : (
+                    (t(offer?.description) || t(line.offerDescription)) && (
+                      <small>{t(offer?.description) || t(line.offerDescription)}</small>
+                    )
+                  )}
                 </div>
                 <div className="cart-offer-price-row">
                   {offer ? (

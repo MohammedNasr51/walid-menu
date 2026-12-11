@@ -4,8 +4,10 @@ import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
   LuInfo as Info,
+  LuMoon as Moon,
   LuRotateCcw as RotateCcw,
   LuSparkles as Sparkles,
+  LuSun as Sun,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
@@ -88,6 +90,21 @@ export function BrandingPage({ user }: { user?: User }) {
   const [validationError, setValidationError] = useState("");
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
+  const [previewMode, setPreviewMode] = useState<"auto" | "light" | "dark">("auto");
+  const [dashboardIsDark, setDashboardIsDark] = useState(
+    () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark",
+  );
+
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return;
+    const syncTheme = () => setDashboardIsDark(document.documentElement.dataset.theme === "dark");
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, []);
+
+  const previewDark = previewMode === "dark" || (previewMode === "auto" && dashboardIsDark);
 
   const save = useMutation({
     mutationFn: (body: Branding) => apiRequest<Branding>("/dashboard/branding", { method: "PATCH", body: JSON.stringify(body) }),
@@ -235,14 +252,14 @@ export function BrandingPage({ user }: { user?: User }) {
             />
             إظهار الشارات التلقائية للمنتجات (جديد · الأكثر طلبًا · الأكثر مشاهدة)
           </label>
-          <small style={{ color: "#5f7470", marginTop: "-6px", display: "block", fontSize: "12px", lineHeight: 1.6 }}>
+          <small className="settings-readonly-note" style={{ marginTop: "-6px", display: "block", fontSize: "12px", lineHeight: 1.6 }}>
             تُحسب هذه الشارات تلقائيًا من الطلبات والمشاهدات الحقيقية وتاريخ الإضافة. يمكنك إلغاء تفعيلها لإخفائها ومنح جميع المنتجات فرصة بيع متساوية.
           </small>
 
           <h3>إعدادات تذييل الصفحة (Footer)</h3>
           <div className="identity-footer-note">
             <Info aria-hidden="true" />
-            <span>لإدارة روابط التواصل الاجتماعي (فيسبوك، إنستجرام، تيك توك، واتساب) استخدم قسم «واتساب والتواصل».</span>
+            <span>لإدارة روابط التواصل الاجتماعي (فيسبوك، إنستجرام، تيك توك، واتساب) استخدم قسم «واتساب والسوشيال».</span>
           </div>
           <div className="two">
             <label>
@@ -320,15 +337,41 @@ export function BrandingPage({ user }: { user?: User }) {
       </form>
 
       <div className="preview">
-        <span>معاينة حية</span>
-        <div className={`identity-preview card-${branding.cardStyle}`} style={{ background: branding.backgroundColor, fontFamily: previewFont }}>
+        <div className="preview-head">
+          <span>معاينة حية</span>
+          <div className="preview-mode-switch" role="group" aria-label="وضع المعاينة">
+            <button
+              type="button"
+              className={!previewDark ? "active" : ""}
+              aria-pressed={!previewDark}
+              onClick={() => setPreviewMode("light")}
+            >
+              <Sun aria-hidden="true" /> فاتح
+            </button>
+            <button
+              type="button"
+              className={previewDark ? "active" : ""}
+              aria-pressed={previewDark}
+              onClick={() => setPreviewMode("dark")}
+            >
+              <Moon aria-hidden="true" /> داكن
+            </button>
+          </div>
+        </div>
+        <div
+          className={`identity-preview card-${branding.cardStyle}${previewDark ? " preview-dark" : ""}`}
+          style={{
+            background: previewDark ? "#0d1a19" : branding.backgroundColor,
+            fontFamily: previewFont,
+          }}
+        >
           <img src={branding.logo || "/logo.png"} alt="" />
-          <h2 style={{ color: branding.primaryColor }}>{branding.businessName.ar || "اسم النشاط"}</h2>
+          <h2 style={{ color: previewDark ? "#f2faf8" : branding.primaryColor }}>{branding.businessName.ar || "اسم النشاط"}</h2>
           <p>{branding.slogan.ar || "الشعار التعريفي"}</p>
           <article>
-            {branding.showProductImages && <div><Sparkles aria-hidden="true" /></div>}
+            {branding.showProductImages && <div style={{ background: branding.secondaryColor }}><Sparkles aria-hidden="true" /></div>}
             <b>بقلاوة مشكلة</b>
-            <strong style={{ color: branding.primaryColor }}>85 ج.م</strong>
+            <strong style={{ color: previewDark ? branding.secondaryColor : branding.primaryColor }}>85 ج.م</strong>
           </article>
           <div className="identity-footer-preview" style={{ background: branding.primaryColor }}>
             {branding.footer.showLogo && <img src={branding.logo || "/logo.png"} alt="" />}

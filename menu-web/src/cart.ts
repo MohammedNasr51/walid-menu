@@ -17,6 +17,7 @@ export type CartLine = {
   note: string;
   offerId?: string;
   offerTitle?: LocalizedText;
+  offerDescription?: LocalizedText;
   offerBundleId?: string;
   offerItemIndex?: number;
   offerItems?: CartOfferItem[];
@@ -102,13 +103,14 @@ function isCartLine(line: unknown): line is CartLine {
     isValidChoiceList(item.choices) &&
     (item.offerId === undefined || typeof item.offerId === "string") &&
     isOptionalLocalizedText(item.offerTitle) &&
+    isOptionalLocalizedText(item.offerDescription) &&
     (item.offerBundleId === undefined || typeof item.offerBundleId === "string") &&
     (item.offerItemIndex === undefined || Number.isInteger(item.offerItemIndex)) &&
     (item.offerItems === undefined || (Array.isArray(item.offerItems) && item.offerItems.every(isCartOfferItem)));
 }
 
 export function isPackedOfferLine(line: CartLine): boolean {
-  return Boolean(line.offerId && Array.isArray(line.offerItems) && line.offerItems.length > 0);
+  return Boolean(line.offerId && Array.isArray(line.offerItems));
 }
 
 export function choiceSignature(choices: CartChoice[]): string {
@@ -118,13 +120,13 @@ export function choiceSignature(choices: CartChoice[]): string {
 }
 
 export function maxOfferQuantity(items: ReadonlyArray<{ quantity: number }>): number {
-  if (!items.length) return 1;
+  if (!items.length) return 99;
   const limits = items.map((item) => Math.floor(1000 / Math.max(0.01, item.quantity)));
   return Math.max(1, Math.min(99, ...limits));
 }
 
 function checkoutLineCount(lines: CartLine[]): number {
-  return lines.reduce((sum, line) => sum + (isPackedOfferLine(line) ? line.offerItems!.length : 1), 0);
+  return lines.reduce((sum, line) => sum + (isPackedOfferLine(line) ? Math.max(1, line.offerItems!.length) : 1), 0);
 }
 
 function migrateLegacyBundles(lines: CartLine[]): CartLine[] {
@@ -203,7 +205,8 @@ function offerItemsSignature(items: ReadonlyArray<{ productId: string; quantity:
 }
 
 export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
-  if (!offer.items.length) throw new Error("Offer has no items");
+  const isStandalone = offer.items.length === 0;
+  if (isStandalone && !(offer.offerTotal > 0)) throw new Error("Offer has no items");
 
   const nextOfferItems: CartOfferItem[] = offer.items.map((item) => ({
     productId: item.productId,
@@ -226,7 +229,7 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
     return [updated, ...lines.filter((_, index) => index !== existingIndex)];
   }
 
-  if (checkoutLineCount(lines) + offer.items.length > MAX_CHECKOUT_LINES) {
+  if (checkoutLineCount(lines) + Math.max(1, offer.items.length) > MAX_CHECKOUT_LINES) {
     throw new Error("Cart can contain at most 30 items");
   }
 
@@ -239,6 +242,7 @@ export function addOfferToCart(lines: CartLine[], offer: Offer): CartLine[] {
       note: "",
       offerId: offer._id,
       offerTitle: { ar: offer.title.ar || "", en: offer.title.en || "" },
+      offerDescription: { ar: offer.description?.ar || "", en: offer.description?.en || "" },
       offerItems: nextOfferItems,
     },
     ...lines,
@@ -315,10 +319,12 @@ export function reconcileCart(lines: CartLine[], products: Product[], offers: Of
         offer &&
         validOfferQty &&
         matchesPackedOffer(line.offerItems!, offer) &&
-        line.offerItems!.every((item) => {
-          const product = products.find((p) => p._id === item.productId);
-          return isProductSelectionValid(product, round2(item.quantity * line.quantity), item.choices);
-        }),
+        (line.offerItems!.length === 0
+          ? offer.offerTotal > 0
+          : line.offerItems!.every((item) => {
+              const product = products.find((p) => p._id === item.productId);
+              return isProductSelectionValid(product, round2(item.quantity * line.quantity), item.choices);
+            })),
       );
       if (!allItemsValid) {
         const offerName = pickLocalizedLabel(offer?.title, language) || pickLocalizedLabel(line.offerTitle, language);
@@ -395,6 +401,15 @@ export function buildOrderPayload(
 ) {
   const items = lines.flatMap((line) => {
     if (isPackedOfferLine(line)) {
+      if (line.offerItems!.length === 0) {
+        return [{
+          productId: line.offerId!,
+          quantity: line.quantity,
+          choices: [],
+          note: line.note.trim(),
+          offerId: line.offerId!,
+        }];
+      }
       return line.offerItems!.map((item) => ({
         productId: item.productId,
         quantity: round2(item.quantity * line.quantity),

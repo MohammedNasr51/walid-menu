@@ -17,8 +17,8 @@ import { bumpMenuCacheVersion, invalidateMenuCache } from "../menu-cache.ts";
 import { slugifyProductName } from "../slug.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
-import { Branding, Category, Location, MenuPublication, Product, Tenant } from "../models.ts";
-import type { SectionKey } from "../permissions.ts";
+import { Branding, Category, Feedback, Location, MenuPublication, Order, Product, Tenant } from "../models.ts";
+import { hasSectionPermission, type SectionKey } from "../permissions.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
 export const dashboardRouter = Router();
@@ -153,6 +153,27 @@ const normalizeProductPricing = (data: Record<string, any>) => {
 const labelForDoc = (doc: Record<string, any> | null | undefined, fallback: string) =>
   doc?.name?.ar || doc?.name?.en || doc?.label?.ar || doc?.label?.en || doc?.businessName?.ar || fallback;
 
+dashboardRouter.get("/notifications", asyncHandler(async (request: AuthenticatedRequest, response) => {
+  const user = getUser(request);
+  const tenantId = user.tenantId;
+  const canViewOrders = hasSectionPermission(user, "orders", "view");
+  const canViewFeedback = hasSectionPermission(user, "feedback", "view");
+
+  const [pendingOrdersCount, latestOrder, totalFeedbackCount, latestFeedback] = await Promise.all([
+    canViewOrders ? Order.countDocuments({ tenantId, status: "whatsapp_opened" }) : Promise.resolve(0),
+    canViewOrders ? Order.findOne({ tenantId }).sort({ createdAt: -1 }).select("createdAt").lean() : Promise.resolve(null),
+    canViewFeedback ? Feedback.countDocuments({ tenantId }) : Promise.resolve(0),
+    canViewFeedback ? Feedback.findOne({ tenantId }).sort({ createdAt: -1 }).select("createdAt").lean() : Promise.resolve(null),
+  ]);
+
+  response.json({
+    pendingOrdersCount,
+    latestOrderAt: (latestOrder as any)?.createdAt ? new Date((latestOrder as any).createdAt).toISOString() : null,
+    totalFeedbackCount,
+    latestFeedbackAt: (latestFeedback as any)?.createdAt ? new Date((latestFeedback as any).createdAt).toISOString() : null,
+  });
+}));
+
 dashboardRouter.get("/overview", requirePermission("overview", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenantId = getUser(request).tenantId;
   const [categories, products, unavailable, discounts, publication] = await Promise.all([
@@ -217,7 +238,7 @@ const resources: Record<string, ResourceConfig> = {
     model: Category,
     entity: "category",
     section: "categories",
-    readChecks: [["categories", "view"], ["products", "view"]],
+    readChecks: [["categories", "view"], ["products", "view"], ["offers", "view"]],
     fields: ENTITY_AUDIT_FIELDS.category,
     softDelete: { deletedAt: () => new Date() },
     createSchema: categoryCreateSchema,

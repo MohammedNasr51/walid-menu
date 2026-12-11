@@ -695,4 +695,51 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
     const menuAfterSingle = await request(app).get("/api/public/waleed-eltantawy/menu");
     expect(menuAfterSingle.body.offers).toHaveLength(0);
   });
+
+  it("supports standalone custom-priced offers with no linked products through dashboard, public menu, and checkout", async () => {
+    const created = await request(app)
+      .post("/api/dashboard/offers")
+      .set("Cookie", ownerACookie)
+      .send({
+        title: { ar: "بوكس رمضان الخاص", en: "Ramadan Special Box" },
+        description: { ar: "صينية كنافة + علبة قطايف + تمر", en: "Kunafa tray + Qatayef + Dates" },
+        badge: { ar: "عرض حصري", en: "Exclusive" },
+        customPrice: 350,
+        originalPrice: 420,
+        items: [],
+      });
+
+    expect(created.status).toBe(201);
+    expect(created.body.offer.status).toBe("active");
+    expect(created.body.offer.customPrice).toBe(350);
+    expect(created.body.offer.originalPrice).toBe(420);
+    expect(created.body.offer.regularTotal).toBe(420);
+    expect(created.body.offer.discountAmount).toBe(70);
+    expect(created.body.offer.offerTotal).toBe(350);
+    expect(created.body.offer.items).toEqual([]);
+
+    const offerId = created.body.offer._id;
+
+    const pubOffers = await request(app).get("/api/public/waleed-eltantawy/offers");
+    expect(pubOffers.status).toBe(200);
+    expect(pubOffers.body.offers).toHaveLength(1);
+    expect(pubOffers.body.offers[0].offerTotal).toBe(350);
+
+    const checkout = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-standalone-offer-1",
+        locale: "ar",
+        items: [
+          { productId: offerId, quantity: 2, choices: [], note: "توصيل سريع", offerId },
+        ],
+      });
+
+    expect(checkout.status).toBe(201);
+    expect(checkout.body.total).toBe(700);
+    expect(ordersStore).toHaveLength(1);
+    expect(ordersStore[0].items[0].name.ar).toBe("بوكس رمضان الخاص");
+    expect(ordersStore[0].items[0].lineTotal).toBe(700);
+    expect(ordersStore[0].items[0].discountAmount).toBe(140);
+  });
 });

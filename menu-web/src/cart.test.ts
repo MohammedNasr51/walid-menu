@@ -20,7 +20,7 @@ const product = (overrides: Partial<Product> = {}): Product => ({
   ...overrides,
 });
 
-const offer = (): Offer => ({
+const offer = (overrides: Partial<Offer> = {}): Offer => ({
   _id: "o1", title: { ar: "عرض الصباح", en: "Morning offer" },
   description: { ar: "", en: "" }, badge: { ar: "وفر", en: "Save" }, image: "/products/seasonal-offers.jpg",
   discount: { type: "fixed", value: 25 }, validFrom: null, validTo: null,
@@ -29,6 +29,7 @@ const offer = (): Offer => ({
     { productId: "p1", productName: { ar: "بقلاوة", en: "Baklava" }, salesUnit: "kg", quantity: 0.5, choices: [], choiceLabels: [], note: "mixed", unitPrice: 200, regularLineTotal: 100, discountAmount: 12.5, lineTotal: 87.5 },
     { productId: "p2", productName: { ar: "كيك", en: "Cake" }, salesUnit: "piece", quantity: 1, choices: [], choiceLabels: [], note: "", unitPrice: 100, regularLineTotal: 100, discountAmount: 12.5, lineTotal: 87.5 },
   ],
+  ...overrides,
 });
 
 describe("local cart", () => {
@@ -195,5 +196,38 @@ describe("local cart", () => {
     lines = addProductToCart(lines, { id: "third", productId: "p1", quantity: 1, choices: [], note: "" });
     expect(lines[0].productId).toBe("p1");
     expect(lines[0].quantity).toBe(2);
+  });
+
+  it("supports standalone custom-priced offers with no linked products in cart, reconciliation, and checkout payload", () => {
+    const standalone = offer({
+      _id: "standalone-offer-1",
+      title: { ar: "بوكس العيد", en: "Eid Box" },
+      description: { ar: "مجموعة حلويات خاصة", en: "Special sweets box" },
+      customPrice: 350,
+      originalPrice: 420,
+      regularTotal: 420,
+      discountAmount: 70,
+      offerTotal: 350,
+      items: [],
+    });
+
+    let lines = addOfferToCart([], standalone);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(1);
+    expect(lines[0].offerItems).toEqual([]);
+
+    lines = addOfferToCart(lines, standalone);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(2);
+
+    const reconciled = reconcileCart(lines, [], [standalone]);
+    expect(reconciled.issues).toEqual([]);
+    expect(reconciled.lines).toHaveLength(1);
+    expect(cartTotal(lines, [], [standalone])).toBe(700);
+
+    const payload = buildOrderPayload(lines, "ar", "attempt-standalone");
+    expect(payload.items).toEqual([
+      { productId: "standalone-offer-1", quantity: 2, choices: [], note: "", offerId: "standalone-offer-1" },
+    ]);
   });
 });

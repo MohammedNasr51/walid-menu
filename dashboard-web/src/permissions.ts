@@ -9,7 +9,7 @@ export type SectionDefinition = {
 };
 
 export const SECTION_DEFINITIONS: SectionDefinition[] = [
-  { key: "overview", label: "نظرة عامة والنشر", hint: "عرض الإحصائيات ونشر التغييرات على المنيو العام", pageId: "overview" },
+  { key: "overview", label: "نظرة عامة", hint: "عرض ملخص المنيو والإحصائيات السريعة", pageId: "overview" },
   { key: "orders", label: "الطلبات", hint: "متابعة طلبات واتساب وتأكيدها أو إلغاؤها", pageId: "orders" },
   { key: "categories", label: "الأقسام", hint: "إضافة وتعديل وحذف أقسام القائمة", pageId: "categories" },
   { key: "products", label: "المنتجات", hint: "إدارة المنتجات والأسعار والأحجام والإضافات", pageId: "products" },

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { IconType } from "react-icons";
 import { FaWhatsapp as MessageCircle } from "react-icons/fa6";
@@ -15,12 +15,14 @@ import {
   LuMapPin as MapPin,
   LuMenu as Menu,
   LuMessageSquareHeart as MessageSquareHeart,
+  LuMoon as Moon,
   LuPalette as Palette,
   LuQrCode as QrCode,
   LuRotateCcw as RotateCcw,
   LuShieldCheck as ShieldCheck,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
+  LuSun as Sun,
   LuTag as Tag,
   LuUser as UserIcon,
   LuUsers as Users,
@@ -30,7 +32,51 @@ import { apiRequest, publicMenuUrl } from "../api/client";
 import { exitDemoMode, isDemoMode, resetDemoData } from "../demo/demoSandbox";
 import { canViewSection, getDisplayRoleLabel, isSuperAdmin } from "../permissions";
 import type { PageId, SectionKey, User } from "../types";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { ScrollToTop } from "./ScrollToTop";
+
+type NotificationSummary = {
+  pendingOrdersCount: number;
+  latestOrderAt: string | null;
+  totalFeedbackCount: number;
+  latestFeedbackAt: string | null;
+};
+
+type SeenState = {
+  orders?: string;
+  feedback?: string;
+};
+
+const SEEN_STORAGE_KEY = "dashboard-seen-v1";
+const THEME_STORAGE_KEY = "dashboard-theme";
+
+function readSeenState(): SeenState {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_STORAGE_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSeenState(next: SeenState): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(SEEN_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* Ignore storage quota errors */
+  }
+}
+
+function readDashboardTheme(): "light" | "dark" {
+  if (typeof window === "undefined") return "light";
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
 
 type NavItem = {
   id: PageId;
@@ -116,10 +162,84 @@ type Props = { user: User; page: PageId; onNavigate: (page: PageId) => void; chi
 export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(readDashboardTheme);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [seenState, setSeenState] = useState<SeenState>(readSeenState);
   const asideRef = useRef<HTMLElement>(null);
   const hambRef = useRef<HTMLButtonElement>(null);
   const inDemo = isDemoMode();
-  const logout = () => apiRequest("/auth/logout", { method: "POST" }).then(() => window.location.reload());
+  const canViewOrders = canViewSection(user, "orders");
+  const canViewFeedback = canViewSection(user, "feedback");
+
+  const notificationsQuery = useQuery<NotificationSummary>({
+    queryKey: ["dashboard-notifications"],
+    queryFn: () => apiRequest("/dashboard/notifications"),
+    refetchInterval: 30_000,
+    enabled: canViewOrders || canViewFeedback,
+  });
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      /* Ignore storage quota errors */
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    const data = notificationsQuery.data;
+    if (!data) return;
+    if (page === "orders" && data.latestOrderAt && seenState.orders !== data.latestOrderAt) {
+      const next = { ...seenState, orders: data.latestOrderAt };
+      setSeenState(next);
+      writeSeenState(next);
+    }
+    if (page === "feedback" && data.latestFeedbackAt && seenState.feedback !== data.latestFeedbackAt) {
+      const next = { ...seenState, feedback: data.latestFeedbackAt };
+      setSeenState(next);
+      writeSeenState(next);
+    }
+  }, [page, notificationsQuery.data, seenState]);
+
+  const notifications = notificationsQuery.data;
+  const pendingOrdersCount = canViewOrders ? (notifications?.pendingOrdersCount ?? 0) : 0;
+  const hasNewOrder = Boolean(
+    canViewOrders &&
+    notifications?.latestOrderAt &&
+    page !== "orders" &&
+    (!seenState.orders || new Date(notifications.latestOrderAt).getTime() > new Date(seenState.orders).getTime()),
+  );
+  const hasNewFeedback = Boolean(
+    canViewFeedback &&
+    notifications?.latestFeedbackAt &&
+    page !== "feedback" &&
+    (!seenState.feedback || new Date(notifications.latestFeedbackAt).getTime() > new Date(seenState.feedback).getTime()),
+  );
+
+  const hasBadgeForPage = (id: PageId): { count?: number; dot?: boolean; pulse?: boolean } | null => {
+    if (id === "orders") {
+      if (pendingOrdersCount > 0) return { count: pendingOrdersCount, pulse: hasNewOrder };
+      if (hasNewOrder) return { dot: true, pulse: true };
+    }
+    if (id === "feedback" && hasNewFeedback) {
+      return { dot: true, pulse: true };
+    }
+    return null;
+  };
+
+  const confirmLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+      window.location.reload();
+    } catch {
+      setLoggingOut(false);
+      toast.error("تعذر تسجيل الخروج. حاول مرة أخرى.");
+    }
+  };
 
   const navigationGroups = NAV_GROUPS.map((group) => ({
     ...group,
@@ -181,6 +301,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
         {navigationGroups.map((group) => {
           const isOpen = openGroups[group.id] ?? true;
           const hasActiveItem = group.items.some((item) => item.id === page);
+          const groupHasAlert = group.items.some((item) => Boolean(hasBadgeForPage(item.id)));
           return (
             <div className={`nav-group${isOpen ? " is-open" : ""}${hasActiveItem ? " has-active" : ""}`} key={group.id}>
               <button
@@ -189,34 +310,62 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
                 aria-expanded={isOpen}
                 onClick={() => toggleGroup(group.id)}
               >
-                <span className="nav-group-title">{group.title}</span>
+                <span className="nav-group-title">
+                  {group.title}
+                  {!isOpen && groupHasAlert && <span className="nav-group-dot" aria-label="تحديث جديد" />}
+                </span>
                 <ChevronDown className="nav-group-chevron" aria-hidden="true" />
               </button>
               <div className="nav-group-collapse" aria-hidden={!isOpen}>
                 <div className="nav-group-items">
-                  {group.items.map(({ id, label, Icon }) => (
-                    <button
-                      type="button"
-                      className={`nav-item-btn${page === id ? " active" : ""}`}
-                      aria-current={page === id ? "page" : undefined}
-                      tabIndex={isOpen ? 0 : -1}
-                      onClick={() => { onNavigate(id); setSidebarOpen(false); }}
-                      key={id}
-                    >
-                      <Icon aria-hidden="true" />
-                      <span>{label}</span>
-                    </button>
-                  ))}
+                  {group.items.map(({ id, label, Icon }) => {
+                    const badge = hasBadgeForPage(id);
+                    return (
+                      <button
+                        type="button"
+                        className={`nav-item-btn${page === id ? " active" : ""}`}
+                        aria-current={page === id ? "page" : undefined}
+                        tabIndex={isOpen ? 0 : -1}
+                        onClick={() => { onNavigate(id); setSidebarOpen(false); }}
+                        key={id}
+                      >
+                        <Icon aria-hidden="true" />
+                        <span>{label}</span>
+                        {badge?.count ? (
+                          <span className={`nav-badge-count${badge.pulse ? " is-pulsing" : ""}`} aria-label={`${badge.count} جديد`}>
+                            {badge.count > 99 ? "99+" : badge.count}
+                          </span>
+                        ) : badge?.dot ? (
+                          <span className={`nav-unread-dot${badge.pulse ? " is-pulsing" : ""}`} aria-label="جديد" />
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
           );
         })}
       </nav>
-      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{getDisplayRoleLabel(user)}</small></div><button type="button" onClick={logout} aria-label="تسجيل الخروج"><LogOut /></button></div>
+      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{getDisplayRoleLabel(user)}</small></div><button type="button" onClick={() => setLogoutConfirmOpen(true)} aria-label="تسجيل الخروج"><LogOut /></button></div>
     </aside>
     <div className="content">
-      <header><button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu /></button><div><small>{getGreeting()}</small><b>{user.name}</b></div><a href={publicMenuUrl} target="_blank" rel="noreferrer">معاينة المنيو <ExternalLink /></a></header>
+      <header>
+        <button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu /></button>
+        <div><small>{getGreeting()}</small><b>{user.name}</b></div>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="theme-toggle-btn"
+            onClick={() => setTheme((cur) => (cur === "dark" ? "light" : "dark"))}
+            aria-label={theme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
+            title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
+          >
+            {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+          </button>
+          <a href={publicMenuUrl} target="_blank" rel="noreferrer">معاينة المنيو <ExternalLink /></a>
+        </div>
+      </header>
       {inDemo && (
         <div className="demo-sandbox-banner" role="status">
           <div className="demo-sandbox-text">
@@ -251,5 +400,16 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
       <main>{children}</main>
     </div>
     <ScrollToTop label="العودة إلى الأعلى" />
+    {logoutConfirmOpen && (
+      <ConfirmDialog
+        title="تسجيل الخروج"
+        message="هل أنت متأكد من تسجيل الخروج من لوحة التحكم؟"
+        confirmLabel="تأكيد الخروج"
+        pendingLabel="جارٍ تسجيل الخروج…"
+        pending={loggingOut}
+        onConfirm={() => { void confirmLogout(); }}
+        onCancel={() => { if (!loggingOut) setLogoutConfirmOpen(false); }}
+      />
+    )}
   </div>;
 }

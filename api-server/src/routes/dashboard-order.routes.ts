@@ -324,5 +324,6 @@ dashboardOrderRouter.patch("/orders/:id/status", requirePermission("orders", "ed
     },
   });
 
+  await bumpMenuCacheVersion(user.tenantId);
   response.json(serializeDashboardOrder(updated));
 }));

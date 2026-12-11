@@ -353,6 +353,9 @@ svg {
     border-radius: 20px;
     padding: 24px
 }
+.preview{
+    height:fit-content;
+}
 
 .editor h3 {
     border-bottom: 1px solid #eee;
@@ -503,7 +506,8 @@ svg {
 }
 
 .actions {
-    display: flex
+    display: flex;
+    gap: 5px;
 }
 
 .actions button {

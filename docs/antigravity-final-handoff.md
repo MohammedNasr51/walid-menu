@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-10
+- **Last Updated:** 2026-12-11
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -274,6 +274,26 @@
   - Simplified `OrderingSettingsPage.tsx` to focus strictly on WhatsApp ordering number & social media links (**واتساب والسوشيال**).
   - Added `GET /api/dashboard/working-hours` and `PATCH /api/dashboard/working-hours` in `api-server/src/routes/dashboard-order.routes.ts` allowing either `locations` or `ordering_settings` permissions (`requireAnyPermission`), kept `/dashboard/ordering-settings` backward-compatible, mirrored `/dashboard/working-hours` in `demoSandbox.ts`, and added API coverage in `ordering-settings.test.ts`.
 
+### 1.18 Standalone Offers, Notifications, Performance Health, Dashboard Dark Mode, URL Routing & Auto-Publish (2026-12-11)
+- **Standalone Custom-Priced Offers & Offer-Category Product Filtering (`api-server/src/models.ts`, `offer-pricing.ts`, `dashboard-offer.routes.ts`, `public-order.routes.ts`, `dashboard.routes.ts`, `dashboard-web/src/pages/OffersPage.tsx`, `demoSandbox.ts`, `menu-web/src/cart.ts`, `OffersBanner.tsx`, `CartDrawer.tsx`, `types.ts`):**
+  - Added `customPrice` and optional `originalPrice` on `Offer` so staff can create standalone offers with title, description, photo, and custom price without linking existing menu products (`items: []`), with full support in public menu slider, cart quantity stepper, reconciliation, and server-side WhatsApp checkout (tests in `api-server/tests/offers.test.ts` and `menu-web/src/cart.test.ts`).
+  - Added 2-tab offer mode switcher (**عرض من منتجات المنيو** vs **عرض مستقل بسعر خاص**) in `OffersPage.tsx`, fetched categories (`["offers", "view"]` added to `categories` read permissions) to automatically exclude products from any «عروض / Offers» category from the offer product dropdown, and showed each product's category name `[القسم]`.
+- **Feedback Public Consent Default (`menu-web/src/components/FeedbackSection.tsx`, `FeedbackSection.test.tsx`):**
+  - Defaulted `allowPublicReview` checkbox to `true` (checked by default) while keeping empty-comment submissions private (`allowPublicReview && Boolean(comment.trim())`), keeping follow-up name/phone strictly private, and keeping admin manual approval mandatory before publishing.
+- **Dashboard Sidebar Notification Badges & Logout Confirmation (`api-server/src/routes/dashboard.routes.ts`, `dashboard-web/src/components/DashboardLayout.tsx`, `OrdersPage.tsx`, `demoSandbox.ts`, `crud.css`):**
+  - Added lightweight permission-aware `GET /api/dashboard/notifications` polled every 30s (`pendingOrdersCount`, `latestOrderAt`, `totalFeedbackCount`, `latestFeedbackAt`), displaying pulsing red count pills on **الطلبات**, red unread dots on **آراء العملاء** (tracked via `localStorage["dashboard-seen-v1"]`), and red alert dots on collapsed parent dropdown groups.
+  - Added `<ConfirmDialog>` confirmation modal (**تسجيل الخروج / تأكيد الخروج**) before calling `/auth/logout`.
+- **Menu Performance Health Verdict (`dashboard-web/src/pages/AnalyticsPage.tsx`, `crud.css`):**
+  - Added a **«تقييم أداء المنيو»** verdict card at the top of Analytics (reusing the existing Day / Week / Month / Year / Custom `PeriodFilter`) showing an overall plain-Arabic rating (**أداء ممتاز / أداء جيد / يحتاج تحسين / بيانات غير كافية بعد**), 4 funnel conversion rates, and a concrete improvement tip.
+- **Full Dashboard Dark & Light Mode (`dashboard-web/src/main.tsx`, `DashboardLayout.tsx`, `BrandingPage.tsx`, `crud.css`):**
+  - Added a header Sun/Moon toggle persisted in `localStorage["dashboard-theme"]` and hydrated before first paint (`html[data-theme="dark"]`).
+  - Refined dark mode across every surface, semantic `.tone-*` variable, skeletons (`.skeleton-stat-card`, `.skeleton-panel`, `.skeleton-row`, `.dashboard-skeleton .skeleton`), `.brand-loader` splash screen, Offers inputs, Feedback comments, Delivery Times card/preview, Overview quick actions, Audit Logs rows/badges, Add/Edit Product modal (`.discount-calculation`, `.size-row`, `.form-error`), and Branding Live Preview (auto-synced with dashboard theme + built-in **فاتح / داكن** preview switch).
+- **Dashboard URL Routing (`dashboard-web/src/routing.ts`, `App.tsx`, `app.test.ts`):**
+  - Mapped every dashboard page to its own clean route (`/overview`, `/orders`, `/categories`, `/products`, `/offers`, `/feedback`, `/analytics`, `/branding`, `/locations`, `/ordering-settings`, `/qr`, `/staff`, `/roles`, `/audit-logs`, `/account`) via History API (`pushState`/`replaceState`/`popstate`) so refreshing or using Back/Forward opens the exact same page, preserves `?demo=1`, updates `document.title`, and redirects unauthorized paths cleanly (Vercel `/(.*) -> /index.html` already configured).
+- **Instant Auto-Publishing (Manual Publish Button Removed) (`api-server/src/menu-cache.ts`, `dashboard-order.routes.ts`, `dashboard-web/src/pages/OverviewPage.tsx`, `permissions.ts`, `crud.css`):**
+  - Updated `bumpMenuCacheVersion` to refresh `status: "published"` and `publishedAt: new Date()` alongside incrementing `cacheVersion` and invalidating memory cache on every write, and added `bumpMenuCacheVersion` to `PATCH /orders/:id/status` for immediate smart-badge updates.
+  - Removed the manual «نشر التغييرات» button from `OverviewPage.tsx`, replacing it with a calm green **«التحديثات تُنشر تلقائيًا»** live pill badge and updating the `overview` permission label to **«نظرة عامة»**.
+
 ---
 
 ## 2. Key File Map
@@ -283,7 +303,7 @@
 | **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
@@ -292,13 +312,13 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-09`) before updating this handoff document:
+The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-11`) before updating this handoff document:
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 78 tests passed (`npm test --prefix api-server`) | `tsc` passed |
-| `dashboard-web` | 10 files / 30 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 59 tests passed (unchanged since `c2a5169`) | TypeScript compiled in `c2a5169` |
+| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 14 files / 60 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
 | Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

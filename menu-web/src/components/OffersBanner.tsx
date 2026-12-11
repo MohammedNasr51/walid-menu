@@ -86,17 +86,19 @@ export function OffersBanner({ offers, language, t, onChoose, error }: Props) {
                   <span className="offer-eyebrow">{t(offer.badge) || (ar ? "عرض خاص" : "Special offer")}</span>
                   <h2>{offerTitle}</h2>
                   {t(offer.description) && <p>{t(offer.description)}</p>}
-                  <div className="offer-includes">
-                    {offer.items.map((item, itemIndex) => (
-                      <span key={`${item.productId}-${itemIndex}`}>
-                        {item.quantity}{" "}
-                        {item.salesUnit === "kg"
-                          ? (ar ? "كجم" : "kg")
-                          : (ar ? "قطعة" : item.quantity === 1 ? "piece" : "pieces")}{" "}
-                        {t(item.productName)}
-                      </span>
-                    ))}
-                  </div>
+                  {offer.items.length > 0 && (
+                    <div className="offer-includes">
+                      {offer.items.map((item, itemIndex) => (
+                        <span key={`${item.productId}-${itemIndex}`}>
+                          {item.quantity}{" "}
+                          {item.salesUnit === "kg"
+                            ? (ar ? "كجم" : "kg")
+                            : (ar ? "قطعة" : item.quantity === 1 ? "piece" : "pieces")}{" "}
+                          {t(item.productName)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <div className="offer-action-row">
                     <div className="offer-price">
                       {offer.discountAmount > 0 && <del>{formatMoney(offer.regularTotal, language)}</del>}

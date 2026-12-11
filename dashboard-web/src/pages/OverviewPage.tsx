@@ -16,9 +16,8 @@ import {
   LuShoppingBag as ShoppingBag,
   LuTag as Tag,
   LuTags as Tags,
-  LuCloudUpload as UploadCloud,
 } from "react-icons/lu";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
@@ -58,9 +57,9 @@ function getOverviewRange(period: OverviewPeriod): { from: string; to: string } 
 }
 
 function formatPublishedHuman(publishedAt?: string): string {
-  if (!publishedAt) return "لم يتم نشر التحديثات بعد — اضغط «نشر التغييرات» لتفعيل القائمة.";
+  if (!publishedAt) return "كل تعديل تحفظه يظهر فورًا على المنيو العام تلقائيًا.";
   const parsed = new Date(publishedAt);
-  if (Number.isNaN(parsed.getTime())) return "المنيو منشورة ومحدّثة.";
+  if (Number.isNaN(parsed.getTime())) return "المنيو محدّثة تلقائيًا مع كل تعديل.";
   const diffMs = Date.now() - parsed.getTime();
   const mins = Math.floor(diffMs / 60_000);
   const hours = Math.floor(diffMs / 3_600_000);
@@ -81,10 +80,8 @@ export function OverviewPage({
   onNavigate: (page: PageId) => void;
   user?: User;
 }) {
-  const queryClient = useQueryClient();
   const [copiedLink, setCopiedLink] = useState(false);
   const [activityPeriod, setActivityPeriod] = useState<OverviewPeriod>("7d");
-  const canPublish = user ? canEditSection(user, "overview") : true;
   const canViewAnalytics = user ? canViewSection(user, "analytics") : true;
   const canViewOrders = user ? canViewSection(user, "orders") : true;
   const canViewCategories = user ? canViewSection(user, "categories") : true;
@@ -102,17 +99,6 @@ export function OverviewPage({
     queryKey: activityPeriod === "7d" ? ["overview-analytics-7d"] : ["overview-analytics", activityPeriod, activityRange.from, activityRange.to],
     queryFn: () => apiRequest(`/dashboard/analytics?${new URLSearchParams(activityRange).toString()}`),
     enabled: canViewAnalytics,
-  });
-  const publish = useMutation({
-    mutationFn: () =>
-      apiRequest("/dashboard/publication/publish", { method: "POST" }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["overview"] });
-      toast.success("تم نشر المنيو بنجاح");
-    },
-    onError: () => {
-      toast.error("تعذر نشر المنيو. حاول مرة أخرى.");
-    },
   });
   if (query.isLoading || !query.data) return <Skeleton />;
   const data = query.data;
@@ -139,16 +125,10 @@ export function OverviewPage({
         eyebrow="ملخص اليوم"
         title="نظرة عامة"
         action={
-          canPublish ? (
-            <button
-              className="primary"
-              disabled={publish.isPending}
-              onClick={() => publish.mutate()}
-            >
-              <UploadCloud />{" "}
-              {publish.isPending ? "جاري النشر…" : "نشر التغييرات"}
-            </button>
-          ) : undefined
+          <span className="auto-publish-pill" role="status">
+            <i className="auto-publish-dot" aria-hidden="true" />
+            التحديثات تُنشر تلقائيًا
+          </span>
         }
       />
       <div className="stats">
@@ -324,8 +304,8 @@ export function OverviewPage({
         <section className="welcome">
           <div className="welcome-copy">
             <span className="welcome-live-pill">
-              <i className={`welcome-live-dot ${data.publication?.publishedAt ? "" : "idle"}`} aria-hidden="true" />
-              {data.publication?.publishedAt ? "المنيو شغّالة ومتاحة لعملائك الآن" : "المنيو بانتظار أول نشر"}
+              <i className="welcome-live-dot" aria-hidden="true" />
+              المنيو شغّالة وتُحدَّث تلقائيًا مع كل تعديل
             </span>
             <h2>قائمتك الإلكترونية جاهزة لاستقبال طلبات اليوم</h2>
             <p>

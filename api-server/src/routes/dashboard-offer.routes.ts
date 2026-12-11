@@ -73,7 +73,9 @@ const createOfferSchema = z.object({
   }).default({ ar: "", en: "" }),
   image: safeImageSchema,
   discount: offerDiscountSchema.default({ type: "none", value: 0 }),
-  items: z.array(offerItemSchema).min(1).max(20),
+  customPrice: z.number().finite().positive().max(1_000_000).nullable().optional(),
+  originalPrice: z.number().finite().positive().max(1_000_000).nullable().optional(),
+  items: z.array(offerItemSchema).max(20).default([]),
   validFrom: nullableDateSchema,
   validTo: nullableDateSchema,
   active: z.boolean().default(true),
@@ -89,7 +91,9 @@ const updateOfferSchema = z.object({
   }).optional(),
   image: safeImageSchema.optional(),
   discount: offerDiscountSchema.optional(),
-  items: z.array(offerItemSchema).min(1).max(20).optional(),
+  customPrice: z.number().finite().positive().max(1_000_000).nullable().optional(),
+  originalPrice: z.number().finite().positive().max(1_000_000).nullable().optional(),
+  items: z.array(offerItemSchema).max(20).optional(),
   validFrom: nullableDateSchema,
   validTo: nullableDateSchema,
   active: z.boolean().optional(),
@@ -166,20 +170,35 @@ dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncH
   const parsed = createOfferSchema.parse(request.body);
   const user = getUser(request);
 
-  if (parsed.items.some((item) => !mongoose.Types.ObjectId.isValid(item.productId))) {
+  const isStandalone = parsed.items.length === 0;
+  const customPrice = isStandalone && typeof parsed.customPrice === "number" ? parsed.customPrice : null;
+  const originalPrice = isStandalone && typeof parsed.originalPrice === "number" ? parsed.originalPrice : null;
+
+  if (isStandalone) {
+    if (customPrice === null || customPrice <= 0) {
+      return void response.status(400).json({ message: "Add at least one product or provide a custom offer price" });
+    }
+    if (originalPrice !== null && originalPrice <= customPrice) {
+      return void response.status(400).json({ message: "Original price must be greater than the offer price" });
+    }
+  } else if (parsed.items.some((item) => !mongoose.Types.ObjectId.isValid(item.productId))) {
     return void response.status(400).json({ message: "Invalid product ID in offer items" });
   }
 
   const validFrom = parsed.validFrom ? new Date(parsed.validFrom) : null;
   const validTo = parsed.validTo ? new Date(parsed.validTo) : null;
-  const productsById = await loadTenantProductsMap(
-    user.tenantId,
-    parsed.items.map((item) => item.productId),
-  );
+  const productsById = isStandalone
+    ? new Map<string, PricedProduct>()
+    : await loadTenantProductsMap(
+        user.tenantId,
+        parsed.items.map((item) => item.productId),
+      );
 
   try {
     validateSchedule(validFrom, validTo, { checkFromNotPast: true, checkToNotPast: true });
-    validateOfferItemsAgainstProducts(parsed.items, productsById);
+    if (!isStandalone) {
+      validateOfferItemsAgainstProducts(parsed.items, productsById);
+    }
   } catch (error) {
     if (error instanceof OrderValidationError) {
       return void response.status(error.status).json({ message: error.message });
@@ -187,7 +206,7 @@ dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncH
     throw error;
   }
 
-  const discount = normalizeOfferDiscount(parsed.discount);
+  const discount = isStandalone ? { type: "none" as const, value: 0 } : normalizeOfferDiscount(parsed.discount);
   const created = await Offer.create({
     tenantId: user.tenantId,
     title: parsed.title,
@@ -195,12 +214,16 @@ dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncH
     badge: parsed.badge,
     image: parsed.image,
     discount,
-    items: parsed.items.map((item) => ({
-      productId: new mongoose.Types.ObjectId(item.productId),
-      quantity: item.quantity,
-      choices: item.choices,
-      note: item.note.trim(),
-    })),
+    customPrice,
+    originalPrice,
+    items: isStandalone
+      ? []
+      : parsed.items.map((item) => ({
+          productId: new mongoose.Types.ObjectId(item.productId),
+          quantity: item.quantity,
+          choices: item.choices,
+          note: item.note.trim(),
+        })),
     validFrom,
     validTo,
     active: parsed.active,
@@ -343,14 +366,33 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
       }))
     : []);
 
-  if (nextItems.some((item: any) => !mongoose.Types.ObjectId.isValid(item.productId))) {
+  const isStandalone = nextItems.length === 0;
+  const nextCustomPrice =
+    parsed.customPrice !== undefined
+      ? parsed.customPrice
+      : (typeof (beforeDoc as any).customPrice === "number" ? (beforeDoc as any).customPrice : null);
+  const nextOriginalPrice =
+    parsed.originalPrice !== undefined
+      ? parsed.originalPrice
+      : (typeof (beforeDoc as any).originalPrice === "number" ? (beforeDoc as any).originalPrice : null);
+
+  if (isStandalone) {
+    if (nextCustomPrice === null || nextCustomPrice <= 0) {
+      return void response.status(400).json({ message: "Add at least one product or provide a custom offer price" });
+    }
+    if (nextOriginalPrice !== null && nextOriginalPrice <= nextCustomPrice) {
+      return void response.status(400).json({ message: "Original price must be greater than the offer price" });
+    }
+  } else if (nextItems.some((item: any) => !mongoose.Types.ObjectId.isValid(item.productId))) {
     return void response.status(400).json({ message: "Invalid product ID in offer items" });
   }
 
-  const productsById = await loadTenantProductsMap(
-    user.tenantId,
-    nextItems.map((item: any) => item.productId),
-  );
+  const productsById = isStandalone
+    ? new Map<string, PricedProduct>()
+    : await loadTenantProductsMap(
+        user.tenantId,
+        nextItems.map((item: any) => item.productId),
+      );
 
   const prevValidFromMs = (beforeDoc as any).validFrom ? new Date((beforeDoc as any).validFrom).getTime() : null;
   const prevValidToMs = (beforeDoc as any).validTo ? new Date((beforeDoc as any).validTo).getTime() : null;
@@ -366,7 +408,7 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
       checkFromNotPast: validFromChanged,
       checkToNotPast: validToChanged,
     });
-    if (parsed.items !== undefined) {
+    if (!isStandalone && parsed.items !== undefined) {
       validateOfferItemsAgainstProducts(parsed.items, productsById);
     }
   } catch (error) {
@@ -381,14 +423,23 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
   if (parsed.description !== undefined) updateFields.description = parsed.description;
   if (parsed.badge !== undefined) updateFields.badge = parsed.badge;
   if (parsed.image !== undefined) updateFields.image = parsed.image;
-  if (parsed.discount !== undefined) updateFields.discount = normalizeOfferDiscount(parsed.discount);
-  if (parsed.items !== undefined) {
-    updateFields.items = parsed.items.map((item) => ({
-      productId: new mongoose.Types.ObjectId(item.productId),
-      quantity: item.quantity,
-      choices: item.choices,
-      note: item.note.trim(),
-    }));
+  if (isStandalone) {
+    updateFields.discount = { type: "none", value: 0 };
+    updateFields.customPrice = nextCustomPrice;
+    updateFields.originalPrice = nextOriginalPrice;
+    if (parsed.items !== undefined) updateFields.items = [];
+  } else {
+    if (parsed.discount !== undefined) updateFields.discount = normalizeOfferDiscount(parsed.discount);
+    if (parsed.customPrice !== undefined || (beforeDoc as any).customPrice != null) updateFields.customPrice = null;
+    if (parsed.originalPrice !== undefined || (beforeDoc as any).originalPrice != null) updateFields.originalPrice = null;
+    if (parsed.items !== undefined) {
+      updateFields.items = parsed.items.map((item) => ({
+        productId: new mongoose.Types.ObjectId(item.productId),
+        quantity: item.quantity,
+        choices: item.choices,
+        note: item.note.trim(),
+      }));
+    }
   }
   if (parsed.validFrom !== undefined) updateFields.validFrom = nextValidFrom;
   if (parsed.validTo !== undefined) updateFields.validTo = nextValidTo;

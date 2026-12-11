@@ -90,6 +90,7 @@ export function OrdersPage({ user }: { user?: User }) {
     onSuccess: (_data, variables) => {
       setCancelOrder(null);
       queryClient.invalidateQueries({ queryKey: ["orders"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-notifications"] });
       toast.success(variables.value === "confirmed" ? "تم تأكيد الطلب بنجاح" : "تم إلغاء الطلب");
     },
     onError: (err) => {
