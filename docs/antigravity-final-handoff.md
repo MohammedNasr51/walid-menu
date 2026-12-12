@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-11
+- **Last Updated:** 2026-12-12
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -279,7 +279,7 @@
   - Added `customPrice` and optional `originalPrice` on `Offer` so staff can create standalone offers with title, description, photo, and custom price without linking existing menu products (`items: []`), with full support in public menu slider, cart quantity stepper, reconciliation, and server-side WhatsApp checkout (tests in `api-server/tests/offers.test.ts` and `menu-web/src/cart.test.ts`).
   - Added 2-tab offer mode switcher (**عرض من منتجات المنيو** vs **عرض مستقل بسعر خاص**) in `OffersPage.tsx`, fetched categories (`["offers", "view"]` added to `categories` read permissions) to automatically exclude products from any «عروض / Offers» category from the offer product dropdown, and showed each product's category name `[القسم]`.
 - **Feedback Public Consent Default (`menu-web/src/components/FeedbackSection.tsx`, `FeedbackSection.test.tsx`):**
-  - Defaulted `allowPublicReview` checkbox to `true` (checked by default) while keeping empty-comment submissions private (`allowPublicReview && Boolean(comment.trim())`), keeping follow-up name/phone strictly private, and keeping admin manual approval mandatory before publishing.
+  - Defaulted `allowPublicReview` checkbox to `true` (checked by default) and kept it always interactive (removed `disabled={!comment.trim()}`) so guests can freely uncheck it at any time if they prefer to keep their feedback private, while still keeping empty-comment submissions private (`allowPublicReview && Boolean(comment.trim())`), keeping follow-up name/phone strictly private, and keeping admin manual approval mandatory before publishing.
 - **Dashboard Sidebar Notification Badges & Logout Confirmation (`api-server/src/routes/dashboard.routes.ts`, `dashboard-web/src/components/DashboardLayout.tsx`, `OrdersPage.tsx`, `demoSandbox.ts`, `crud.css`):**
   - Added lightweight permission-aware `GET /api/dashboard/notifications` polled every 30s (`pendingOrdersCount`, `latestOrderAt`, `totalFeedbackCount`, `latestFeedbackAt`), displaying pulsing red count pills on **الطلبات**, red unread dots on **آراء العملاء** (tracked via `localStorage["dashboard-seen-v1"]`), and red alert dots on collapsed parent dropdown groups.
   - Added `<ConfirmDialog>` confirmation modal (**تسجيل الخروج / تأكيد الخروج**) before calling `/auth/logout`.

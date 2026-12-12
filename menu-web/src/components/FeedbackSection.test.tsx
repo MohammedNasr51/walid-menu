@@ -19,6 +19,9 @@ describe("menu feedback", () => {
     expect(arabic).toContain("أوافق على عرض تعليقي وتقييمي علنًا");
     expect(english).toContain("type=\"checkbox\"");
     expect(english).toContain("checked");
+    expect(english).not.toContain("type=\"checkbox\" disabled");
+    expect(english).not.toContain("disabled=\"\" checked");
+    expect(english).not.toContain("checked=\"\" disabled");
   });
 
   it("renders approved public reviews in a swipeable infinite marquee when 2+ reviews exist", () => {

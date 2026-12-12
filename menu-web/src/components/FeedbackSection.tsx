@@ -423,7 +423,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
           <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "اكتب اقتراحك أو أي مشكلة واجهتك هنا..." : "Write a suggestion or any issue you faced here..."} />
         </label>
         <label className="feedback-public-consent">
-          <input type="checkbox" checked={allowPublicReview} disabled={!comment.trim()} onChange={(event) => setAllowPublicReview(event.target.checked)} />
+          <input type="checkbox" checked={allowPublicReview} onChange={(event) => setAllowPublicReview(event.target.checked)} />
           <span>{ar ? "أوافق على عرض تعليقي وتقييمي علنًا على المنيو بعد مراجعته. لن يُعرض اسمي أو رقم هاتفي." : "I agree to display my comment and rating publicly on the menu after review. My name and phone number will not be shown."}</span>
         </label>
         <div className="feedback-contact-block">
