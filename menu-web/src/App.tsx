@@ -23,7 +23,17 @@ import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
 import type { Language, MenuData, Offer, Product, SmartBadgeKey, Theme } from "./types";
-import { findProductByParam, getProductSlug, getTenantSlug, localize } from "./utils";
+import {
+  buildCartPath,
+  buildMenuPath,
+  buildProductPath,
+  findProductByParam,
+  getProductSlug,
+  getTenantSlug,
+  localize,
+  parseMenuRoute,
+  type MenuRoute,
+} from "./utils";
 import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
@@ -100,18 +110,8 @@ async function fetchMenu(): Promise<MenuData> {
   return data;
 }
 
-function syncProductUrlParam(productId: string | null) {
-  try {
-    const url = new URL(window.location.href);
-    if (productId) url.searchParams.set("product", productId);
-    else url.searchParams.delete("product");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-  } catch {
-    /* Ignore history errors in restricted environments. */
-  }
-}
-
 export function App() {
+  const [route, setRoute] = useState<MenuRoute>(() => parseMenuRoute());
   const slug = getTenantSlug();
   const cachedMenu = useMemo(() => readMenuCache(slug), [slug]);
   const [language, setLanguage] = useState<Language>("ar");
@@ -127,14 +127,13 @@ export function App() {
   const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
   const [sortBy, setSortBy] = useState<ProductSort>("default");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [cart, setCart] = useState<CartLine[]>(readCart);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [cartMounted, setCartMounted] = useState(false);
+  const [cartMounted, setCartMounted] = useState(() => parseMenuRoute().view === "cart");
+  const [cartOpen, setCartOpen] = useState(() => parseMenuRoute().view === "cart");
   const [offerError, setOfferError] = useState("");
   const [clockTick, setClockTick] = useState(() => Date.now());
   const menuViewRecorded = useRef(false);
-  const deepLinkApplied = useRef(false);
+  const inAppDepthRef = useRef(0);
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
   const menuQuery = useQuery({
@@ -147,23 +146,50 @@ export function App() {
   const text = getCopy(language);
   const t = (value: Parameters<typeof localize>[0]) => localize(value, language);
 
+  const selectedProduct = useMemo(() => {
+    if (route.view !== "product" || !menuQuery.data) return null;
+    return findProductByParam(route.productParam, menuQuery.data.products) ?? null;
+  }, [route, menuQuery.data]);
+
   useEffect(() => {
     const firstCategory = menuQuery.data?.categories[0];
     if (firstCategory && !selectedCategoryId) setSelectedCategoryId(firstCategory._id);
   }, [menuQuery.data, selectedCategoryId]);
 
   useEffect(() => {
-    if (!menuQuery.data || deepLinkApplied.current) return;
-    deepLinkApplied.current = true;
-    const requested = new URLSearchParams(window.location.search).get("product")?.trim();
-    if (!requested) return;
-    const match = findProductByParam(requested, menuQuery.data.products);
-    if (match) {
-      setSelectedCategoryId(match.categoryId);
-      setSelectedProduct(match);
-      syncProductUrlParam(getProductSlug(match, menuQuery.data.products));
+    const onPopState = () => {
+      inAppDepthRef.current = Math.max(0, inAppDepthRef.current - 1);
+      setRoute(parseMenuRoute());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  // Sync smooth slide-in / slide-out drawer state with /cart route
+  useEffect(() => {
+    if (route.view === "cart") {
+      setCartMounted(true);
+      const raf = window.requestAnimationFrame(() => setCartOpen(true));
+      return () => window.cancelAnimationFrame(raf);
     }
-  }, [menuQuery.data]);
+    setCartOpen(false);
+    const timer = window.setTimeout(() => setCartMounted(false), 320);
+    return () => window.clearTimeout(timer);
+  }, [route.view]);
+
+  // Normalize legacy ?product=<slug> links to clean /product/<slug> route and sync category
+  useEffect(() => {
+    if (route.view !== "product" || !selectedProduct || !menuQuery.data) return;
+    setSelectedCategoryId(selectedProduct.categoryId);
+    const canonicalPath = buildProductPath(getProductSlug(selectedProduct, menuQuery.data.products), route.tenantPrefix);
+    try {
+      if (window.location.pathname !== canonicalPath || window.location.search.includes("product=")) {
+        window.history.replaceState({ menuRoute: "product" }, "", canonicalPath);
+      }
+    } catch {
+      /* Ignore history errors in restricted environments. */
+    }
+  }, [route, selectedProduct, menuQuery.data]);
 
   useEffect(() => {
     localStorage.setItem("menu-theme", theme);
@@ -213,31 +239,48 @@ export function App() {
   }, [menuQuery.data, language]);
 
   useEffect(() => {
-    if (cartOpen || !cartMounted) return;
-    const timer = window.setTimeout(() => setCartMounted(false), 320);
-    return () => window.clearTimeout(timer);
-  }, [cartOpen, cartMounted]);
-
-  useEffect(() => {
     const timer = window.setInterval(() => setClockTick(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
+  const pushRoute = (nextRoute: MenuRoute, nextPath: string) => {
+    try {
+      if (window.location.pathname !== nextPath || window.location.search) {
+        window.history.pushState({ menuRoute: nextRoute.view }, "", nextPath);
+        inAppDepthRef.current += 1;
+      }
+    } catch {
+      /* Ignore history errors in restricted environments. */
+    }
+    setRoute(nextRoute);
+  };
+
+  const navigateToMenu = () => {
+    if (route.view === "menu") return;
+    pushRoute({ view: "menu", tenantPrefix: route.tenantPrefix }, buildMenuPath(route.tenantPrefix));
+  };
+
+  const goBack = () => {
+    if (inAppDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    navigateToMenu();
+  };
+
   const openCart = () => {
     toast.dismiss("cart-action");
-    setCartMounted(true);
-    window.requestAnimationFrame(() => setCartOpen(true));
+    if (route.view === "cart") return;
+    pushRoute({ view: "cart", tenantPrefix: route.tenantPrefix }, buildCartPath(route.tenantPrefix));
   };
 
   const openProduct = (product: Product) => {
-    setSelectedProduct(product);
-    syncProductUrlParam(getProductSlug(product, menuQuery.data?.products ?? []));
+    const productSlug = getProductSlug(product, menuQuery.data?.products ?? []);
+    pushRoute(
+      { view: "product", productParam: productSlug, tenantPrefix: route.tenantPrefix },
+      buildProductPath(productSlug, route.tenantPrefix),
+    );
     void recordMenuEvent("product_view", language, product._id);
-  };
-
-  const closeProduct = () => {
-    setSelectedProduct(null);
-    syncProductUrlParam(null);
   };
 
   const toggleFavorite = (productId: string) => {
@@ -327,8 +370,9 @@ export function App() {
       language,
       selectedCategory,
       selectedProduct,
+      routeView: route.view,
     });
-  }, [menuQuery.data, language, selectedCategory, selectedProduct]);
+  }, [menuQuery.data, language, selectedCategory, selectedProduct, route.view]);
   const searching = Boolean(search.trim());
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const activeFavoriteCount = useMemo(
@@ -383,7 +427,22 @@ export function App() {
     setSearch("");
   };
 
-  if (menuQuery.isLoading && !menuQuery.data) return <MenuSkeleton theme={theme} language={language} />;
+  if (menuQuery.isLoading && !menuQuery.data) {
+    return (
+      <MenuSkeleton
+        theme={theme}
+        language={language}
+        viewMode={viewMode}
+        routeView={route.view}
+        cartCount={cart.length}
+        onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
+        onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
+        onChangeViewMode={setViewMode}
+        onGoMenu={navigateToMenu}
+        onOpenCart={openCart}
+      />
+    );
+  }
   if (!menuQuery.data) return (
     <main className="center" dir={language === "ar" ? "rtl" : "ltr"}>
       <img src="/logo.png" alt="" /><h1>{text.loadingError}</h1>
@@ -410,7 +469,16 @@ export function App() {
 
   return (
     <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${closedCopy ? " has-closed-bar" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
-      <Header branding={data.branding} language={language} t={t} theme={theme} closedCopy={closedCopy} onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")} onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")} />
+      <Header
+        branding={data.branding}
+        language={language}
+        t={t}
+        theme={theme}
+        closedCopy={closedCopy}
+        showHero
+        onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
+        onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
+      />
       <main className="shell">
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
@@ -600,7 +668,7 @@ export function App() {
       <ScrollReveal variant="fade">
         <Footer data={data} language={language} t={t} />
       </ScrollReveal>
-      {selectedProduct && (
+      {route.view === "product" && selectedProduct && (
         <Suspense fallback={null}>
           <ProductModal
             key={selectedProduct._id}
@@ -609,10 +677,24 @@ export function App() {
             showImage={data.branding.showProductImages}
             language={language}
             t={t}
-            onClose={closeProduct}
+            onClose={goBack}
             onAdd={addToCart}
           />
         </Suspense>
+      )}
+      {route.view === "product" && !selectedProduct && (
+        <div className="overlay" onClick={navigateToMenu}>
+          <div className="modal modal-no-image product-not-found-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="cart-page-empty">
+              <Search aria-hidden="true" />
+              <h2>{language === "ar" ? "المنتج غير موجود" : "Product not found"}</h2>
+              <p>{language === "ar" ? "قد يكون هذا الصنف أُزيل أو تغيّر رابطه." : "This item may have been removed or its link changed."}</p>
+              <button type="button" className="order-add" onClick={navigateToMenu}>
+                <span>{language === "ar" ? "العودة إلى المنيو" : "Back to menu"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <Toaster
         position="top-center"
@@ -622,7 +704,11 @@ export function App() {
         closeButton
         toastOptions={{ className: "brand-sonner-toast" }}
       />
-      {!selectedProduct && <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}><ShoppingBag /><span>{cart.length}</span></button>}
+      {route.view === "menu" && (
+        <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}>
+          <ShoppingBag /><span>{cart.length}</span>
+        </button>
+      )}
       {cartMounted && (
         <Suspense fallback={null}>
           <CartDrawer
@@ -636,14 +722,14 @@ export function App() {
             workingHoursStatus={workingHoursStatus}
             showProductImages={data.branding.showProductImages}
             onChange={setCart}
-            onClose={() => setCartOpen(false)}
+            onClose={goBack}
             onOpenProduct={openProduct}
             onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }}
           />
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />
-      <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin /></a>
+      {route.view === "menu" && <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin /></a>}
     </div>
   );
 }

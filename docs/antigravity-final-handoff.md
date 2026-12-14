@@ -294,6 +294,24 @@
   - Updated `bumpMenuCacheVersion` to refresh `status: "published"` and `publishedAt: new Date()` alongside incrementing `cacheVersion` and invalidating memory cache on every write, and added `bumpMenuCacheVersion` to `PATCH /orders/:id/status` for immediate smart-badge updates.
   - Removed the manual «نشر التغييرات» button from `OverviewPage.tsx`, replacing it with a calm green **«التحديثات تُنشر تلقائيًا»** live pill badge and updating the `overview` permission label to **«نظرة عامة»**.
 
+### 1.19 Orders Dark Mode Fix, Unit + Total Pricing, Page-Specific Skeletons, Menu Overlay Routes, Scroll Reveal Polish & Mobile Offer Stability (2026-12-14)
+- **Orders Page Dark Mode Contrast (`dashboard-web/src/crud.css`):**
+  - Added dark-mode color rules for `.order-item-title-line b`, `.order-item-price strong` (`#edf6f4`), and `.order-item-price del` (`#8ca8a3`) so product names and prices inside order tickets remain legible in dark mode.
+- **Unit Price + Quantity Total Breakdown (`menu-web/src/cart.ts`, `ProductModal.tsx`, `CartDrawer.tsx`, `styles.css`):**
+  - Exported `lineUnitPrice` in `cart.ts` and displayed both the per-piece/per-kg unit price (including base + selected options delta and discounted `oldPrice` where applicable) AND the quantity total in `ProductModal` and every regular/offer line inside `CartDrawer`.
+- **Page-Specific Skeletons & Immediate Static Chrome (`dashboard-web/src/components/PageTitle.tsx`, `App.tsx`, `crud.css`, all dashboard pages; `menu-web/src/components/MenuSkeleton.tsx`):**
+  - Replaced the generic dashboard `<Skeleton />` with 12 shape-accurate variants (`overview`, `table`, `orders`, `analytics`, `feedback`, `branding`, `settings`, `offers`, `staff`, `roles`, `audit`, `qr`) wired into each page and route `<Suspense>` fallback.
+  - Kept non-API static UI live while API requests load (e.g., `OverviewPage` title, stat card icons/labels, chart headers + period tabs, welcome banner, and quick actions; `BrandingPage` title; `ResourcesPage` table header with 4-column native skeleton rows; `QrPage` headings).
+  - Upgraded `MenuSkeleton.tsx` so non-API menu chrome renders live immediately (sticky header with local `/logo.png` and working theme/language toggles, full Hero copy from `copy.ts`, sidebar label, working grid/list toggle, search bar shell, static filter chips, and local Cart FAB), skeletoning only API-fetched fields.
+- **Route-Backed Product Modal (`/product/:slug`) & Cart Drawer (`/cart`) with Clear Cart Confirmation (`menu-web/src/utils.ts`, `seo.ts`, `App.tsx`, `ProductModal.tsx`, `CartDrawer.tsx`, `Header.tsx`, `styles.css`):**
+  - Added `parseMenuRoute`, `buildMenuPath`, `buildCartPath`, and `buildProductPath` while protecting reserved segments (`product`, `cart`) from `getTenantSlug()` and preserving backward compatibility for legacy `?product=<slug>` links.
+  - Mounted the main Menu continuously behind the original `ProductModal` (`/product/:slug`) and `CartDrawer` (`/cart`) overlays backed by `history.pushState` / `popstate`, so the browser/phone Back button cleanly navigates through in-app history (`Menu → Cart → Product → Back → Cart → Back → Menu`) without exiting the site or losing scroll position.
+  - Added a `تفريغ` / `Clear` button in the Cart Drawer header that opens a confirmation dialog (`تفريغ السلة؟` / `Clear your cart?`) with Cancel/Confirm buttons and `Escape`/backdrop dismissal before clearing.
+- **Refined View-Triggered Scroll Animations (`menu-web/src/components/ScrollReveal.tsx`, `ProductCard.tsx`, `styles.css`):**
+  - Tuned `IntersectionObserver` triggers (`threshold: 0.14`, `rootMargin: "0px 0px -56px 0px"` on `ScrollReveal`; `0.12` / `-44px` on `ProductCard`) and smooth `cubic-bezier(.22, 1, .36, 1)` deceleration (`0.78s–0.86s` duration, `75ms` card cascade stagger) while respecting `prefers-reduced-motion`.
+- **Fixed Mobile Offers Banner Height Jump on Scroll (`menu-web/src/styles.css`):**
+  - Replaced dynamic viewport height `24dvh` on `.offer-slide.has-photo .offer-art` with stable viewport-width-based `clamp(176px, 48vw, 212px)` (and stabilized `.modal-art.has-photo` from `44dvh` to `clamp(250px, 68vw, 360px)`) so mobile browser address-bar collapse/expand no longer shifts banner height mid-scroll.
+
 ---
 
 ## 2. Key File Map
@@ -312,13 +330,13 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-11`) before updating this handoff document:
+The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-14`) before updating this handoff document:
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`, unchanged since `2026-12-11`) | `tsc` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 60 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 14 files / 63 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
 | Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

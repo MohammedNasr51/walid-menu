@@ -33,7 +33,7 @@ export function ScrollReveal({ children, className = "", variant = "up", delay =
           observer.disconnect();
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -28px 0px" },
+      { threshold: 0.14, rootMargin: "0px 0px -56px 0px" },
     );
 
     observer.observe(node);

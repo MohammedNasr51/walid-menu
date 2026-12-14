@@ -2,10 +2,70 @@ import type { Language, LocalizedText, Product } from "./types";
 
 export const DEFAULT_TENANT_SLUG = "waleed-eltantawy";
 
+const RESERVED_ROUTE_SEGMENTS = new Set(["product", "cart"]);
+
+export type MenuRoute =
+  | { view: "menu"; tenantPrefix: string }
+  | { view: "cart"; tenantPrefix: string }
+  | { view: "product"; productParam: string; tenantPrefix: string };
+
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
 export function getTenantSlug(pathname?: string): string {
   const rawPath = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const firstSegment = rawPath.split("/").map((part) => part.trim()).filter(Boolean)[0] || "";
+  if (!firstSegment || RESERVED_ROUTE_SEGMENTS.has(firstSegment.toLowerCase())) {
+    return DEFAULT_TENANT_SLUG;
+  }
   return /^[a-z0-9-]+$/i.test(firstSegment) ? firstSegment.toLowerCase() : DEFAULT_TENANT_SLUG;
+}
+
+export function parseMenuRoute(pathname?: string, search?: string): MenuRoute {
+  const rawPath = pathname ?? (typeof window !== "undefined" ? window.location.pathname : "/");
+  const rawSearch = search ?? (typeof window !== "undefined" ? window.location.search : "");
+  const parts = rawPath.split("/").map((part) => part.trim()).filter(Boolean);
+  const first = parts[0]?.toLowerCase() || "";
+
+  let tenantPrefix = "";
+  let rest = parts;
+
+  if (first && !RESERVED_ROUTE_SEGMENTS.has(first) && /^[a-z0-9-]+$/i.test(first)) {
+    tenantPrefix = `/${first}`;
+    rest = parts.slice(1);
+  }
+
+  const sub = rest[0]?.toLowerCase() || "";
+  if (sub === "cart") {
+    return { view: "cart", tenantPrefix };
+  }
+  if (sub === "product" && rest[1]) {
+    return { view: "product", productParam: safeDecode(rest[1]), tenantPrefix };
+  }
+
+  const legacyProduct = new URLSearchParams(rawSearch).get("product")?.trim();
+  if (legacyProduct) {
+    return { view: "product", productParam: legacyProduct, tenantPrefix };
+  }
+
+  return { view: "menu", tenantPrefix };
+}
+
+export function buildMenuPath(tenantPrefix = ""): string {
+  return tenantPrefix || "/";
+}
+
+export function buildCartPath(tenantPrefix = ""): string {
+  return `${tenantPrefix}/cart`;
+}
+
+export function buildProductPath(productSlug: string, tenantPrefix = ""): string {
+  return `${tenantPrefix}/product/${encodeURIComponent(productSlug)}`;
 }
 
 export function slugifyProductName(name?: Partial<LocalizedText>): string {

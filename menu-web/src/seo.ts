@@ -1,5 +1,5 @@
 import type { Category, Language, MenuData, Product } from "./types";
-import { getProductSlug, localize } from "./utils";
+import { buildProductPath, getProductSlug, localize, parseMenuRoute } from "./utils";
 
 const SCHEMA_WEEKDAYS = [
   "Sunday",
@@ -125,7 +125,8 @@ export function buildMenuStructuredData(params: {
 
   if (selectedProduct) {
     const productSlug = getProductSlug(selectedProduct, data.products);
-    const productUrl = `${origin}${typeof window !== "undefined" ? window.location.pathname : "/"}?product=${encodeURIComponent(productSlug)}`;
+    const tenantPrefix = typeof window !== "undefined" ? parseMenuRoute(window.location.pathname, window.location.search).tenantPrefix : "";
+    const productUrl = `${origin}${buildProductPath(productSlug, tenantPrefix)}`;
     const productCategory = data.categories.find((c) => c._id === selectedProduct.categoryId);
 
     graph.push({
@@ -195,13 +196,15 @@ export function applyDynamicSeo(params: {
   language: Language;
   selectedCategory?: Category;
   selectedProduct?: Product | null;
+  routeView?: "menu" | "product" | "cart";
 }) {
   if (typeof document === "undefined" || typeof window === "undefined") return;
-  const { data, language, selectedCategory, selectedProduct } = params;
+  const { data, language, selectedCategory, selectedProduct, routeView = "menu" } = params;
   const t = (v?: { ar: string; en: string }) => localize(v, language);
 
   const origin = window.location.origin;
   const pathname = window.location.pathname || "/";
+  const tenantPrefix = parseMenuRoute(pathname, window.location.search).tenantPrefix;
   const businessName = t(data.branding.businessName) || "حلواني وليد الطنطاوي";
   const defaultDesc =
     language === "ar"
@@ -216,13 +219,15 @@ export function applyDynamicSeo(params: {
   let image = toAbsoluteUrl(data.branding.logo || "/products/seasonal-offers.jpg", origin);
   let canonicalUrl = `${origin}${pathname}`;
 
-  if (selectedProduct) {
+  if (routeView === "cart") {
+    title = language === "ar" ? `سلة الطلب | ${businessName}` : `Your Cart | ${businessName}`;
+  } else if (selectedProduct) {
     const productName = t(selectedProduct.name);
     const productSlug = getProductSlug(selectedProduct, data.products);
     title = `${productName} | ${businessName}`;
     description = t(selectedProduct.description) || defaultDesc;
     if (selectedProduct.image) image = toAbsoluteUrl(selectedProduct.image, origin);
-    canonicalUrl = `${origin}${pathname}?product=${encodeURIComponent(productSlug)}`;
+    canonicalUrl = `${origin}${buildProductPath(productSlug, tenantPrefix)}`;
   } else if (selectedCategory) {
     const categoryName = t(selectedCategory.name);
     if (categoryName) {

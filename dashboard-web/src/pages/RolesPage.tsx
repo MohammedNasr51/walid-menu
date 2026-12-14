@@ -276,7 +276,7 @@ export function RolesPage({ user }: { user: User }) {
           )}
         </div>
 
-        {query.isLoading && <Skeleton />}
+        {query.isLoading && <Skeleton variant="roles" />}
         {query.isError && (
           <div className="page-error">
             تعذر تحميل الأدوار. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

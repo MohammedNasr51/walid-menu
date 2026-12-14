@@ -162,7 +162,7 @@ export function AnalyticsPage() {
         <span>جارٍ تحديث التحليلات…</span>
       </div>
     )}
-    {query.isLoading && <Skeleton />}
+    {query.isLoading && <Skeleton variant="analytics" />}
     {query.isError && (
       <div className="page-error">
         {friendlyError(query.error, "تعذر تحميل التحليلات.")}

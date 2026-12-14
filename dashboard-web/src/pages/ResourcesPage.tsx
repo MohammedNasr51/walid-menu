@@ -221,7 +221,7 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
 
     {query.isError && <div className="page-error"><b>تعذر تحميل البيانات</b><button className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button></div>}
     <div className="table"><div className="tr head"><span>الاسم</span><span>{type === "products" ? "السعر" : "التفاصيل"}</span><span>الحالة</span><span>إجراءات</span></div>
-      {query.isLoading ? <Skeleton /> : items.map((item) => {
+      {query.isLoading ? <Skeleton variant="table" /> : items.map((item) => {
         const active = type === "products" ? item.available : item.visible;
         const catLabel = type === "products" && item.categoryId ? categoryNames.get(item.categoryId) : "";
         const addedLabel = (filters.sortBy === "newest" || filters.sortBy === "oldest") ? formatAddedDate(item) : "";

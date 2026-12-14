@@ -133,7 +133,7 @@ export function OrderingSettingsPage({ user }: { user: User }) {
 
   return <>
     <PageTitle eyebrow="إعدادات الطلب والتواصل" title="واتساب والسوشيال" />
-    {query.isLoading && <Skeleton />}
+    {query.isLoading && <Skeleton variant="settings" />}
     {query.isError && (
       <div className="page-error">
         تعذر تحميل الإعدادات. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

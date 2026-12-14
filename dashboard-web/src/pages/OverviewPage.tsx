@@ -21,7 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
-import { PageTitle, Skeleton } from "../components/PageTitle";
+import { PageTitle } from "../components/PageTitle";
 import {
   aggregateSeries,
   getDaysAgoRange,
@@ -100,16 +100,16 @@ export function OverviewPage({
     queryFn: () => apiRequest(`/dashboard/analytics?${new URLSearchParams(activityRange).toString()}`),
     enabled: canViewAnalytics,
   });
-  if (query.isLoading || !query.data) return <Skeleton />;
+  const overviewLoading = query.isLoading || !query.data;
   const data = query.data;
 
-  const availableCount = Math.max(0, data.products - data.unavailable);
-  const discountedAvailable = Math.min(availableCount, data.discounts);
+  const availableCount = data ? Math.max(0, data.products - data.unavailable) : 0;
+  const discountedAvailable = data ? Math.min(availableCount, data.discounts) : 0;
   const regularAvailable = Math.max(0, availableCount - discountedAvailable);
   const catalogBreakdown = [
     { key: "regular", name: "متوفر", value: regularAvailable, color: "#186462" },
     { key: "discount", name: "عليه خصم", value: discountedAvailable, color: "#cd914d" },
-    { key: "unavailable", name: "غير متوفر", value: data.unavailable, color: "#c93b44" },
+    { key: "unavailable", name: "غير متوفر", value: data?.unavailable ?? 0, color: "#c93b44" },
   ];
   const activeSlices = catalogBreakdown.filter((item) => item.value > 0);
   const aggregatedActivity = aggregateSeries(
@@ -131,31 +131,40 @@ export function OverviewPage({
           </span>
         }
       />
+      {query.isError && (
+        <div className="page-error">
+          تعذر تحميل ملخص اليوم. <button onClick={() => query.refetch()}>إعادة المحاولة</button>
+        </div>
+      )}
       <div className="stats">
         <Stat
           icon={Layers3}
-          value={data.categories}
+          value={data?.categories}
+          loading={overviewLoading}
           label="إجمالي الأقسام"
           tone="indigo"
           onClick={canViewCategories ? () => onNavigate("categories") : undefined}
         />
         <Stat
           icon={CakeSlice}
-          value={data.products}
+          value={data?.products}
+          loading={overviewLoading}
           label="إجمالي المنتجات"
           tone="teal"
           onClick={canViewProducts ? () => onNavigate("products") : undefined}
         />
         <Stat
           icon={PackageX}
-          value={data.unavailable}
+          value={data?.unavailable}
+          loading={overviewLoading}
           label="غير متوفر"
           tone="rose"
           onClick={canViewProducts ? () => onNavigate("products") : undefined}
         />
         <Stat
           icon={Tags}
-          value={data.discounts}
+          value={data?.discounts}
+          loading={overviewLoading}
           label="خصومات فعالة"
           tone="amber"
           onClick={canViewOffers ? () => onNavigate("offers") : undefined}
@@ -253,7 +262,15 @@ export function OverviewPage({
               <p className="orders-explain">توزيع التوفر والخصومات الحالية.</p>
             </div>
           </div>
-          {data.products === 0 ? (
+          {overviewLoading ? (
+            <div className="skeleton-donut-inline" role="status" aria-busy="true" aria-label="جارٍ تحميل توزيع المنتجات">
+              <div className="skeleton skeleton-donut-ring" />
+              <div className="skeleton-chip-row">
+                <div className="skeleton skeleton-chip" />
+                <div className="skeleton skeleton-chip" />
+              </div>
+            </div>
+          ) : !data || data.products === 0 ? (
             <div className="table-empty">أضف منتجات لعرض التوزيع.</div>
           ) : (
             <>
@@ -283,7 +300,7 @@ export function OverviewPage({
                   </PieChart>
                 </ChartHost>
                 <div className="donut-center" aria-hidden="true">
-                  <strong>{data.products.toLocaleString("ar-EG")}</strong>
+                  <strong>{(data?.products ?? 0).toLocaleString("ar-EG")}</strong>
                   <small>منتج</small>
                 </div>
               </div>
@@ -313,7 +330,11 @@ export function OverviewPage({
             </p>
             <div className="welcome-meta">
               <Clock aria-hidden="true" />
-              <span>{formatPublishedHuman(data.publication?.publishedAt)}</span>
+              {overviewLoading ? (
+                <span className="skeleton skeleton-inline-pill" aria-hidden="true" />
+              ) : (
+                <span>{formatPublishedHuman(data?.publication?.publishedAt)}</span>
+              )}
             </div>
             <div className="welcome-actions">
               <a
@@ -382,12 +403,14 @@ export function OverviewPage({
 function Stat({
   icon: Icon,
   value,
+  loading,
   label,
   tone,
   onClick,
 }: {
   icon: IconType;
-  value: number;
+  value?: number;
+  loading?: boolean;
   label: string;
   tone: "teal" | "indigo" | "rose" | "amber";
   onClick?: () => void;
@@ -413,7 +436,11 @@ function Stat({
         <Icon />
       </div>
       <span>{label}</span>
-      <strong>{value ?? "—"}</strong>
+      {loading ? (
+        <span className="skeleton skeleton-stat-value" aria-hidden="true" />
+      ) : (
+        <strong>{value ?? "—"}</strong>
+      )}
       <small>{onClick ? "اضغط للإدارة ←" : "بيانات القائمة الحالية"}</small>
     </article>
   );

@@ -269,12 +269,16 @@ function matchesPackedOffer(items: CartOfferItem[], offer: Offer): boolean {
   return items.length === offer.items.length && offerItemsSignature(items) === offerItemsSignature(offer.items);
 }
 
-export function linePrice(line: CartLine, product: Product): number {
+export function lineUnitPrice(line: CartLine, product: Product): number {
   const options = [...(product.variantGroups || []), ...(product.extraGroups || [])];
   const delta = line.choices.reduce((total, selection) => total + selection.choiceIndexes.reduce(
     (sum, index) => sum + (options[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0,
   ), 0);
-  return round2((product.basePrice + delta) * line.quantity);
+  return round2(product.basePrice + delta);
+}
+
+export function linePrice(line: CartLine, product: Product): number {
+  return round2(lineUnitPrice(line, product) * line.quantity);
 }
 
 export function cartLinePrice(line: CartLine, product: Product | undefined, offers: Offer[] = []): number {

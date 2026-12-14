@@ -250,7 +250,7 @@ export function AuditLogsPage({ user }: { user: User }) {
         <span>جارٍ تحديث السجل…</span>
       </div>
     )}
-    {query.isLoading && <Skeleton />}
+    {query.isLoading && <Skeleton variant="audit" />}
     {query.isError && (
       <div className="page-error">
         تعذر تحميل سجل النشاط. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

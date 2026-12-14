@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "./types";
-import { findProductByParam, getProductSlug, slugifyProductName } from "./utils";
+import {
+  buildCartPath,
+  buildMenuPath,
+  buildProductPath,
+  DEFAULT_TENANT_SLUG,
+  findProductByParam,
+  getProductSlug,
+  getTenantSlug,
+  parseMenuRoute,
+  slugifyProductName,
+} from "./utils";
 
 const sampleProduct = (overrides: Partial<Product> = {}): Product => ({
   _id: "6a56dcf0bedb1109ecb022d6",
@@ -34,5 +44,33 @@ describe("public menu", () => {
     expect(findProductByParam("mixed-baklava", list)?._id).toBe("id-1");
     expect(findProductByParam("mixed-baklava-2", list)?._id).toBe("id-2");
     expect(findProductByParam("id-1", list)?._id).toBe("id-1");
+  });
+
+  it("parses menu, product, and cart routes without treating reserved segments as tenant slugs", () => {
+    expect(getTenantSlug("/cart")).toBe(DEFAULT_TENANT_SLUG);
+    expect(getTenantSlug("/product/mango-kunafa")).toBe(DEFAULT_TENANT_SLUG);
+    expect(getTenantSlug("/other-shop/cart")).toBe("other-shop");
+
+    expect(parseMenuRoute("/", "")).toEqual({ view: "menu", tenantPrefix: "" });
+    expect(parseMenuRoute("/cart", "")).toEqual({ view: "cart", tenantPrefix: "" });
+    expect(parseMenuRoute("/product/mango-kunafa", "")).toEqual({
+      view: "product",
+      productParam: "mango-kunafa",
+      tenantPrefix: "",
+    });
+    expect(parseMenuRoute("/other-shop/product/kunafa", "")).toEqual({
+      view: "product",
+      productParam: "kunafa",
+      tenantPrefix: "/other-shop",
+    });
+    expect(parseMenuRoute("/", "?product=mango-kunafa")).toEqual({
+      view: "product",
+      productParam: "mango-kunafa",
+      tenantPrefix: "",
+    });
+
+    expect(buildMenuPath("")).toBe("/");
+    expect(buildCartPath("")).toBe("/cart");
+    expect(buildProductPath("mango-kunafa", "/other-shop")).toBe("/other-shop/product/mango-kunafa");
   });
 });

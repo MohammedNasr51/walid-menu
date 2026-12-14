@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
+  LuArrowLeft as ArrowLeft,
+  LuArrowRight as ArrowRight,
   LuChevronDown as ChevronDown,
   LuClock as Clock,
   LuMapPin as MapPin,
@@ -19,6 +21,7 @@ import {
   cartTotal,
   getCheckoutAttempt,
   isPackedOfferLine,
+  lineUnitPrice,
   maxOfferQuantity,
   readCustomerInfo,
   reconcileCart,
@@ -38,14 +41,15 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
-  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; showProductImages?: boolean;
+  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; showProductImages?: boolean; asPage?: boolean;
   onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
   const ar = language === "ar";
   const isClosed = Boolean(workingHoursStatus && !workingHoursStatus.isOpen);
@@ -63,13 +67,21 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const validLineIds = new Set(validLines.map((line) => line.id));
 
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    if (asPage || !open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (confirmClearOpen) setConfirmClearOpen(false);
+      else onClose();
+    };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
     return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown); };
-  }, [open, onClose]);
+  }, [open, onClose, asPage, confirmClearOpen]);
+
+  useEffect(() => {
+    if (!open || !lines.length) setConfirmClearOpen(false);
+  }, [open, lines.length]);
 
   async function checkout() {
     if (pending || isClosed || !whatsapp || !validLines.length || issues.length) return;
@@ -91,36 +103,36 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     } finally { setPending(false); }
   }
 
-  return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
-    <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
-      <div className="cart-head"><h2><ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}</h2><button onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button></div>
-      {issues.length > 0 && (
-        <div className="cart-warning" role="alert">
-          <div className="cart-warning-head">
-            <span className="cart-warning-icon" aria-hidden="true"><AlertTriangle /></span>
-            <div className="cart-warning-copy">
-              <strong>{ar ? "تحتاج السلة إلى مراجعة" : "Your cart needs attention"}</strong>
-              <p>{ar ? "تغيّرت بعض الأصناف أو العروض منذ إضافتها. أزل الأصناف غير المتاحة للمتابعة." : "Some items or offers changed since you added them. Remove unavailable items to continue."}</p>
-            </div>
-          </div>
-          <ul className="cart-warning-list">
-            {issues.map((issue, index) => <li key={index}>{issue}</li>)}
-          </ul>
-          <button
-            type="button"
-            className="cart-warning-action"
-            onClick={() => {
-              change(validLines);
-              toast.info(ar ? "تمت إزالة الأصناف غير المتاحة" : "Removed unavailable items");
-            }}
-          >
-            <Trash2 aria-hidden="true" />
-            <span>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</span>
-          </button>
+  const BackArrow = ar ? ArrowRight : ArrowLeft;
+
+  const warningsBlock = issues.length > 0 ? (
+    <div className="cart-warning" role="alert">
+      <div className="cart-warning-head">
+        <span className="cart-warning-icon" aria-hidden="true"><AlertTriangle /></span>
+        <div className="cart-warning-copy">
+          <strong>{ar ? "تحتاج السلة إلى مراجعة" : "Your cart needs attention"}</strong>
+          <p>{ar ? "تغيّرت بعض الأصناف أو العروض منذ إضافتها. أزل الأصناف غير المتاحة للمتابعة." : "Some items or offers changed since you added them. Remove unavailable items to continue."}</p>
         </div>
-      )}
-      {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
-      <div className="cart-lines">{lines.map((line) => {
+      </div>
+      <ul className="cart-warning-list">
+        {issues.map((issue, index) => <li key={index}>{issue}</li>)}
+      </ul>
+      <button
+        type="button"
+        className="cart-warning-action"
+        onClick={() => {
+          change(validLines);
+          toast.info(ar ? "تمت إزالة الأصناف غير المتاحة" : "Removed unavailable items");
+        }}
+      >
+        <Trash2 aria-hidden="true" />
+        <span>{ar ? "إزالة الأصناف غير المتاحة" : "Remove unavailable items"}</span>
+      </button>
+    </div>
+  ) : null;
+
+  const linesBlock = (
+    <div className="cart-lines">{lines.map((line) => {
         if (isPackedOfferLine(line)) {
           const offer = offers.find((item) => item._id === line.offerId);
           const offerTitle = t(offer?.title) || t(line.offerTitle) || (ar ? "عرض خاص" : "Special offer");
@@ -164,8 +176,13 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                 <div className="cart-offer-price-row">
                   {offer ? (
                     <>
-                      {offer.discountAmount > 0 && <del>{formatMoney(regularPrice, language)}</del>}
-                      <b>{formatMoney(totalPrice, language)}</b>
+                      <span className="cart-unit-price">
+                        {ar ? `سعر العرض: ${formatMoney(offer.offerTotal, language)}` : `Per offer: ${formatMoney(offer.offerTotal, language)}`}
+                      </span>
+                      <div className="cart-line-total-row">
+                        {offer.discountAmount > 0 && <del>{formatMoney(regularPrice, language)}</del>}
+                        <b>{ar ? "الإجمالي:" : "Total:"} {formatMoney(totalPrice, language)}</b>
+                      </div>
                     </>
                   ) : (
                     <span className="cart-unavailable-price">{ar ? "العرض منتهي أو تم تعديله" : "Offer ended or updated"}</span>
@@ -209,6 +226,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           );
         }
         const unit = product.salesUnit || "piece";
+        const unitLabel = unit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : "piece");
+        const unitPrice = lineUnitPrice(line, product);
+        const totalPrice = cartLinePrice(line, product, offers);
         const groups = [...(product.variantGroups || []), ...(product.extraGroups || [])];
         return <article key={line.id}>
           <div className="cart-line-top">
@@ -221,7 +241,6 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   type="button"
                   className="cart-line-name-btn"
                   onClick={() => {
-                    onClose();
                     onOpenProduct(product);
                   }}
                 >
@@ -236,7 +255,16 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                 aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}
               ><Trash2 aria-hidden="true" /></button></div>
               {line.choices.length > 0 && <small>{line.choices.flatMap((choice) => choice.choiceIndexes.map((index) => t(groups[choice.groupIndex]?.choices[index]?.name))).filter(Boolean).join("، ")}</small>}
-              <b>{formatMoney(cartLinePrice(line, product, offers), language)}</b>
+              <div className="cart-line-pricing">
+                <span className="cart-unit-price">
+                  {ar ? `سعر ${unit === "kg" ? "الكيلو" : "القطعة"}:` : `Per ${unitLabel}:`}{" "}
+                  {formatMoney(unitPrice, language)}
+                  {line.quantity !== 1 ? ` × ${line.quantity}` : ""}
+                </span>
+                <b className="cart-line-total">
+                  {ar ? "الإجمالي:" : "Total:"} {formatMoney(totalPrice, language)}
+                </b>
+              </div>
             </div>
           </div>
           <div className="cart-quantity-row"><span>{ar ? "الكمية" : "Quantity"}</span>
@@ -244,7 +272,10 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
         </article>;
       })}</div>
-      <div className="cart-foot"><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
+  );
+
+  const summaryBlock = (
+    <div className={asPage ? "cart-foot cart-page-summary" : "cart-foot"}><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
         {!isClosed && validLines.length > 0 && (
           <div className={`cart-customer-box${customerOpen ? " open" : ""}`}>
             <button
@@ -335,6 +366,141 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         </button>
         {!isClosed && <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>}
       </div>
+  );
+
+  const confirmClearModal = confirmClearOpen ? (
+    <div
+      className="cart-confirm-overlay"
+      role="presentation"
+      onMouseDown={(event) => {
+        event.stopPropagation();
+        setConfirmClearOpen(false);
+      }}
+    >
+      <div
+        className="cart-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="cart-confirm-title"
+        aria-describedby="cart-confirm-desc"
+        dir={ar ? "rtl" : "ltr"}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="cart-confirm-icon" aria-hidden="true">
+          <Trash2 />
+        </div>
+        <h3 id="cart-confirm-title">{ar ? "تفريغ السلة؟" : "Clear your cart?"}</h3>
+        <p id="cart-confirm-desc">
+          {ar
+            ? "سيتم حذف جميع الأصناف والعروض الموجودة في السلة حاليًا."
+            : "All items and offers currently in your cart will be removed."}
+        </p>
+        <div className="cart-confirm-actions">
+          <button
+            type="button"
+            className="cart-confirm-cancel"
+            onClick={() => setConfirmClearOpen(false)}
+          >
+            {ar ? "إلغاء" : "Cancel"}
+          </button>
+          <button
+            type="button"
+            className="cart-confirm-danger"
+            onClick={() => {
+              change([]);
+              setConfirmClearOpen(false);
+              toast.info(ar ? "تم تفريغ السلة" : "Cart cleared");
+            }}
+          >
+            <Trash2 aria-hidden="true" />
+            <span>{ar ? "تأكيد التفريغ" : "Clear cart"}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  if (asPage) {
+    return (
+      <section className="cart-page menu-page-enter" aria-labelledby="cart-page-title">
+        <header className="cart-page-head">
+          <div className="cart-page-inner">
+            <button type="button" className="subpage-back-btn" onClick={onClose}>
+              <BackArrow aria-hidden="true" />
+              <span>{ar ? "العودة" : "Back"}</span>
+            </button>
+            <h1 id="cart-page-title" className="subpage-title">
+              <ShoppingBag aria-hidden="true" />
+              <span>{ar ? "سلة الطلب" : "Your cart"}</span>
+              {lines.length > 0 && <b className="subpage-count">{lines.length}</b>}
+            </h1>
+            {lines.length > 0 && (
+              <button
+                type="button"
+                className="subpage-clear-btn"
+                onClick={() => setConfirmClearOpen(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                <span>{ar ? "تفريغ السلة" : "Clear cart"}</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        <div className="cart-page-scroll">
+          <div className="cart-page-inner cart-page-body">
+            {warningsBlock}
+
+            {!lines.length ? (
+              <div className="cart-page-empty">
+                <ShoppingBag aria-hidden="true" />
+                <h2>{ar ? "السلة فارغة حاليًا" : "Your cart is currently empty"}</h2>
+                <p>{ar ? "اختر ما يعجبك من الحلويات والمشروبات وأضفه إلى السلة." : "Browse our sweets and drinks and add your favorites to the cart."}</p>
+                <button type="button" className="order-add" onClick={onClose}>
+                  <BackArrow aria-hidden="true" />
+                  <span>{ar ? "تصفح المنيو" : "Browse menu"}</span>
+                </button>
+              </div>
+            ) : (
+              linesBlock
+            )}
+          </div>
+        </div>
+
+        {lines.length > 0 && (
+          <div className="cart-page-fixed-foot">
+            <div className="cart-page-inner">{summaryBlock}</div>
+          </div>
+        )}
+        {confirmClearModal}
+      </section>
+    );
+  }
+
+  return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
+    <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
+      <div className="cart-head">
+        <h2><ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}</h2>
+        <div className="cart-head-actions">
+          {lines.length > 0 && (
+            <button
+              type="button"
+              className="cart-clear-btn"
+              onClick={() => setConfirmClearOpen(true)}
+              aria-label={ar ? "تفريغ السلة" : "Clear cart"}
+            >
+              <Trash2 aria-hidden="true" />
+              <span>{ar ? "تفريغ" : "Clear"}</span>
+            </button>
+          )}
+          <button type="button" className="cart-close-btn" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button>
+        </div>
+      </div>
+      {warningsBlock}
+      {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
+      {linesBlock}
+      {summaryBlock}
     </aside>
+    {confirmClearModal}
   </div>;
 }

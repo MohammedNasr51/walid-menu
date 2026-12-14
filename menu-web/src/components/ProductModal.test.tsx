@@ -69,5 +69,23 @@ describe("ProductModal extras trigger", () => {
     expect(html).toContain("modal-zoom-btn");
     expect(html).toContain("عرض كاملة");
     expect(html).toContain("-20%");
+    expect(html).toContain("modal-unit-price");
+    expect(html).toContain("modal-total-breakdown");
+  });
+
+  it("supports rendering as a dedicated full-page route with back navigation", () => {
+    const html = renderToStaticMarkup(
+      <ProductModal
+        asPage
+        product={productWithExtras}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onClose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    expect(html).toContain("product-page");
+    expect(html).toContain("subpage-back-btn");
+    expect(html).not.toContain('class="overlay"');
   });
 });

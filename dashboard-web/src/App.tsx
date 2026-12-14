@@ -4,7 +4,7 @@ import { Toaster } from "sonner";
 import { apiRequest } from "./api/client";
 import { BrandLoader } from "./components/BrandLoader";
 import { DashboardLayout } from "./components/DashboardLayout";
-import { Skeleton } from "./components/PageTitle";
+import { Skeleton, type SkeletonVariant } from "./components/PageTitle";
 import { canViewSection, getFirstAllowedPage, isSuperAdmin } from "./permissions";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
 import { PAGE_TITLES, readCurrentRoutePage, syncBrowserUrl } from "./routing";
@@ -124,9 +124,19 @@ export function App() {
   } else {
     const loggedInUser = session.data.user;
     const activePage = resolvedPage ?? getFirstAllowedPage(loggedInUser);
+    const suspenseVariant: SkeletonVariant =
+      activePage === "categories" || activePage === "products" || activePage === "locations"
+        ? "table"
+        : activePage === "ordering-settings"
+          ? "settings"
+          : activePage === "audit-logs"
+            ? "audit"
+            : activePage === "account"
+              ? "default"
+              : activePage;
     content = (
       <DashboardLayout user={loggedInUser} page={activePage} onNavigate={navigate}>
-        <Suspense fallback={<Skeleton />}>
+        <Suspense fallback={<Skeleton variant={suspenseVariant} withHeader />}>
           {activePage === "overview" && <OverviewPage user={loggedInUser} onNavigate={navigate} />}
           {activePage === "branding" && <BrandingPage user={loggedInUser} />}
           {(activePage === "categories" || activePage === "products" || activePage === "locations") && (

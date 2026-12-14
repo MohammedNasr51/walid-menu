@@ -119,7 +119,7 @@ export function FeedbackPage({ user }: { user?: User }) {
         <span>جارٍ تحديث آراء العملاء…</span>
       </div>
     )}
-    {query.isLoading && <Skeleton />}
+    {query.isLoading && <Skeleton variant="feedback" />}
     {query.isError && (
       <div className="page-error">
         تعذر تحميل آراء العملاء. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

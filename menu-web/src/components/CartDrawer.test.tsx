@@ -126,5 +126,28 @@ describe("cart presentation", () => {
     );
     expect(html).toContain("cart-line-name-btn");
     expect(html).toContain("cart-customer-toggle");
+    expect(html).toContain("cart-unit-price");
+    expect(html).toContain("cart-line-total");
+    expect(html).toContain("cart-clear-btn");
+  });
+
+  it("renders as a dedicated full-page cart route with back button and summary panel", () => {
+    const html = renderToStaticMarkup(
+      <CartDrawer
+        open
+        asPage
+        lines={[line]}
+        products={[product]}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        whatsapp="201234567890"
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain("cart-page");
+    expect(html).toContain("subpage-back-btn");
+    expect(html).toContain("cart-page-summary");
+    expect(html).not.toContain("cart-overlay");
   });
 });

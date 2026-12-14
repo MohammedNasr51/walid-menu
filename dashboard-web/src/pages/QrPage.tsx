@@ -14,7 +14,7 @@ export function QrPage() {
   return (
     <>
       <PageTitle eyebrow="شارك المنيو" title="رمز QR" />
-      {query.isLoading && <Skeleton />}
+      {query.isLoading && <Skeleton variant="qr" />}
       {query.data && (
         <div className="qr">
           <section>

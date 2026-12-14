@@ -123,8 +123,22 @@ export function BrandingPage({ user }: { user?: User }) {
     if (query.data) setBranding(mergeBranding(query.data));
   }, [query.data]);
 
-  if (query.isLoading) return <Skeleton />;
-  if (query.isError) return <div className="page-error"><b>تعذر تحميل إعدادات الهوية</b><button className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button></div>;
+  if (query.isLoading) {
+    return (
+      <>
+        <PageTitle eyebrow="مظهر علامتك" title="الهوية والتصميم" />
+        <Skeleton variant="branding" />
+      </>
+    );
+  }
+  if (query.isError) {
+    return (
+      <>
+        <PageTitle eyebrow="مظهر علامتك" title="الهوية والتصميم" />
+        <div className="page-error"><b>تعذر تحميل إعدادات الهوية</b><button className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button></div>
+      </>
+    );
+  }
 
   const update = <K extends keyof Branding>(key: K, value: Branding[K]) => {
     save.reset();

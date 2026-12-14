@@ -280,7 +280,7 @@ export function StaffPage({ user }: { user: User }) {
           )}
         </div>
 
-        {query.isLoading && <Skeleton />}
+        {query.isLoading && <Skeleton variant="staff" />}
         {query.isError && (
           <div className="page-error">
             تعذر تحميل قائمة الموظفين. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

@@ -84,7 +84,7 @@ export function ProductCard({
           observer.disconnect();
         }
       },
-      { threshold: 0.06, rootMargin: "0px 0px -20px 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -44px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();

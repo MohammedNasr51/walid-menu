@@ -282,7 +282,7 @@ export function OrdersPage({ user }: { user?: User }) {
       </div>
     )}
 
-    {query.isLoading && <Skeleton />}
+    {query.isLoading && <Skeleton variant="orders" />}
     {query.isError && (
       <div className="page-error">
         تعذر تحميل الطلبات. <button onClick={() => query.refetch()}>إعادة المحاولة</button>

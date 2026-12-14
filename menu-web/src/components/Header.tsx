@@ -12,24 +12,48 @@ type Props = {
   theme: Theme;
   onToggleTheme: () => void;
   closedCopy?: ReturnType<typeof getClosedCopy> | null;
+  showHero?: boolean;
+  onBrandClick?: () => void;
 };
 
-export function Header({ branding, language, t, onToggleLanguage, theme, onToggleTheme, closedCopy }: Props) {
+export function Header({
+  branding,
+  language,
+  t,
+  onToggleLanguage,
+  theme,
+  onToggleTheme,
+  closedCopy,
+  showHero = true,
+  onBrandClick,
+}: Props) {
   const text = getCopy(language);
 
   return (
     <>
       <header className={`site-header${closedCopy ? " has-closed-status" : ""}`}>
         <div className="topbar">
-          <div className="brand-group">
-            <div className="brand-logo">
-              <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+          {onBrandClick ? (
+            <button type="button" className="brand-group brand-group-link" onClick={onBrandClick}>
+              <div className="brand-logo">
+                <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+              </div>
+              <div className="brand-copy">
+                <h1>{t(branding.businessName)}</h1>
+                <p>{t(branding.slogan)}</p>
+              </div>
+            </button>
+          ) : (
+            <div className="brand-group">
+              <div className="brand-logo">
+                <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+              </div>
+              <div className="brand-copy">
+                <h1>{t(branding.businessName)}</h1>
+                <p>{t(branding.slogan)}</p>
+              </div>
             </div>
-            <div className="brand-copy">
-              <h1>{t(branding.businessName)}</h1>
-              <p>{t(branding.slogan)}</p>
-            </div>
-          </div>
+          )}
           {closedCopy && <ClosedFloatingBadge closedCopy={closedCopy} language={language} />}
           <div className="header-actions">
             <button
@@ -47,18 +71,20 @@ export function Header({ branding, language, t, onToggleLanguage, theme, onToggl
           </div>
         </div>
       </header>
-      <section className="hero-band">
-        <div className="hero">
-          <div>
-            <span className="eyebrow">{text.eyebrow}</span>
-            <h2>{text.heroTitle}</h2>
-            <p>{text.heroText}</p>
+      {showHero && (
+        <section className="hero-band">
+          <div className="hero">
+            <div>
+              <span className="eyebrow">{text.eyebrow}</span>
+              <h2>{text.heroTitle}</h2>
+              <p>{text.heroText}</p>
+            </div>
+            <div className="hero-mark" aria-hidden="true">
+              <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
+            </div>
           </div>
-          <div className="hero-mark" aria-hidden="true">
-            <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </>
   );
 }

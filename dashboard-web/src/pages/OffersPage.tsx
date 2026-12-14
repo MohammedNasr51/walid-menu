@@ -775,7 +775,7 @@ export function OffersPage({ user }: { user?: User }) {
       )}
     </div>
 
-    {offersQuery.isLoading && <Skeleton />}
+    {offersQuery.isLoading && <Skeleton variant="offers" />}
     {offersQuery.isError && (
       <div className="page-error">
         تعذر تحميل العروض. <button onClick={() => offersQuery.refetch()}>إعادة المحاولة</button>
