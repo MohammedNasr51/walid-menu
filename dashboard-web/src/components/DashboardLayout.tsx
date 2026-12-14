@@ -175,7 +175,9 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const notificationsQuery = useQuery<NotificationSummary>({
     queryKey: ["dashboard-notifications"],
     queryFn: () => apiRequest("/dashboard/notifications"),
-    refetchInterval: 30_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
     enabled: canViewOrders || canViewFeedback,
   });
 

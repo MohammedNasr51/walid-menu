@@ -5,11 +5,14 @@ import {
   addProductToCart,
   buildOrderPayload,
   cartTotal,
+  clearCheckoutAttempt,
   getCheckoutAttempt,
+  isCustomerInfoComplete,
   readCart,
   reconcileCart,
   removeCartLine,
   updateOfferQuantity,
+  validateCustomerInfo,
   writeCart,
 } from "./cart";
 
@@ -39,6 +42,7 @@ describe("local cart", () => {
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => data[key] ?? null,
       setItem: (key: string, value: string) => { data[key] = value; },
+      removeItem: (key: string) => { delete data[key]; },
     });
   });
 
@@ -102,11 +106,14 @@ describe("local cart", () => {
     });
   });
 
-  it("reuses a checkout attempt for the same cart after closing and reopening", () => {
+  it("reuses a checkout attempt for the same cart after closing and reopening, and generates a fresh one after clearing", () => {
     const lines = [{ id: "a", productId: "p1", quantity: 1, choices: [], note: "" }];
     const first = getCheckoutAttempt(lines);
     expect(getCheckoutAttempt(lines)).toBe(first);
     expect(getCheckoutAttempt([{ ...lines[0], note: "بدون سكر" }])).not.toBe(first);
+    const beforeClear = getCheckoutAttempt(lines);
+    clearCheckoutAttempt();
+    expect(getCheckoutAttempt(lines)).not.toBe(beforeClear);
   });
 
   it("starts a new checkout attempt when the current menu price changes", () => {
@@ -229,5 +236,56 @@ describe("local cart", () => {
     expect(payload.items).toEqual([
       { productId: "standalone-offer-1", quantity: 2, choices: [], note: "", offerId: "standalone-offer-1" },
     ]);
+  });
+
+  it("requires name, valid phone, and delivery address (or name + phone for pickup)", () => {
+    const emptyDelivery = validateCustomerInfo({
+      orderType: "delivery",
+      name: "",
+      phone: "",
+      address: "",
+      branch: "",
+    }, "ar");
+    expect(emptyDelivery.valid).toBe(false);
+    expect(emptyDelivery.missingFields).toEqual(["name", "phone", "address"]);
+
+    const shortPhone = validateCustomerInfo({
+      orderType: "delivery",
+      name: "أحمد",
+      phone: "123",
+      address: "شارع الجيش",
+      branch: "",
+    }, "en");
+    expect(shortPhone.valid).toBe(false);
+    expect(shortPhone.missingFields).toEqual(["phone"]);
+    expect(shortPhone.errors.phone).toContain("valid phone");
+
+    // Supports Arabic-Indic numerals in phone input
+    const arabicDigitsDelivery = validateCustomerInfo({
+      orderType: "delivery",
+      name: "أحمد",
+      phone: "٠١٠١٢٣٤٥٦٧٨",
+      address: "شارع الجيش، المنصورة",
+      branch: "",
+    }, "ar");
+    expect(arabicDigitsDelivery.valid).toBe(true);
+    expect(isCustomerInfoComplete({
+      orderType: "delivery",
+      name: "أحمد",
+      phone: "٠١٠١٢٣٤٥٦٧٨",
+      address: "شارع الجيش، المنصورة",
+      branch: "",
+    })).toBe(true);
+
+    // Pickup does not require an address, only name and phone
+    const validPickup = validateCustomerInfo({
+      orderType: "pickup",
+      name: "Sara",
+      phone: "+20 100 123 4567",
+      address: "",
+      branch: "",
+    }, "en");
+    expect(validPickup.valid).toBe(true);
+    expect(validPickup.missingFields).toEqual([]);
   });
 });

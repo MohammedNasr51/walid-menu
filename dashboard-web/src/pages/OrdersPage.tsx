@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -57,6 +57,7 @@ const STATUS_META: Record<Order["status"], { label: string; tone: "amber" | "eme
 };
 
 const COLLAPSED_ITEM_LIMIT = 1;
+const ORDERS_PAGE_SIZE = 30;
 
 function formatExtraItemsLabel(count: number): string {
   if (count === 1) return "صنف إضافي واحد";
@@ -73,6 +74,12 @@ export function OrdersPage({ user }: { user?: User }) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<OrderSort>("newest");
+  const [visibleCount, setVisibleCount] = useState(ORDERS_PAGE_SIZE);
+  const deferredSearch = useDeferredValue(search);
+
+  useEffect(() => {
+    setVisibleCount(ORDERS_PAGE_SIZE);
+  }, [statusFilter, deferredSearch, sortBy]);
 
   const toggleOrderExpanded = (orderId: string) => {
     setExpandedOrders((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
@@ -81,7 +88,9 @@ export function OrdersPage({ user }: { user?: User }) {
   const query = useQuery<Order[]>({
     queryKey: ["orders"],
     queryFn: () => apiRequest("/dashboard/orders"),
-    refetchInterval: 30_000,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const status = useMutation({
@@ -118,7 +127,7 @@ export function OrdersPage({ user }: { user?: User }) {
   }, [allOrders]);
 
   const visibleOrders = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase();
+    const q = deferredSearch.trim().toLocaleLowerCase();
     const filtered = allOrders.filter((order) => {
       if (statusFilter !== "all" && order.status !== statusFilter) return false;
       if (!q) return true;
@@ -154,7 +163,9 @@ export function OrdersPage({ user }: { user?: User }) {
       }
     });
     return sorted;
-  }, [allOrders, statusFilter, search, sortBy]);
+  }, [allOrders, statusFilter, deferredSearch, sortBy]);
+  const pagedOrders = useMemo(() => visibleOrders.slice(0, visibleCount), [visibleOrders, visibleCount]);
+  const hasMoreOrders = visibleOrders.length > visibleCount;
 
   const hasActiveFilters = statusFilter !== "all" || Boolean(search.trim()) || sortBy !== "newest";
   const resetFilters = () => {
@@ -306,7 +317,7 @@ export function OrdersPage({ user }: { user?: User }) {
     )}
 
     <div className="order-list">
-      {visibleOrders.map((order) => {
+      {pagedOrders.map((order) => {
         const meta = STATUS_META[order.status] || STATUS_META.whatsapp_opened;
         const StatusIcon = meta.Icon;
         const isExpanded = Boolean(expandedOrders[order._id]);
@@ -443,6 +454,18 @@ export function OrdersPage({ user }: { user?: User }) {
         );
       })}
     </div>
+
+    {hasMoreOrders && (
+      <div className="table-load-more">
+        <button
+          type="button"
+          className="secondary small-button"
+          onClick={() => setVisibleCount((count) => count + ORDERS_PAGE_SIZE)}
+        >
+          عرض المزيد من الطلبات ({pagedOrders.length} من {visibleOrders.length})
+        </button>
+      </div>
+    )}
 
     {cancelOrder && <ConfirmDialog
       title="إلغاء الطلب"

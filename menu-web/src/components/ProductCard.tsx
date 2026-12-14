@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import {
   LuArrowUpLeft as ArrowUpLeft,
   LuArrowUpRight as ArrowUpRight,
@@ -22,12 +22,12 @@ type Props = {
   showImage?: boolean;
   showSmartBadges?: boolean;
   isFavorite?: boolean;
-  onToggleFavorite?: () => void;
+  onToggleFavorite?: (productId: string) => void;
   cartQuantity?: number;
-  onQuickAdd?: () => void;
-  onQuickChangeQty?: (nextQty: number) => void;
+  onQuickAdd?: (product: Product) => void;
+  onQuickChangeQty?: (nextQty: number, product: Product) => void;
   index?: number;
-  onOpen: () => void;
+  onOpen: (product: Product) => void;
 };
 
 const SMART_BADGE_META: Record<SmartBadgeKey, { ar: string; en: string; className: string }> = {
@@ -35,6 +35,28 @@ const SMART_BADGE_META: Record<SmartBadgeKey, { ar: string; en: string; classNam
   most_viewed: { ar: "الأكثر مشاهدة", en: "Most viewed", className: "smart-badge smart-badge-viewed" },
   new: { ar: "جديد", en: "New", className: "smart-badge smart-badge-new" },
 };
+
+const cardObserverCallbacks = new WeakMap<Element, () => void>();
+let sharedCardObserver: IntersectionObserver | null = null;
+
+function getSharedCardObserver(): IntersectionObserver | null {
+  if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return null;
+  if (!sharedCardObserver) {
+    sharedCardObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const notify = cardObserverCallbacks.get(entry.target);
+          cardObserverCallbacks.delete(entry.target);
+          sharedCardObserver?.unobserve(entry.target);
+          notify?.();
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" },
+    );
+  }
+  return sharedCardObserver;
+}
 
 function shouldAnimateOnScroll(): boolean {
   if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return false;
@@ -44,7 +66,7 @@ function shouldAnimateOnScroll(): boolean {
   return true;
 }
 
-export function ProductCard({
+export const ProductCard = memo(function ProductCard({
   product,
   language,
   t,
@@ -76,18 +98,14 @@ export function ProductCard({
   useEffect(() => {
     if (inView || !shouldAnimateOnScroll()) return;
     const node = cardRef.current;
-    if (!node) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setInView(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -44px 0px" },
-    );
+    const observer = getSharedCardObserver();
+    if (!node || !observer) return;
+    cardObserverCallbacks.set(node, () => setInView(true));
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      cardObserverCallbacks.delete(node);
+      observer.unobserve(node);
+    };
   }, [inView]);
 
   const hasDiscount = Boolean(discount && discount.type !== "none" && discount.value > 0);
@@ -105,7 +123,7 @@ export function ProductCard({
       title={isFavorite ? (ar ? "في المفضلة" : "In favorites") : (ar ? "أضف للمفضلة" : "Add to favorites")}
       onClick={(event) => {
         event.stopPropagation();
-        onToggleFavorite();
+        onToggleFavorite(product._id);
       }}
     >
       <Heart aria-hidden="true" />
@@ -119,11 +137,11 @@ export function ProductCard({
       tabIndex={0}
       className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
       style={{ "--item-index": index % 6 } as React.CSSProperties}
-      onClick={onOpen}
+      onClick={() => onOpen(product)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onOpen();
+          onOpen(product);
         }
       }}
     >
@@ -190,7 +208,7 @@ export function ProductCard({
                 aria-label={ar ? "تقليل الكمية" : "Decrease quantity"}
                 onClick={() => {
                   const next = round2(cartQuantity - step);
-                  onQuickChangeQty(next > 0 ? next : 0);
+                  onQuickChangeQty(next > 0 ? next : 0, product);
                 }}
               >
                 <Minus aria-hidden="true" />
@@ -199,7 +217,7 @@ export function ProductCard({
               <button
                 type="button"
                 aria-label={ar ? "زيادة الكمية" : "Increase quantity"}
-                onClick={() => onQuickChangeQty(Math.min(1000, round2(cartQuantity + step)))}
+                onClick={() => onQuickChangeQty(Math.min(1000, round2(cartQuantity + step)), product)}
               >
                 <Plus aria-hidden="true" />
               </button>
@@ -211,7 +229,7 @@ export function ProductCard({
               aria-label={ar ? `إضافة ${t(product.name)} إلى السلة` : `Add ${t(product.name)} to cart`}
               onClick={(event) => {
                 event.stopPropagation();
-                onQuickAdd?.();
+                onQuickAdd?.(product);
               }}
             >
               <Plus aria-hidden="true" />
@@ -224,4 +242,4 @@ export function ProductCard({
       </div>
     </article>
   );
-}
+});

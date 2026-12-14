@@ -52,12 +52,24 @@ test("customer can add a product, save an order, and reach the WhatsApp handoff"
   await page.goto(`${menuOrigin}/waleed-eltantawy`);
   await page.getByRole("button", { name: "إضافة كنافة اختبار إلى السلة", exact: true }).click();
   await page.getByRole("button", { name: /السلة: 1 أصناف/ }).click();
+  await page.getByLabel("الاسم").fill("أحمد علي");
+  await page.getByLabel("رقم الهاتف").fill("01012345678");
+  await page.getByLabel("العنوان بالتفصيل").fill("شارع الجمهورية، المنصورة");
   await page.getByRole("button", { name: "اطلب عبر واتساب" }).click();
 
   await expect.poll(() => savedOrder).not.toBeNull();
   expect(savedOrder?.items).toEqual([{ productId, quantity: 1, choices: [], note: "" }]);
+  expect(savedOrder?.customer).toEqual({
+    orderType: "delivery",
+    name: "أحمد علي",
+    phone: "01012345678",
+    address: "شارع الجمهورية، المنصورة",
+    branch: "",
+  });
   expect(savedOrder?.attemptId).toEqual(expect.any(String));
   await expect(page).toHaveURL(/^https:\/\/wa\.me\//);
+  await page.goto(`${menuOrigin}/waleed-eltantawy`);
+  await expect(page.getByRole("button", { name: /السلة: 0 أصناف/ })).toBeVisible();
 });
 
 test("dashboard login uses its own origin and keeps the session after reload", async ({ page }) => {

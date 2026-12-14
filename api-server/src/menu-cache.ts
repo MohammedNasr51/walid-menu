@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import mongoose from "mongoose";
 import { MenuPublication } from "./models.ts";
 
@@ -7,6 +8,7 @@ const MAX_MENU_CACHE_ENTRIES = 200;
 type MenuCacheEntry = {
   versionKey: string;
   serialized: string;
+  gzipped: Buffer;
   etag: string;
   cachedAt: number;
 };
@@ -29,7 +31,7 @@ export function getCachedMenu(
   tenantId: string,
   versionKey: string | null,
   now = Date.now(),
-): { serialized: string; etag: string } | null {
+): { serialized: string; gzipped: Buffer; etag: string } | null {
   if (!versionKey) return null;
   const entry = menuCache.get(tenantId);
   if (!entry) return null;
@@ -37,7 +39,7 @@ export function getCachedMenu(
     menuCache.delete(tenantId);
     return null;
   }
-  return { serialized: entry.serialized, etag: entry.etag };
+  return { serialized: entry.serialized, gzipped: entry.gzipped, etag: entry.etag };
 }
 
 export function setCachedMenu(
@@ -46,13 +48,15 @@ export function setCachedMenu(
   serialized: string,
   etag: string,
   now = Date.now(),
+  gzipped?: Buffer,
 ): void {
   if (!versionKey) return;
   if (!menuCache.has(tenantId) && menuCache.size >= MAX_MENU_CACHE_ENTRIES) {
     const oldestKey = menuCache.keys().next().value;
     if (oldestKey !== undefined) menuCache.delete(oldestKey);
   }
-  menuCache.set(tenantId, { versionKey, serialized, etag, cachedAt: now });
+  const compressed = gzipped ?? gzipSync(Buffer.from(serialized, "utf8"), { level: 6 });
+  menuCache.set(tenantId, { versionKey, serialized, gzipped: compressed, etag, cachedAt: now });
 }
 
 export function invalidateMenuCache(tenantId: unknown): void {

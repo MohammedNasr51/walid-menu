@@ -68,6 +68,60 @@ export function writeCustomerInfo(info: CustomerCheckoutInfo): void {
   }
 }
 
+export type CustomerInfoField = "name" | "phone" | "address";
+
+export type CustomerValidationResult = {
+  valid: boolean;
+  missingFields: CustomerInfoField[];
+  errors: Partial<Record<CustomerInfoField, string>>;
+};
+
+function extractPhoneDigits(value: string): string {
+  return value
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, "");
+}
+
+export function validateCustomerInfo(
+  customer: CustomerCheckoutInfo,
+  language: Language = "ar",
+): CustomerValidationResult {
+  const ar = language === "ar";
+  const errors: Partial<Record<CustomerInfoField, string>> = {};
+  const missingFields: CustomerInfoField[] = [];
+
+  if (!customer.name.trim()) {
+    missingFields.push("name");
+    errors.name = ar ? "يرجى إدخال الاسم" : "Please enter your name";
+  }
+
+  const trimmedPhone = customer.phone.trim();
+  const phoneDigits = extractPhoneDigits(trimmedPhone);
+  if (!trimmedPhone) {
+    missingFields.push("phone");
+    errors.phone = ar ? "يرجى إدخال رقم الهاتف" : "Please enter your phone number";
+  } else if (phoneDigits.length < 7) {
+    missingFields.push("phone");
+    errors.phone = ar ? "يرجى إدخال رقم هاتف صحيح" : "Please enter a valid phone number";
+  }
+
+  if (customer.orderType === "delivery" && !customer.address.trim()) {
+    missingFields.push("address");
+    errors.address = ar ? "يرجى إدخال عنوان التوصيل بالتفصيل" : "Please enter your delivery address";
+  }
+
+  return {
+    valid: missingFields.length === 0,
+    missingFields,
+    errors,
+  };
+}
+
+export function isCustomerInfoComplete(customer: CustomerCheckoutInfo): boolean {
+  return validateCustomerInfo(customer).valid;
+}
+
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 function isValidChoiceList(choices: unknown): choices is CartChoice[] {
@@ -471,4 +525,12 @@ export function getCheckoutAttempt(
   const id = crypto.randomUUID();
   localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ signature, id }));
   return id;
+}
+
+export function clearCheckoutAttempt(): void {
+  try {
+    localStorage.removeItem(ATTEMPT_KEY);
+  } catch {
+    /* Ignore storage errors. */
+  }
 }

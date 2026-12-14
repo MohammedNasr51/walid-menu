@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import {
@@ -81,10 +81,18 @@ function readMenuCache(slug: string): { data: MenuData; savedAt: number } | unde
 }
 
 function writeMenuCache(slug: string, data: MenuData): void {
-  try {
-    localStorage.setItem(`${MENU_CACHE_PREFIX}${slug}`, JSON.stringify({ data, savedAt: Date.now() }));
-  } catch {
-    /* Ignore storage quota errors. */
+  const persist = () => {
+    try {
+      localStorage.setItem(`${MENU_CACHE_PREFIX}${slug}`, JSON.stringify({ data, savedAt: Date.now() }));
+    } catch {
+      /* Ignore storage quota errors. */
+    }
+  };
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+    (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback(persist, { timeout: 1500 });
+  } else {
+    setTimeout(persist, 0);
   }
 }
 
@@ -131,7 +139,8 @@ export function App() {
   const [cartMounted, setCartMounted] = useState(() => parseMenuRoute().view === "cart");
   const [cartOpen, setCartOpen] = useState(() => parseMenuRoute().view === "cart");
   const [offerError, setOfferError] = useState("");
-  const [clockTick, setClockTick] = useState(() => Date.now());
+  const [workingHoursTick, setWorkingHoursTick] = useState(0);
+  const deferredSearch = useDeferredValue(search);
   const menuViewRecorded = useRef(false);
   const inAppDepthRef = useRef(0);
   const pwaMountedAtRef = useRef<number>(Date.now());
@@ -144,7 +153,15 @@ export function App() {
     placeholderData: cachedMenu?.data,
   });
   const text = getCopy(language);
-  const t = (value: Parameters<typeof localize>[0]) => localize(value, language);
+  const t = useCallback((value: Parameters<typeof localize>[0]) => localize(value, language), [language]);
+  const tenantPrefixRef = useRef(route.tenantPrefix);
+  tenantPrefixRef.current = route.tenantPrefix;
+  const productsRef = useRef<Product[]>([]);
+  productsRef.current = menuQuery.data?.products ?? [];
+  const languageRef = useRef<Language>(language);
+  languageRef.current = language;
+  const routeViewRef = useRef(route.view);
+  routeViewRef.current = route.view;
 
   const selectedProduct = useMemo(() => {
     if (route.view !== "product" || !menuQuery.data) return null;
@@ -238,12 +255,28 @@ export function App() {
     }
   }, [menuQuery.data, language]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockTick(Date.now()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const workingHoursConfig = menuQuery.data?.tenant.workingHours;
+  const workingHoursStatus = useMemo(
+    () => evaluateWorkingHours(workingHoursConfig, new Date()),
+    [workingHoursConfig, workingHoursTick],
+  );
+  const workingHoursSigRef = useRef("");
+  workingHoursSigRef.current = `${workingHoursStatus.enabled}|${workingHoursStatus.isOpen}|${workingHoursStatus.opensToday}|${workingHoursStatus.opensTomorrow}|${workingHoursStatus.nextOpenDay}|${workingHoursStatus.openTime}|${workingHoursStatus.closeTime}`;
 
-  const pushRoute = (nextRoute: MenuRoute, nextPath: string) => {
+  useEffect(() => {
+    if (!workingHoursConfig?.enabled) return;
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const next = evaluateWorkingHours(workingHoursConfig, new Date());
+      const nextSig = `${next.enabled}|${next.isOpen}|${next.opensToday}|${next.opensTomorrow}|${next.nextOpenDay}|${next.openTime}|${next.closeTime}`;
+      if (nextSig !== workingHoursSigRef.current) {
+        setWorkingHoursTick((tick) => tick + 1);
+      }
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [workingHoursConfig]);
+
+  const pushRoute = useCallback((nextRoute: MenuRoute, nextPath: string) => {
     try {
       if (window.location.pathname !== nextPath || window.location.search) {
         window.history.pushState({ menuRoute: nextRoute.view }, "", nextPath);
@@ -253,69 +286,73 @@ export function App() {
       /* Ignore history errors in restricted environments. */
     }
     setRoute(nextRoute);
-  };
+  }, []);
 
-  const navigateToMenu = () => {
-    if (route.view === "menu") return;
-    pushRoute({ view: "menu", tenantPrefix: route.tenantPrefix }, buildMenuPath(route.tenantPrefix));
-  };
+  const navigateToMenu = useCallback(() => {
+    if (routeViewRef.current === "menu") return;
+    const prefix = tenantPrefixRef.current;
+    pushRoute({ view: "menu", tenantPrefix: prefix }, buildMenuPath(prefix));
+  }, [pushRoute]);
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     if (inAppDepthRef.current > 0) {
       window.history.back();
       return;
     }
     navigateToMenu();
-  };
+  }, [navigateToMenu]);
 
-  const openCart = () => {
+  const openCart = useCallback(() => {
     toast.dismiss("cart-action");
-    if (route.view === "cart") return;
-    pushRoute({ view: "cart", tenantPrefix: route.tenantPrefix }, buildCartPath(route.tenantPrefix));
-  };
+    if (routeViewRef.current === "cart") return;
+    const prefix = tenantPrefixRef.current;
+    pushRoute({ view: "cart", tenantPrefix: prefix }, buildCartPath(prefix));
+  }, [pushRoute]);
 
-  const openProduct = (product: Product) => {
-    const productSlug = getProductSlug(product, menuQuery.data?.products ?? []);
+  const openProduct = useCallback((product: Product) => {
+    const productSlug = getProductSlug(product, productsRef.current);
+    const prefix = tenantPrefixRef.current;
     pushRoute(
-      { view: "product", productParam: productSlug, tenantPrefix: route.tenantPrefix },
-      buildProductPath(productSlug, route.tenantPrefix),
+      { view: "product", productParam: productSlug, tenantPrefix: prefix },
+      buildProductPath(productSlug, prefix),
     );
-    void recordMenuEvent("product_view", language, product._id);
-  };
+    void recordMenuEvent("product_view", languageRef.current, product._id);
+  }, [pushRoute]);
 
-  const toggleFavorite = (productId: string) => {
+  const toggleFavorite = useCallback((productId: string) => {
     setFavoriteIds((current) =>
       current.includes(productId)
         ? current.filter((id) => id !== productId)
         : [productId, ...current],
     );
-  };
+  }, []);
 
-  const addToCart = (line: CartLine) => {
+  const addToCart = useCallback((line: CartLine) => {
+    const curLang = languageRef.current;
     try {
       setCart((current) => addProductToCart(current, line));
-      void recordMenuEvent("add_to_cart", language, line.productId);
-      const itemTitle = t(line.productName) || (language === "ar" ? "الصنف" : "Item");
+      void recordMenuEvent("add_to_cart", curLang, line.productId);
+      const itemTitle = localize(line.productName, curLang) || (curLang === "ar" ? "الصنف" : "Item");
       toast.success(
-        language === "ar"
+        curLang === "ar"
           ? `تمت إضافة ${itemTitle} إلى السلة`
           : `Added ${itemTitle} to your cart`,
         {
           id: "cart-action",
           action: {
-            label: language === "ar" ? "عرض السلة" : "View cart",
+            label: curLang === "ar" ? "عرض السلة" : "View cart",
             onClick: openCart,
           },
         },
       );
     } catch {
-      const msg = language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل الإضافة." : "Your cart is full. Remove some items before adding more.";
+      const msg = curLang === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل الإضافة." : "Your cart is full. Remove some items before adding more.";
       setOfferError(msg);
       toast.error(msg);
     }
-  };
+  }, [openCart]);
 
-  const quickAddProduct = (product: Product) => {
+  const quickAddProduct = useCallback((product: Product) => {
     addToCart({
       id: crypto.randomUUID(),
       productId: product._id,
@@ -324,9 +361,9 @@ export function App() {
       choices: [],
       note: "",
     });
-  };
+  }, [addToCart]);
 
-  const quickChangeProductQty = (product: Product, nextQty: number) => {
+  const quickChangeProductQty = useCallback((nextQty: number, product: Product) => {
     setCart((current) => {
       const target = current.find(
         (line) =>
@@ -340,7 +377,7 @@ export function App() {
       if (nextQty <= 0) return removeCartLine(current, target.id);
       return current.map((line) => (line.id === target.id ? { ...line, quantity: nextQty } : line));
     });
-  };
+  }, []);
 
   const chooseOffer = (offer: Offer) => {
     try {
@@ -361,7 +398,11 @@ export function App() {
     }
   };
 
-  const selectedCategory = menuQuery.data?.categories.find((category) => category._id === selectedCategoryId);
+  const categoriesById = useMemo(
+    () => new Map((menuQuery.data?.categories ?? []).map((category) => [category._id, category])),
+    [menuQuery.data],
+  );
+  const selectedCategory = categoriesById.get(selectedCategoryId);
 
   useEffect(() => {
     if (!menuQuery.data) return;
@@ -403,7 +444,7 @@ export function App() {
   );
   const visibleProducts = useMemo(
     () =>
-      filterProducts(menuQuery.data?.products ?? [], selectedCategoryId, search, {
+      filterProducts(menuQuery.data?.products ?? [], selectedCategoryId, deferredSearch, {
         availableOnly,
         discountedOnly,
         featuredOnly,
@@ -414,7 +455,18 @@ export function App() {
         sortBy,
         language,
       }),
-    [menuQuery.data, search, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, favoritesOnly, favoriteSet, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
+    [menuQuery.data, deferredSearch, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, favoritesOnly, favoriteSet, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
+  );
+  const branding = menuQuery.data?.branding;
+  const themeStyles = useMemo(
+    () => ({
+      "--brand": branding?.primaryColor || "#186462",
+      "--gold": branding?.secondaryColor || "#cd914d",
+      "--cream": branding?.backgroundColor || "#f7f3ec",
+      "--font-ar": branding?.arabicFont || "Cairo",
+      "--font-en": branding?.englishFont || "Inter",
+    } as React.CSSProperties),
+    [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor, branding?.arabicFont, branding?.englishFont],
   );
   const resetMenuFilters = () => {
     setAvailableOnly(false);
@@ -451,15 +503,7 @@ export function App() {
   );
 
   const data = menuQuery.data;
-  const workingHoursStatus = evaluateWorkingHours(data.tenant.workingHours, new Date(clockTick));
   const closedCopy = !workingHoursStatus.isOpen ? getClosedCopy(workingHoursStatus, language) : null;
-  const themeStyles = {
-    "--brand": data.branding.primaryColor,
-    "--gold": data.branding.secondaryColor,
-    "--cream": data.branding.backgroundColor,
-    "--font-ar": data.branding.arabicFont || "Cairo",
-    "--font-en": data.branding.englishFont || "Inter",
-  } as React.CSSProperties;
 
   const chooseCategory = (id: string) => {
     setSelectedCategoryId(id);
@@ -624,22 +668,22 @@ export function App() {
               </label>
             </div>
             {visibleProducts.length ? (
-              <div className="product-grid" key={searching ? "search" : favoritesOnly ? "favorites" : selectedCategoryId}>{visibleProducts.map((product, index) => (
+              <div className="product-grid">{visibleProducts.map((product, index) => (
                 <ProductCard
                   key={product._id}
                   product={product}
                   index={index}
                   language={language}
                   t={t}
-                  categoryName={searching || favoritesOnly ? data.categories.find((category) => category._id === product.categoryId)?.name : undefined}
+                  categoryName={searching || favoritesOnly ? categoriesById.get(product.categoryId)?.name : undefined}
                   showImage={data.branding.showProductImages}
                   showSmartBadges={showSmartBadges}
                   isFavorite={favoriteSet.has(product._id)}
-                  onToggleFavorite={() => toggleFavorite(product._id)}
+                  onToggleFavorite={toggleFavorite}
                   cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
-                  onQuickAdd={() => quickAddProduct(product)}
-                  onQuickChangeQty={(nextQty) => quickChangeProductQty(product, nextQty)}
-                  onOpen={() => openProduct(product)}
+                  onQuickAdd={quickAddProduct}
+                  onQuickChangeQty={quickChangeProductQty}
+                  onOpen={openProduct}
                 />
               ))}</div>
             ) : (

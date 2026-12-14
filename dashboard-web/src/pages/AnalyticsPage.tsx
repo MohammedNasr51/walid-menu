@@ -291,10 +291,10 @@ export function AnalyticsPage() {
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }} />
-                <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#anViewsGrad)" />
-                <Area type="monotone" dataKey="productViews" name="عرض المنتجات" stroke="#7f47be" strokeWidth={2.2} fill="url(#anProdGrad)" />
-                <Area type="monotone" dataKey="addToCart" name="إضافات السلة" stroke="#cd914d" strokeWidth={2.2} fill="none" />
-                <Area type="monotone" dataKey="checkoutClicks" name="نقرات زر الطلب" stroke="#186462" strokeWidth={2.2} fill="none" />
+                <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#anViewsGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="productViews" name="عرض المنتجات" stroke="#7f47be" strokeWidth={2.2} fill="url(#anProdGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="addToCart" name="إضافات السلة" stroke="#cd914d" strokeWidth={2.2} fill="none" isAnimationActive={false} />
+                <Area type="monotone" dataKey="checkoutClicks" name="نقرات زر الطلب" stroke="#186462" strokeWidth={2.2} fill="none" isAnimationActive={false} />
               </AreaChart>
             </ChartHost>
           )}

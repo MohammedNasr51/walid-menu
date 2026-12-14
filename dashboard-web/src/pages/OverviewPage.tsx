@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { IconType } from "react-icons";
 import {
@@ -94,7 +94,7 @@ export function OverviewPage({
     queryKey: ["overview"],
     queryFn: () => apiRequest("/dashboard/overview"),
   });
-  const activityRange = getOverviewRange(activityPeriod);
+  const activityRange = useMemo(() => getOverviewRange(activityPeriod), [activityPeriod]);
   const activityQuery = useQuery<AnalyticsData>({
     queryKey: activityPeriod === "7d" ? ["overview-analytics-7d"] : ["overview-analytics", activityPeriod, activityRange.from, activityRange.to],
     queryFn: () => apiRequest(`/dashboard/analytics?${new URLSearchParams(activityRange).toString()}`),
@@ -103,19 +103,20 @@ export function OverviewPage({
   const overviewLoading = query.isLoading || !query.data;
   const data = query.data;
 
-  const availableCount = data ? Math.max(0, data.products - data.unavailable) : 0;
-  const discountedAvailable = data ? Math.min(availableCount, data.discounts) : 0;
-  const regularAvailable = Math.max(0, availableCount - discountedAvailable);
-  const catalogBreakdown = [
-    { key: "regular", name: "متوفر", value: regularAvailable, color: "#186462" },
-    { key: "discount", name: "عليه خصم", value: discountedAvailable, color: "#cd914d" },
-    { key: "unavailable", name: "غير متوفر", value: data?.unavailable ?? 0, color: "#c93b44" },
-  ];
-  const activeSlices = catalogBreakdown.filter((item) => item.value > 0);
-  const aggregatedActivity = aggregateSeries(
-    activityQuery.data?.dailySeries ?? [],
-    activityRange.from,
-    activityRange.to,
+  const catalogBreakdown = useMemo(() => {
+    const availableCount = data ? Math.max(0, data.products - data.unavailable) : 0;
+    const discountedAvailable = data ? Math.min(availableCount, data.discounts) : 0;
+    const regularAvailable = Math.max(0, availableCount - discountedAvailable);
+    return [
+      { key: "regular", name: "متوفر", value: regularAvailable, color: "#186462" },
+      { key: "discount", name: "عليه خصم", value: discountedAvailable, color: "#cd914d" },
+      { key: "unavailable", name: "غير متوفر", value: data?.unavailable ?? 0, color: "#c93b44" },
+    ];
+  }, [data]);
+  const activeSlices = useMemo(() => catalogBreakdown.filter((item) => item.value > 0), [catalogBreakdown]);
+  const aggregatedActivity = useMemo(
+    () => aggregateSeries(activityQuery.data?.dailySeries ?? [], activityRange.from, activityRange.to),
+    [activityQuery.data?.dailySeries, activityRange.from, activityRange.to],
   );
   const activitySeries = aggregatedActivity.points;
 
@@ -247,9 +248,9 @@ export function OverviewPage({
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
                 />
-                <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#ovViewsGrad)" />
-                <Area type="monotone" dataKey="addToCart" name="إضافات السلة" stroke="#cd914d" strokeWidth={2.2} fill="url(#ovCartGrad)" />
-                <Area type="monotone" dataKey="checkoutClicks" name="نقرات الطلب" stroke="#186462" strokeWidth={2} fill="none" />
+                <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#ovViewsGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="addToCart" name="إضافات السلة" stroke="#cd914d" strokeWidth={2.2} fill="url(#ovCartGrad)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="checkoutClicks" name="نقرات الطلب" stroke="#186462" strokeWidth={2} fill="none" isAnimationActive={false} />
               </AreaChart>
             </ChartHost>
           )}
@@ -287,6 +288,7 @@ export function OverviewPage({
                       outerRadius={82}
                       paddingAngle={3}
                       cornerRadius={7}
+                      isAnimationActive={false}
                     >
                       {activeSlices.map((entry) => (
                         <Cell key={entry.key} fill={entry.color} stroke="none" />

@@ -73,8 +73,20 @@ describe("ProductModal extras trigger", () => {
     expect(html).toContain("modal-total-breakdown");
   });
 
-  it("supports rendering as a dedicated full-page route with back navigation", () => {
-    const html = renderToStaticMarkup(
+  it("renders a top horizontal drag handle bar in modal mode and omits it in full-page mode", () => {
+    const modalHtml = renderToStaticMarkup(
+      <ProductModal
+        product={productWithExtras}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onClose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    expect(modalHtml).toContain("modal-drag-handle");
+    expect(modalHtml).toContain("modal-drag-pill");
+
+    const pageHtml = renderToStaticMarkup(
       <ProductModal
         asPage
         product={productWithExtras}
@@ -84,8 +96,9 @@ describe("ProductModal extras trigger", () => {
         onAdd={() => {}}
       />,
     );
-    expect(html).toContain("product-page");
-    expect(html).toContain("subpage-back-btn");
-    expect(html).not.toContain('class="overlay"');
+    expect(pageHtml).toContain("product-page");
+    expect(pageHtml).toContain("subpage-back-btn");
+    expect(pageHtml).not.toContain('class="overlay"');
+    expect(pageHtml).not.toContain("modal-drag-handle");
   });
 });

@@ -73,14 +73,26 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
   const tenantId = request.user!.tenantId;
 
   const [buckets, orders] = await Promise.all([
-    AnalyticsBucket.find({
-      tenantId,
-      bucketDate: { $gte: from, $lte: to },
-    }).lean(),
-    Order.find({
-      tenantId,
-      createdAt: { $gte: fromDate, $lte: toDate },
-    }).lean(),
+    AnalyticsBucket.find(
+      {
+        tenantId,
+        bucketDate: { $gte: from, $lte: to },
+      },
+      { bucketDate: 1, type: 1, productId: 1, count: 1 },
+    ).lean(),
+    Order.find(
+      {
+        tenantId,
+        createdAt: { $gte: fromDate, $lte: toDate },
+      },
+      {
+        status: 1,
+        "items.productId": 1,
+        "items.name": 1,
+        "items.salesUnit": 1,
+        "items.quantity": 1,
+      },
+    ).lean(),
   ]);
 
   let menuViews = 0;
@@ -186,10 +198,13 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
   const interestProductIds = Array.from(interestMap.keys());
   const interestProductsById = new Map<string, Record<string, any>>();
   if (interestProductIds.length > 0) {
-    const tenantProducts = await Product.find({
-      _id: { $in: interestProductIds },
-      tenantId,
-    }).lean();
+    const tenantProducts = await Product.find(
+      {
+        _id: { $in: interestProductIds },
+        tenantId,
+      },
+      { name: 1 },
+    ).lean();
     for (const product of tenantProducts) {
       interestProductsById.set(String(product._id), product);
     }

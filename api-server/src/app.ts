@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -41,6 +42,27 @@ app.use(
 );
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
+app.use((request, response, next) => {
+  const acceptEncoding = request.headers["accept-encoding"];
+  if (typeof acceptEncoding !== "string" || !/\bgzip\b/i.test(acceptEncoding)) {
+    return next();
+  }
+  const originalJson = response.json.bind(response);
+  response.json = ((body: unknown) => {
+    if (response.getHeader("Content-Encoding")) {
+      return originalJson(body);
+    }
+    const serialized = JSON.stringify(body);
+    if (typeof serialized !== "string" || serialized.length < 1024) {
+      return originalJson(body);
+    }
+    response.vary("Accept-Encoding");
+    response.setHeader("Content-Encoding", "gzip");
+    response.setHeader("Content-Type", "application/json; charset=utf-8");
+    return response.send(gzipSync(Buffer.from(serialized, "utf8"), { level: 6 }));
+  }) as typeof response.json;
+  next();
+});
 
 app.get("/api/health", (_request, response) => response.json({ ok: true }));
 app.use("/api/auth", authRouter);

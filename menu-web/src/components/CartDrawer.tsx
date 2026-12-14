@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
@@ -19,7 +19,9 @@ import {
   buildOrderPayload,
   cartLinePrice,
   cartTotal,
+  clearCheckoutAttempt,
   getCheckoutAttempt,
+  isCustomerInfoComplete,
   isPackedOfferLine,
   lineUnitPrice,
   maxOfferQuantity,
@@ -27,9 +29,12 @@ import {
   reconcileCart,
   removeCartLine,
   updateOfferQuantity,
+  validateCustomerInfo,
+  writeCart,
   writeCustomerInfo,
   type CartLine,
   type CustomerCheckoutInfo,
+  type CustomerInfoField,
 } from "../cart";
 import type { Language, Offer, Product, Translate } from "../types";
 import { formatMoney, getTenantSlug } from "../utils";
@@ -48,21 +53,32 @@ type Props = {
 export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [customerOpen, setCustomerOpen] = useState(false);
-  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
+  const [customerOpen, setCustomerOpen] = useState(() => !isCustomerInfoComplete(customer));
+  const [customerSubmitted, setCustomerSubmitted] = useState(false);
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<CustomerInfoField, boolean>>>({});
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const addressInputRef = useRef<HTMLInputElement>(null);
   const ar = language === "ar";
   const isClosed = Boolean(workingHoursStatus && !workingHoursStatus.isOpen);
   const closedCopy = isClosed && workingHoursStatus ? getClosedCopy(workingHoursStatus, language) : null;
   const change = (next: CartLine[]) => { onChange(next); setError(""); };
   const updateCustomer = (patch: Partial<CustomerCheckoutInfo>) => {
+    setError("");
     setCustomer((cur) => {
       const next = { ...cur, ...patch };
       writeCustomerInfo(next);
       return next;
     });
   };
-  const hasCustomerInfo = Boolean(customer.name.trim() || customer.phone.trim() || customer.address.trim() || customer.orderType === "pickup");
+  const markFieldTouched = (field: CustomerInfoField) => {
+    setTouchedFields((cur) => (cur[field] ? cur : { ...cur, [field]: true }));
+  };
+  const customerValidation = validateCustomerInfo(customer, language);
+  const showFieldError = (field: CustomerInfoField) =>
+    Boolean((customerSubmitted || touchedFields[field]) && customerValidation.errors[field]);
   const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
   const validLineIds = new Set(validLines.map((line) => line.id));
 
@@ -85,6 +101,24 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
 
   async function checkout() {
     if (pending || isClosed || !whatsapp || !validLines.length || issues.length) return;
+    if (!customerValidation.valid) {
+      setCustomerSubmitted(true);
+      setCustomerOpen(true);
+      const message = ar
+        ? "يرجى استكمال بيانات التوصيل / الاستلام المطلوبة قبل إتمام الطلب."
+        : "Please complete your required delivery/pickup details before ordering.";
+      setError(message);
+      toast.error(message);
+      const firstMissing = customerValidation.missingFields[0];
+      if (typeof window !== "undefined") {
+        window.requestAnimationFrame(() => {
+          if (firstMissing === "name") nameInputRef.current?.focus();
+          else if (firstMissing === "phone") phoneInputRef.current?.focus();
+          else if (firstMissing === "address") addressInputRef.current?.focus();
+        });
+      }
+      return;
+    }
     onCheckoutClick?.();
     setPending(true);
     setError("");
@@ -95,6 +129,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
       });
       const result = await response.json() as { message?: string; whatsappUrl?: string };
       if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
+      writeCart([]);
+      clearCheckoutAttempt();
+      onChange([]);
       window.location.assign(result.whatsappUrl);
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : (ar ? "تعذر إرسال الطلب" : "Could not submit order");
@@ -277,7 +314,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const summaryBlock = (
     <div className={asPage ? "cart-foot cart-page-summary" : "cart-foot"}><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
         {!isClosed && validLines.length > 0 && (
-          <div className={`cart-customer-box${customerOpen ? " open" : ""}`}>
+          <div className={`cart-customer-box${customerOpen ? " open" : ""}${customerSubmitted && !customerValidation.valid ? " has-error" : ""}`}>
             <button
               type="button"
               className="cart-customer-toggle"
@@ -286,10 +323,14 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             >
               <span className="cart-customer-toggle-label">
                 <MapPin aria-hidden="true" />
-                <span>{ar ? "بيانات التوصيل / الاستلام (اختياري)" : "Delivery / Pickup details (optional)"}</span>
+                <span>{ar ? "بيانات التوصيل / الاستلام" : "Delivery / Pickup details"}</span>
               </span>
               <span className="cart-customer-toggle-meta">
-                {hasCustomerInfo && <i className="cart-customer-dot" aria-hidden="true" />}
+                <span className={`cart-customer-status ${customerValidation.valid ? "complete" : "required"}`}>
+                  {customerValidation.valid
+                    ? (ar ? "مكتمل" : "Complete")
+                    : (ar ? "مطلوب" : "Required")}
+                </span>
                 <ChevronDown className="cart-customer-chevron" aria-hidden="true" />
               </span>
             </button>
@@ -321,34 +362,67 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                     </button>
                   </div>
                   <div className="cart-customer-grid">
-                    <input
-                      type="text"
-                      maxLength={100}
-                      value={customer.name}
-                      onChange={(event) => updateCustomer({ name: event.target.value })}
-                      placeholder={ar ? "الاسم" : "Your name"}
-                      aria-label={ar ? "الاسم" : "Your name"}
-                    />
-                    <input
-                      type="tel"
-                      inputMode="tel"
-                      dir="ltr"
-                      maxLength={30}
-                      value={customer.phone}
-                      onChange={(event) => updateCustomer({ phone: event.target.value })}
-                      placeholder={ar ? "رقم الهاتف" : "Phone number"}
-                      aria-label={ar ? "رقم الهاتف" : "Phone number"}
-                    />
+                    <div className="cart-customer-field">
+                      <input
+                        ref={nameInputRef}
+                        type="text"
+                        required
+                        aria-required="true"
+                        aria-invalid={showFieldError("name")}
+                        className={showFieldError("name") ? "is-invalid" : undefined}
+                        maxLength={100}
+                        value={customer.name}
+                        onChange={(event) => updateCustomer({ name: event.target.value })}
+                        onBlur={() => markFieldTouched("name")}
+                        placeholder={ar ? "الاسم *" : "Your name *"}
+                        aria-label={ar ? "الاسم" : "Your name"}
+                      />
+                      {showFieldError("name") && (
+                        <span className="cart-field-error" role="alert">{customerValidation.errors.name}</span>
+                      )}
+                    </div>
+                    <div className="cart-customer-field">
+                      <input
+                        ref={phoneInputRef}
+                        type="tel"
+                        inputMode="tel"
+                        dir="ltr"
+                        required
+                        aria-required="true"
+                        aria-invalid={showFieldError("phone")}
+                        className={showFieldError("phone") ? "is-invalid" : undefined}
+                        maxLength={30}
+                        value={customer.phone}
+                        onChange={(event) => updateCustomer({ phone: event.target.value })}
+                        onBlur={() => markFieldTouched("phone")}
+                        placeholder={ar ? "رقم الهاتف *" : "Phone number *"}
+                        aria-label={ar ? "رقم الهاتف" : "Phone number"}
+                      />
+                      {showFieldError("phone") && (
+                        <span className="cart-field-error" role="alert">{customerValidation.errors.phone}</span>
+                      )}
+                    </div>
                   </div>
                   {customer.orderType === "delivery" && (
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={customer.address}
-                      onChange={(event) => updateCustomer({ address: event.target.value })}
-                      placeholder={ar ? "العنوان بالتفصيل" : "Delivery address"}
-                      aria-label={ar ? "العنوان بالتفصيل" : "Delivery address"}
-                    />
+                    <div className="cart-customer-field">
+                      <input
+                        ref={addressInputRef}
+                        type="text"
+                        required
+                        aria-required="true"
+                        aria-invalid={showFieldError("address")}
+                        className={showFieldError("address") ? "is-invalid" : undefined}
+                        maxLength={300}
+                        value={customer.address}
+                        onChange={(event) => updateCustomer({ address: event.target.value })}
+                        onBlur={() => markFieldTouched("address")}
+                        placeholder={ar ? "العنوان بالتفصيل *" : "Delivery address *"}
+                        aria-label={ar ? "العنوان بالتفصيل" : "Delivery address"}
+                      />
+                      {showFieldError("address") && (
+                        <span className="cart-field-error" role="alert">{customerValidation.errors.address}</span>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -364,7 +438,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             <><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</>
           )}
         </button>
-        {!isClosed && <small>{ar ? "اكتب اسمك وعنوان التوصيل داخل محادثة واتساب." : "Provide your name and delivery address in WhatsApp chat."}</small>}
+        {!isClosed && <small>{ar ? "سيتم إرسال بياناتك وتفاصيل الطلب جاهزة داخل محادثة واتساب." : "Your details and order summary will be prefilled in WhatsApp chat."}</small>}
       </div>
   );
 

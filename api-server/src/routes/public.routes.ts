@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { asyncHandler } from "../middleware/async-handler.ts";
@@ -83,6 +84,24 @@ publicRouter.get("/:slug/offers", asyncHandler(async (request, response) => {
   });
 }));
 
+const acceptsGzip = (header: unknown): boolean =>
+  typeof header === "string" && /\bgzip\b/i.test(header);
+
+const sendSerializedJson = (
+  request: { headers: Record<string, unknown> },
+  response: any,
+  serialized: string,
+  gzipped: Buffer,
+) => {
+  response.vary("Accept-Encoding");
+  if (acceptsGzip(request.headers["accept-encoding"]) && serialized.length >= 1024) {
+    response.set("Content-Encoding", "gzip");
+    response.type("application/json; charset=utf-8").send(gzipped);
+    return;
+  }
+  response.type("application/json; charset=utf-8").send(serialized);
+};
+
 publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
   if (!tenant) return void response.status(404).json({ message: "Restaurant not found" });
@@ -98,7 +117,7 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     if (request.headers["if-none-match"] === cached.etag) {
       return void response.status(304).end();
     }
-    return void response.type("application/json").send(cached.serialized);
+    return void sendSerializedJson(request, response, cached.serialized, cached.gzipped);
   }
 
   const canQueryFeedback = mongoose.connection.readyState === 1 || typeof (Feedback.find as any).mock === "object";
@@ -172,8 +191,9 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   };
 
   const serialized = JSON.stringify(payload);
+  const gzipped = gzipSync(Buffer.from(serialized, "utf8"), { level: 6 });
   const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
-  setCachedMenu(tenantKey, versionKey, serialized, etag);
+  setCachedMenu(tenantKey, versionKey, serialized, etag, Date.now(), gzipped);
   response.set("Cache-Control", "public, max-age=0, must-revalidate");
   response.set("ETag", etag);
 
@@ -181,7 +201,7 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     return void response.status(304).end();
   }
 
-  response.type("application/json").send(serialized);
+  sendSerializedJson(request, response, serialized, gzipped);
 }));
 
 const escapeXml = (value: string) =>

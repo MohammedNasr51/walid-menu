@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-12
+- **Last Updated:** 2026-12-14
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -312,6 +312,22 @@
 - **Fixed Mobile Offers Banner Height Jump on Scroll (`menu-web/src/styles.css`):**
   - Replaced dynamic viewport height `24dvh` on `.offer-slide.has-photo .offer-art` with stable viewport-width-based `clamp(176px, 48vw, 212px)` (and stabilized `.modal-art.has-photo` from `44dvh` to `clamp(250px, 68vw, 360px)`) so mobile browser address-bar collapse/expand no longer shifts banner height mid-scroll.
 
+### 1.20 Required Cart Customer Info, Post-Checkout Cart Clearing, Mobile Modal Drag Handle, Performance Optimizations & Handoff Skill (2026-12-14)
+- **Required Customer Info in Cart & Post-Order Cart Clearing (`menu-web/src/cart.ts`, `CartDrawer.tsx`, `styles.css`, `cart.test.ts`, `CartDrawer.test.tsx`, `e2e/launch-smoke.spec.ts`):**
+  - Added `validateCustomerInfo` and `isCustomerInfoComplete` in `cart.ts` requiring customer name, a valid phone number (7+ digits, supporting ASCII and Arabic-Indic numerals `٠-٩`), and delivery address when `orderType === "delivery"` (pickup requires name + phone only).
+  - Updated `CartDrawer.tsx` to replace the `(optional)` label with a live **Required / Complete** (`مطلوب` / `مكتمل`) badge, auto-expand customer details when incomplete, add `required` / `aria-required` / `aria-invalid` attributes and inline field error messages, and block checkout while focusing the first missing input if incomplete.
+  - Added `clearCheckoutAttempt()` in `cart.ts` and updated `CartDrawer.tsx` checkout flow so after a successful `POST /orders` response, `writeCart([])`, `clearCheckoutAttempt()`, and `onChange([])` run synchronously before `window.location.assign(result.whatsappUrl)` — emptying the cart for the next visit while preserving saved customer info (`waleed-menu-customer-v1`) and ensuring future identical orders get a fresh `attemptId`.
+- **Mobile Transparent Drag-to-Close Handle Bar on Product Modal (`menu-web/src/components/ProductModal.tsx`, `ProductModal.test.tsx`, `styles.css`):**
+  - Added a sticky mobile-only (`@media (max-width: 720px)`) horizontal drag handle (`.modal-drag-handle` + `.modal-drag-pill`) at the top of `ProductModal` (modal mode only; omitted in `asPage` mode).
+  - Positioned with `background: transparent` and `margin-bottom: -32px` so the translucent pill (`rgba(255, 255, 255, 0.55)` with soft shadow) floats directly over the top of the product photo while keeping `.modal-top-actions` above it (`z-index: 7`) and preserving non-overlapping styling for `.modal-no-image`.
+  - Implemented 60fps pointer-capture drag tracking (`touch-action: none`, `overscroll-behavior: contain`) with backdrop dimming, velocity/distance dismiss threshold (`>= min(120px, 25% height)` or fast downward flick), smooth off-screen close animation, and spring snap-back.
+- **Full-Stack Performance Optimizations (`menu-web`, `dashboard-web`, `api-server`):**
+  - **Public Menu (`menu-web/src/App.tsx`, `ProductCard.tsx`, `ScrollReveal.tsx`, `main.tsx`, `styles.css`):** Removed `filter: blur(3px)` from `@keyframes product-reveal`, removed per-card `backdrop-filter: blur(6px)` on `.product-fav-btn`, disabled heavy `backdrop-filter` rules on mobile (`<= 720px`), removed the infinite `hero-logo-float` loop, and added `content-visibility: auto` on `.product-card`. Replaced per-card/per-section `IntersectionObserver` instances with shared module-level observers, wrapped `ProductCard` in `React.memo` with stable `useCallback` handlers, deferred search via `useDeferredValue`, replaced idle 30s `clockTick` full-app re-renders with a working-hours signature check, removed forced `.product-grid` remount `key`, deferred `localStorage` menu cache writes via `requestIdleCallback`, and configured `QueryClient` defaults.
+  - **Admin Dashboard (`dashboard-web/src/main.tsx`, `DashboardLayout.tsx`, `ResourcesPage.tsx`, `OrdersPage.tsx`, `OverviewPage.tsx`, `AnalyticsPage.tsx`, `styles.css`):** Configured global `QueryClient` defaults (`staleTime: 60_000`, `gcTime: 10m`, `refetchOnWindowFocus: false`, `retry: 1`), changed notification/order polling to `60_000` with `refetchIntervalInBackground: false`, added `useDeferredValue` search and incremental `"عرض المزيد"` rendering (40 resources / 30 orders per batch), memoized Overview chart series and disabled Recharts replay animations (`isAnimationActive={false}`), and added `content-visibility: auto` on table rows & order cards plus mobile `backdrop-filter: none`.
+  - **API Server (`api-server/src/app.ts`, `menu-cache.ts`, `public.routes.ts`, `dashboard-insights.routes.ts`):** Pre-compressed the version-keyed cached menu payload with `node:zlib` `gzipSync` once per version for fast gzipped `/menu` responses (preserving `Cache-Control: public, max-age=0, must-revalidate` + `ETag`/`304`), added built-in `zlib` gzip compression middleware for JSON responses >= 1 KB, and added lean MongoDB field projections on `AnalyticsBucket`, `Order`, and `Product` queries in `/api/dashboard/analytics`.
+- **Workspace Handoff Skill (`.agents/skills/handoff-commit-push/SKILL.md`):**
+  - Added a reusable workspace skill instructing future agents to update `docs/antigravity-final-handoff.md`, create a detailed conventional commit, and push without running test or build commands.
+
 ---
 
 ## 2. Key File Map
@@ -325,6 +341,7 @@
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Workspace Skills** | `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
@@ -334,10 +351,10 @@ The user explicitly requested this handoff commit and push **without running tes
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`, unchanged since `2026-12-11`) | `tsc` passed |
+| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`) | `tsc` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 63 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
-| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`) | Local mocked API; no live writes |
+| `menu-web` | 14 files / 64 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`; updated in `launch-smoke.spec.ts` for required customer info and post-checkout cart clear) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import {
@@ -60,6 +60,18 @@ export function ProductModal({
   const [note, setNote] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDismissing, setIsDismissing] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    startY: number;
+    startTime: number;
+    deltaY: number;
+  }>({ active: false, pointerId: null, startY: 0, startTime: 0, deltaY: 0 });
+  const dragTimerRef = useRef<number | null>(null);
   const ar = language === "ar";
   const unit = product.salesUnit || "piece";
   const unitLabel = unit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : "piece");
@@ -142,6 +154,121 @@ export function ProductModal({
     };
   }, [onClose, lightboxOpen, asPage]);
 
+  useEffect(() => {
+    return () => {
+      if (dragTimerRef.current !== null) {
+        window.clearTimeout(dragTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (asPage || isDismissing) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.stopPropagation();
+    if (dragTimerRef.current !== null) {
+      window.clearTimeout(dragTimerRef.current);
+      dragTimerRef.current = null;
+    }
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      /* Ignore pointer capture errors on synthetic events. */
+    }
+    dragStateRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startTime: performance.now(),
+      deltaY: 0,
+    };
+    setIsDragging(true);
+    if (modalRef.current) {
+      modalRef.current.style.transition = "none";
+      modalRef.current.style.transform = "translateY(0px)";
+    }
+    if (overlayRef.current) {
+      overlayRef.current.style.transition = "none";
+    }
+  };
+
+  const handleDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    const deltaY = Math.max(0, event.clientY - drag.startY);
+    drag.deltaY = deltaY;
+    const modal = modalRef.current;
+    if (modal) {
+      modal.style.transform = `translateY(${deltaY}px)`;
+    }
+    const overlay = overlayRef.current;
+    if (overlay) {
+      const modalHeight = modal?.offsetHeight || 400;
+      const progress = Math.min(1, deltaY / modalHeight);
+      overlay.style.opacity = String(Math.max(0.2, 1 - progress * 0.75));
+    }
+  };
+
+  const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    try {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    } catch {
+      /* Ignore release errors. */
+    }
+    drag.active = false;
+    drag.pointerId = null;
+
+    const modal = modalRef.current;
+    const overlay = overlayRef.current;
+    const modalHeight = modal?.offsetHeight || 400;
+    const elapsed = Math.max(1, performance.now() - drag.startTime);
+    const velocity = drag.deltaY / elapsed;
+    const closeThreshold = Math.min(120, modalHeight * 0.25);
+    const shouldClose =
+      !cancelled &&
+      (drag.deltaY >= closeThreshold || (drag.deltaY >= 45 && velocity >= 0.45));
+
+    setIsDragging(false);
+
+    if (shouldClose) {
+      setIsDismissing(true);
+      if (modal) {
+        modal.style.transition = "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)";
+        modal.style.transform = "translateY(100%)";
+      }
+      if (overlay) {
+        overlay.style.transition = "opacity 200ms ease";
+        overlay.style.opacity = "0";
+      }
+      dragTimerRef.current = window.setTimeout(() => {
+        dragTimerRef.current = null;
+        onClose();
+      }, 210);
+      return;
+    }
+
+    if (modal) {
+      modal.style.transition = "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)";
+      modal.style.transform = "translateY(0px)";
+    }
+    if (overlay) {
+      overlay.style.transition = "opacity 240ms ease";
+      overlay.style.opacity = "";
+    }
+    dragTimerRef.current = window.setTimeout(() => {
+      dragTimerRef.current = null;
+      if (modalRef.current) {
+        modalRef.current.style.transition = "";
+        modalRef.current.style.transform = "";
+      }
+      if (overlayRef.current) {
+        overlayRef.current.style.transition = "";
+      }
+    }, 250);
+  };
+
   const toggleChoice = (groupIndex: number, choiceIndex: number, type: "single" | "multi") => {
     setChoices((current) =>
       current.map((selection, index) => {
@@ -195,6 +322,18 @@ export function ProductModal({
 
   const productCardInner = (
     <>
+      {!asPage && (
+        <div
+          className={`modal-drag-handle${isDragging ? " is-dragging" : ""}`}
+          aria-label={ar ? "اسحب لأسفل لإغلاق النافذة" : "Drag down to close"}
+          onPointerDown={handleDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={(event) => finishDrag(event, false)}
+          onPointerCancel={(event) => finishDrag(event, true)}
+        >
+          <span className="modal-drag-pill" aria-hidden="true" />
+        </div>
+      )}
       {!asPage && (
         <div className="modal-top-actions">
           <button
@@ -442,8 +581,19 @@ export function ProductModal({
   }
 
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className={`modal${!showImage ? " modal-no-image" : ""}`} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="product-title">
+    <div
+      ref={overlayRef}
+      className={`overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
+      onClick={onClose}
+    >
+      <div
+        ref={modalRef}
+        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-title"
+      >
         {productCardInner}
       </div>
       {lightboxNode}

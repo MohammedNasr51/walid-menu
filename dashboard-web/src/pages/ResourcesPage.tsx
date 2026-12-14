@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -43,16 +43,25 @@ function formatAddedDate(item: ResourceItem): string {
   return new Date(ts).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const RESOURCE_PAGE_SIZE = 40;
+
 export function ResourcesPage({ type, user }: { type: ResourceType; user?: User }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, type) : true;
   const [formItem, setFormItem] = useState<ResourceItem | "new" | null>(null);
   const [deleteItem, setDeleteItem] = useState<ResourceItem | null>(null);
   const [filters, setFilters] = useState<ResourceFilterState>(DEFAULT_RESOURCE_FILTERS);
+  const [visibleCount, setVisibleCount] = useState(RESOURCE_PAGE_SIZE);
+  const deferredSearch = useDeferredValue(filters.search);
 
   useEffect(() => {
     setFilters(DEFAULT_RESOURCE_FILTERS);
+    setVisibleCount(RESOURCE_PAGE_SIZE);
   }, [type]);
+
+  useEffect(() => {
+    setVisibleCount(RESOURCE_PAGE_SIZE);
+  }, [deferredSearch, filters.categoryId, filters.status, filters.salesUnit, filters.featuredOnly, filters.discountedOnly, filters.sortBy]);
 
   const query = useQuery<ResourceItem[]>({ queryKey: [type], queryFn: () => apiRequest(`/dashboard/${type}`) });
   const categoriesQuery = useQuery<ResourceItem[]>({
@@ -89,10 +98,16 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
   });
 
   const allItems = query.data || [];
-  const items = useMemo(
-    () => filterAndSortResources(allItems, type, filters),
-    [allItems, type, filters],
+  const effectiveFilters = useMemo(
+    () => (deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch }),
+    [filters, deferredSearch],
   );
+  const items = useMemo(
+    () => filterAndSortResources(allItems, type, effectiveFilters),
+    [allItems, type, effectiveFilters],
+  );
+  const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount]);
+  const hasMoreItems = items.length > visibleCount;
   const categoryNames = useMemo(
     () => new Map((categoriesQuery.data || []).map((cat) => [cat._id, cat.name?.ar || cat.name?.en || ""])),
     [categoriesQuery.data],
@@ -221,7 +236,7 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
 
     {query.isError && <div className="page-error"><b>تعذر تحميل البيانات</b><button className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button></div>}
     <div className="table"><div className="tr head"><span>الاسم</span><span>{type === "products" ? "السعر" : "التفاصيل"}</span><span>الحالة</span><span>إجراءات</span></div>
-      {query.isLoading ? <Skeleton variant="table" /> : items.map((item) => {
+      {query.isLoading ? <Skeleton variant="table" /> : visibleItems.map((item) => {
         const active = type === "products" ? item.available : item.visible;
         const catLabel = type === "products" && item.categoryId ? categoryNames.get(item.categoryId) : "";
         const addedLabel = (filters.sortBy === "newest" || filters.sortBy === "oldest") ? formatAddedDate(item) : "";
@@ -250,6 +265,17 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
           </span>
         </div>;
       })}
+      {!query.isLoading && !query.isError && hasMoreItems && (
+        <div className="table-load-more">
+          <button
+            type="button"
+            className="secondary small-button"
+            onClick={() => setVisibleCount((count) => count + RESOURCE_PAGE_SIZE)}
+          >
+            عرض المزيد ({visibleItems.length} من {items.length})
+          </button>
+        </div>
+      )}
       {!query.isLoading && !query.isError && items.length === 0 && (
         <div className="table-empty">
           لا توجد عناصر مطابقة

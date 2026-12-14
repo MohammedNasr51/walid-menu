@@ -110,7 +110,7 @@ describe("cart presentation", () => {
     expect(html).toContain("disabled");
   });
 
-  it("renders clickable product name links and optional customer info toggle", () => {
+  it("renders clickable product name links and required customer info inputs expanded by default when empty", () => {
     const html = renderToStaticMarkup(
       <CartDrawer
         open
@@ -126,6 +126,11 @@ describe("cart presentation", () => {
     );
     expect(html).toContain("cart-line-name-btn");
     expect(html).toContain("cart-customer-toggle");
+    expect(html).toContain("cart-customer-box open");
+    expect(html).toContain("cart-customer-status required");
+    expect(html).toContain("مطلوب");
+    expect(html).not.toContain("(اختياري)");
+    expect(html).toContain('aria-required="true"');
     expect(html).toContain("cart-unit-price");
     expect(html).toContain("cart-line-total");
     expect(html).toContain("cart-clear-btn");
