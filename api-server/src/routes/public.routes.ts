@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { buildMenuVersionKey, getCachedMenu, setCachedMenu } from "../menu-cache.ts";
+import { buildMenuVersionKey, getCachedMenu, MENU_CACHE_TTL_MS, setCachedMenu } from "../menu-cache.ts";
 import { AnalyticsBucket, Branding, Category, Feedback, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
@@ -86,6 +86,21 @@ publicRouter.get("/:slug/offers", asyncHandler(async (request, response) => {
 
 const acceptsGzip = (header: unknown): boolean =>
   typeof header === "string" && /\bgzip\b/i.test(header);
+
+function nextOfferTransitionDelayMs(offers: Array<Record<string, any>>, nowMs: number): number {
+  let earliestMs: number | null = null;
+  for (const offer of offers) {
+    for (const rawDate of [offer.validFrom, offer.validTo]) {
+      if (!rawDate) continue;
+      const ms = new Date(rawDate).getTime();
+      if (Number.isFinite(ms) && ms > nowMs && (earliestMs === null || ms < earliestMs)) {
+        earliestMs = ms;
+      }
+    }
+  }
+  if (earliestMs === null) return MENU_CACHE_TTL_MS;
+  return Math.max(1000, Math.min(MENU_CACHE_TTL_MS, earliestMs - nowMs));
+}
 
 const sendSerializedJson = (
   request: { headers: Record<string, unknown> },
@@ -193,7 +208,9 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
   const serialized = JSON.stringify(payload);
   const gzipped = gzipSync(Buffer.from(serialized, "utf8"), { level: 6 });
   const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
-  setCachedMenu(tenantKey, versionKey, serialized, etag, Date.now(), gzipped);
+  const nowMs = Date.now();
+  const cacheTtlMs = nextOfferTransitionDelayMs(rawOffers as Array<Record<string, any>>, nowMs);
+  setCachedMenu(tenantKey, versionKey, serialized, etag, nowMs, gzipped, cacheTtlMs);
   response.set("Cache-Control", "public, max-age=0, must-revalidate");
   response.set("ETag", etag);
 

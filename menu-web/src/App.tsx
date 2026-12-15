@@ -12,7 +12,7 @@ import {
   LuShoppingBag as ShoppingBag,
   LuX as X,
 } from "react-icons/lu";
-import { addOfferToCart, addProductToCart, readCart, removeCartLine, writeCart, type CartLine } from "./cart";
+import { addOfferToCart, addProductToCart, isPackedOfferLine, readCart, removeCartLine, updateOfferQuantity, writeCart, type CartLine } from "./cart";
 import { CategorySidebar } from "./components/CategorySidebar";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
@@ -230,12 +230,33 @@ export function App() {
   useEffect(() => {
     if (!isPwaRef.current) return;
     if (menuQuery.isLoading && !menuQuery.data) return;
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
+    let timer = 0;
     const elapsed = Date.now() - pwaMountedAtRef.current;
     const remaining = Math.max(0, 450 - elapsed);
-    const timer = window.setTimeout(() => {
-      dismissPwaSplash(document);
-    }, remaining);
-    return () => window.clearTimeout(timer);
+    const hasOffers = Boolean(menuQuery.data?.offers?.length);
+    const preload = hasOffers
+      ? import("./components/OffersBanner").catch(() => undefined)
+      : Promise.resolve();
+    const minWait = new Promise<void>((resolve) => {
+      timer = window.setTimeout(resolve, remaining);
+    });
+    void Promise.all([preload, minWait]).then(() => {
+      if (cancelled) return;
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          if (!cancelled) dismissPwaSplash(document);
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [menuQuery.isLoading, menuQuery.data]);
 
   useEffect(() => {
@@ -379,24 +400,40 @@ export function App() {
     });
   }, []);
 
-  const chooseOffer = (offer: Offer) => {
+  const chooseOffer = useCallback((offer: Offer) => {
+    const curLang = languageRef.current;
     try {
-      setCart(addOfferToCart(cart, offer));
+      setCart((current) => addOfferToCart(current, offer));
       setOfferError("");
-      openCart();
-      const offerTitle = t(offer.title) || (language === "ar" ? "العرض" : "Offer");
+      const offerTitle = localize(offer.title, curLang) || (curLang === "ar" ? "العرض" : "Offer");
       toast.success(
-        language === "ar"
-          ? `تمت إضافة العرض ${offerTitle} إلى السلة`
-          : `Added offer ${offerTitle} to your cart`,
+        curLang === "ar"
+          ? `تمت إضافة ${offerTitle} إلى السلة`
+          : `Added ${offerTitle} to your cart`,
+        {
+          id: "cart-action",
+          action: {
+            label: curLang === "ar" ? "عرض السلة" : "View cart",
+            onClick: openCart,
+          },
+        },
       );
-      for (const item of offer.items) void recordMenuEvent("add_to_cart", language, item.productId);
+      for (const item of offer.items) void recordMenuEvent("add_to_cart", curLang, item.productId);
     } catch {
-      const msg = language === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل إضافة العرض." : "Your cart is full. Remove some items before adding this offer.";
+      const msg = curLang === "ar" ? "السلة ممتلئة. احذف بعض الأصناف قبل إضافة العرض." : "Your cart is full. Remove some items before adding this offer.";
       setOfferError(msg);
       toast.error(msg);
     }
-  };
+  }, [openCart]);
+
+  const changeOfferQty = useCallback((offer: Offer, nextQty: number) => {
+    setCart((current) => {
+      const target = current.find((line) => isPackedOfferLine(line) && line.offerId === offer._id);
+      if (!target) return current;
+      if (nextQty <= 0) return removeCartLine(current, target.id);
+      return updateOfferQuantity(current, target.id, nextQty);
+    });
+  }, []);
 
   const categoriesById = useMemo(
     () => new Map((menuQuery.data?.categories ?? []).map((category) => [category._id, category])),
@@ -425,6 +462,14 @@ export function App() {
     for (const line of cart) {
       if (line.offerId || line.offerItems || line.choices.length > 0 || line.note.trim()) continue;
       map.set(line.productId, line.quantity);
+    }
+    return map;
+  }, [cart]);
+  const offerCartQtyById = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const line of cart) {
+      if (!isPackedOfferLine(line) || !line.offerId) continue;
+      map.set(line.offerId, (map.get(line.offerId) ?? 0) + line.quantity);
     }
     return map;
   }, [cart]);
@@ -527,7 +572,15 @@ export function App() {
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
             <ScrollReveal variant="scale">
-              <OffersBanner offers={data.offers ?? []} language={language} t={t} onChoose={chooseOffer} error={offerError} />
+              <OffersBanner
+                offers={data.offers ?? []}
+                language={language}
+                t={t}
+                onChoose={chooseOffer}
+                offerQuantities={offerCartQtyById}
+                onChangeQty={changeOfferQty}
+                error={offerError}
+              />
             </ScrollReveal>
           </Suspense>
         )}

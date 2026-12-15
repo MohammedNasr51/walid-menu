@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-14
+- **Last Updated:** 2026-12-15
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -328,6 +328,24 @@
 - **Workspace Handoff Skill (`.agents/skills/handoff-commit-push/SKILL.md`):**
   - Added a reusable workspace skill instructing future agents to update `docs/antigravity-final-handoff.md`, create a detailed conventional commit, and push without running test or build commands.
 
+### 1.21 PWA Shift Fixes, Full Header Title, Card Animation & Heart Isolation, Grouped WhatsApp Offers, Unified Offer Cart UX, Auto-Scheduled Offers & Limited-Time Urgency Badge (2026-12-15)
+- **PWA Loading Stability & Zero-Shift Splash Dismissal (`menu-web/index.html`, `dashboard-web/index.html`, `menu-web/src/App.tsx`, `dashboard-web/src/App.tsx`, `menu-web/src/styles.css`):**
+  - Added inline `html, body { margin: 0; padding: 0; }` + `scrollbar-gutter: stable`, switched `apple-mobile-web-app-status-bar-style` to `default`, and added pure-CSS `:has(#pwa-splash:not(.is-hidden))` scroll locking + `contain: strict` / `height: 100dvh` on `#pwa-splash`.
+  - Preloaded `OffersBanner` (when offers exist) and waited two `requestAnimationFrame`s before dismissing `#pwa-splash`, disabled initial hero/logo shift animations in `html.pwa-standalone`, and avoided rendering `BrandLoader` behind `#pwa-splash` in `dashboard-web`.
+- **Full Cafe Name in Header (`menu-web/src/styles.css`):**
+  - Fixed `.header-actions` taking `flex: 1 1 0` (50% of mobile header width) in the normal open state by switching `.brand-group` to `flex: 1 1 auto` and `.header-actions` to `flex: 0 0 auto` (restricting balanced `flex: 1 1 0` strictly to desktop `>= 721px` when `.has-closed-status` is active).
+- **Effortless Card Scroll Animation & Heart Button Isolation (`menu-web/src/components/ProductCard.tsx`, `styles.css`):**
+  - Replaced heavy delayed scale reveal with a clean bottom-to-top `@keyframes card-rise-in` (`translateY(22px) -> 0`, `0.46s`, `threshold: 0.02`, subtle 3-item row cadence) with zero hover-off lag.
+  - Scoped `.product-card` hover effects to `@media (hover: hover) and (pointer: fine)` and excluded `.product-fav-btn`, `.card-quick-add`, and `.card-qty-stepper` via `:not(:has(...))` on both `:hover` and `:active`, adding a crisp standalone `fav-heart-pop` micro-animation on the heart icon.
+- **Grouped Offers in WhatsApp Checkout Messages (`api-server/src/order-pricing.ts`, `routes/public-order.routes.ts`, `tests/offers.test.ts`):**
+  - Grouped all `OrderItemSnapshot` items sharing an `offerId` into a single numbered WhatsApp entry (`*1) عرض: <title>*`, with `(× N)` for scaled bundles via `offerQuantity`), displaying total offer price/discount at the top and listing sub-products underneath under `محتويات العرض:` (deduplicating shared offer notes and supporting standalone custom-priced offers).
+- **Unified Offer Add-to-Cart Behavior & Limited-Time Urgency Badge (`menu-web/src/App.tsx`, `components/OffersBanner.tsx`, `OffersBanner.test.tsx`, `styles.css`):**
+  - Removed forced `openCart()` on `chooseOffer` and matched `addToCart` toast behavior (`id: "cart-action"` with **عرض السلة / View cart** action), plus added an inline `- qty +` `.offer-qty-stepper` directly on offer slides once added.
+  - Added a styled warm-gold **لفترة محدودة / Limited time** badge (`.offer-limited-badge`) to `OffersBanner` with a live 60s-refreshed remaining countdown (`ينتهي خلال ...` / `متبقي ...` / `Ends in ...` / `days left`) whenever `validTo` is set.
+- **Auto-Activation on Offer Schedule Edits & Transition-Aware Menu Cache (`dashboard-web/src/pages/OffersPage.tsx`, `styles.css`, `api-server/src/routes/dashboard-offer.routes.ts`, `menu-cache.ts`, `routes/public.routes.ts`, `tests/offers.test.ts`):**
+  - Automatically checks `active = true` in `OffersPage.tsx` whenever `validFrom` or `validTo` is changed (with a live scheduling hint) and auto-activates previously disabled offers in `PATCH /api/dashboard/offers/:id` when schedule dates are updated without explicitly passing `active: false`.
+  - Updated `menu-cache.ts` (`expiresAt` / `maxAgeMs`) and `public.routes.ts` (`nextOfferTransitionDelayMs`) so cached `/menu` entries expire exactly at the earliest upcoming `validFrom` / `validTo` transition, ensuring scheduled offers go live immediately on time.
+
 ---
 
 ## 2. Key File Map
@@ -347,13 +365,13 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-14`) before updating this handoff document:
+The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-15`) before updating this handoff document:
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 79 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `api-server` | 12 files / 80 tests passed (`npm test --prefix api-server`) | `tsc` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 64 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 14 files / 66 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
 | Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`; updated in `launch-smoke.spec.ts` for required customer info and post-checkout cart clear) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

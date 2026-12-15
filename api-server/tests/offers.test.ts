@@ -547,6 +547,13 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
     expect(checkoutRes.body.total).toBe(175);
     expect(ordersStore[0].items[0].lineTotal + ordersStore[0].items[1].lineTotal).toBe(175);
     expect(ordersStore[0].items[0].discountAmount + ordersStore[0].items[1].discountAmount).toBe(25);
+    const offerWhatsappMsg = decodeURIComponent(checkoutRes.body.whatsappUrl.split("?text=")[1]);
+    expect(offerWhatsappMsg).toContain("*1) عرض: بوكس الصباح*");
+    expect(offerWhatsappMsg).toContain("السعر: *175 ج.م* (بدلًا من 200 ج.م)");
+    expect(offerWhatsappMsg).toContain("محتويات العرض:");
+    expect(offerWhatsappMsg).toContain("- بقلاوة مشكلة (0.5 كجم)");
+    expect(offerWhatsappMsg).toContain("- كنافة مانجو (1 قطعة)");
+    expect(offerWhatsappMsg).not.toContain("*2)");
 
     // Checkout with 3x scaled offer bundle quantities (3 * 0.5kg = 1.5kg, 3 * 1pc = 3pc, 3 * 25 = 75 off => 525)
     const tripleCheckoutRes = await request(app)
@@ -573,6 +580,9 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
       });
     expect(tripleCheckoutRes.status).toBe(201);
     expect(tripleCheckoutRes.body.total).toBe(525);
+    const tripleWhatsappMsg = decodeURIComponent(tripleCheckoutRes.body.whatsappUrl.split("?text=")[1]);
+    expect(tripleWhatsappMsg).toContain("*1) عرض: بوكس الصباح (× 3)*");
+    expect(tripleWhatsappMsg).toContain("السعر: *525 ج.م* (بدلًا من 600 ج.م)");
 
     // Mismatched bundle ratios (3x first item, 2x second item) rejected
     const mismatchedRatioRes = await request(app)
@@ -741,5 +751,35 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
     expect(ordersStore[0].items[0].name.ar).toBe("بوكس رمضان الخاص");
     expect(ordersStore[0].items[0].lineTotal).toBe(700);
     expect(ordersStore[0].items[0].discountAmount).toBe(140);
+  });
+
+  it("auto-activates a disabled offer when its schedule dates are updated so it becomes scheduled automatically", async () => {
+    const disabledId = new mongoose.Types.ObjectId();
+    offersStore.push({
+      _id: disabledId,
+      tenantId: tenantAId,
+      title: { ar: "عرض المساء", en: "Evening Offer" },
+      description: { ar: "", en: "" },
+      badge: { ar: "", en: "" },
+      image: "",
+      discount: { type: "percentage", value: 15 },
+      active: false,
+      sortOrder: 0,
+      validFrom: null,
+      validTo: null,
+      items: [{ productId: kgProductId, quantity: 0.5, choices: [], note: "" }],
+    });
+
+    const futureStart = new Date(Date.now() + 2 * 3600_000).toISOString();
+    const futureEnd = new Date(Date.now() + 6 * 3600_000).toISOString();
+
+    const patchRes = await request(app)
+      .patch(`/api/dashboard/offers/${disabledId.toString()}`)
+      .set("Cookie", ownerACookie)
+      .send({ validFrom: futureStart, validTo: futureEnd });
+
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.offer.active).toBe(true);
+    expect(patchRes.body.offer.status).toBe("scheduled");
   });
 });

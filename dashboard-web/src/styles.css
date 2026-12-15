@@ -840,6 +840,19 @@ svg {
     padding: 16px;
 }
 
+.offer-schedule-hint {
+    display: block;
+    margin-top: -4px;
+    color: #186462;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+[data-theme="dark"] .offer-schedule-hint {
+    color: #9fe0cf;
+}
+
 @media (max-width: 720px) {
     .content > header,
     .modal-backdrop,

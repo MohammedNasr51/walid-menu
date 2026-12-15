@@ -52,7 +52,7 @@ function getSharedCardObserver(): IntersectionObserver | null {
           notify?.();
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" },
+      { threshold: 0.02, rootMargin: "0px 0px -8px 0px" },
     );
   }
   return sharedCardObserver;
@@ -121,6 +121,8 @@ export const ProductCard = memo(function ProductCard({
       aria-pressed={isFavorite}
       aria-label={isFavorite ? (ar ? "إزالة من المفضلة" : "Remove from favorites") : (ar ? "إضافة إلى المفضلة" : "Add to favorites")}
       title={isFavorite ? (ar ? "في المفضلة" : "In favorites") : (ar ? "أضف للمفضلة" : "Add to favorites")}
+      onPointerDown={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
         onToggleFavorite(product._id);
@@ -136,7 +138,7 @@ export const ProductCard = memo(function ProductCard({
       role="button"
       tabIndex={0}
       className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
-      style={{ "--item-index": index % 6 } as React.CSSProperties}
+      style={{ "--item-index": index % 3 } as React.CSSProperties}
       onClick={() => onOpen(product)}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -202,7 +204,7 @@ export const ProductCard = memo(function ProductCard({
           <span><strong>{formatMoney(product.basePrice, language)}</strong>{product.salesUnit === "kg" && <small>{language === "ar" ? "للكيلو" : "per kg"}</small>}</span>
           {product.oldPrice && <del>{formatMoney(product.oldPrice, language)}</del>}
           {canQuickAdd && cartQuantity > 0 && onQuickChangeQty ? (
-            <div className="card-qty-stepper" onClick={(event) => event.stopPropagation()}>
+            <div className="card-qty-stepper" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
               <button
                 type="button"
                 aria-label={ar ? "تقليل الكمية" : "Decrease quantity"}
@@ -227,6 +229,8 @@ export const ProductCard = memo(function ProductCard({
               type="button"
               className="card-quick-add"
               aria-label={ar ? `إضافة ${t(product.name)} إلى السلة` : `Add ${t(product.name)} to cart`}
+              onPointerDown={(event) => event.stopPropagation()}
+              onMouseDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
                 onQuickAdd?.(product);

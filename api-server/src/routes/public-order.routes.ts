@@ -160,6 +160,7 @@ function applyActiveOfferDiscounts(
         lineTotal: discounted.lineTotals[pos],
         offerId: offer._id,
         offerTitle,
+        offerQuantity: bundleCount,
       };
     });
   }
@@ -285,6 +286,7 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
         choices: [],
         offerId: offer._id,
         offerTitle: evaluated.title,
+        offerQuantity: reqItem.quantity,
       });
     });
 

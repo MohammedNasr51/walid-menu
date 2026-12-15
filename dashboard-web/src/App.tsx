@@ -98,17 +98,31 @@ export function App() {
 
   useEffect(() => {
     if (!isPwaRef.current || session.isLoading) return;
+    let cancelled = false;
+    let raf1 = 0;
+    let raf2 = 0;
     const elapsed = Date.now() - pwaMountedAtRef.current;
     const remaining = Math.max(0, 450 - elapsed);
     const timer = window.setTimeout(() => {
-      dismissPwaSplash(document);
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          if (!cancelled) dismissPwaSplash(document);
+        });
+      });
     }, remaining);
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      if (raf1) window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
   }, [session.isLoading]);
 
   let content: ReactNode;
   if (session.isLoading) {
-    content = <BrandLoader label="جاري تجهيز لوحة التحكم" />;
+    content = isPwaRef.current
+      ? <div className="loader" role="status" aria-busy="true" aria-label="جاري تجهيز لوحة التحكم" />
+      : <BrandLoader label="جاري تجهيز لوحة التحكم" />;
   } else if (session.isError || !session.data) {
     content = <LoginPage onSuccess={() => queryClient.invalidateQueries({ queryKey: ["me"] })} />;
   } else if (session.data.user.mustChangePassword) {

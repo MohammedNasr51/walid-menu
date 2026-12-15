@@ -443,7 +443,12 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
   }
   if (parsed.validFrom !== undefined) updateFields.validFrom = nextValidFrom;
   if (parsed.validTo !== undefined) updateFields.validTo = nextValidTo;
-  if (parsed.active !== undefined) updateFields.active = parsed.active;
+  if (parsed.active !== undefined) {
+    updateFields.active = parsed.active;
+  } else if ((validFromChanged || validToChanged) && (nextValidFrom || nextValidTo) && (beforeDoc as any).active === false) {
+    // Automatically activate a previously disabled offer when its schedule is updated so it goes live on time.
+    updateFields.active = true;
+  }
   if (parsed.sortOrder !== undefined) updateFields.sortOrder = parsed.sortOrder;
 
   const updated = await Offer.findOneAndUpdate(

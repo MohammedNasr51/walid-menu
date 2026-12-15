@@ -595,7 +595,14 @@ export function OffersPage({ user }: { user?: User }) {
               type="datetime-local"
               min={!editingId ? toLocalDatetimeInput(new Date().toISOString()) : undefined}
               value={validFrom}
-              onChange={(e) => { setFormError(""); setValidFrom(e.target.value); }}
+              onChange={(e) => {
+                const next = e.target.value;
+                setFormError("");
+                setValidFrom(next);
+                if (next && next !== originalValidFrom) {
+                  setActive(true);
+                }
+              }}
             />
           </label>
           <label>ينتهي العرض في (اختياري)
@@ -608,7 +615,14 @@ export function OffersPage({ user }: { user?: User }) {
                 return !editingId ? nowMin : validFrom || undefined;
               })()}
               value={validTo}
-              onChange={(e) => { setFormError(""); setValidTo(e.target.value); }}
+              onChange={(e) => {
+                const next = e.target.value;
+                setFormError("");
+                setValidTo(next);
+                if (next && next !== originalValidTo) {
+                  setActive(true);
+                }
+              }}
             />
           </label>
         </div>
@@ -617,6 +631,11 @@ export function OffersPage({ user }: { user?: User }) {
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
           تفعيل العرض للظهور ضمن الجدول المحدد
         </label>
+        {(validFrom || validTo) && active && (
+          <small className="offer-schedule-hint">
+            العرض مفعّل ومجدول تلقائيًا — سيظهر للعملاء فور بدء موعده ويختفي تلقائيًا عند انتهائه.
+          </small>
+        )}
 
         {offerMode === "bundle" && (
         <div className="product-options">

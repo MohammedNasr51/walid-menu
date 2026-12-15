@@ -11,6 +11,7 @@ type MenuCacheEntry = {
   gzipped: Buffer;
   etag: string;
   cachedAt: number;
+  expiresAt: number;
 };
 
 const menuCache = new Map<string, MenuCacheEntry>();
@@ -35,7 +36,7 @@ export function getCachedMenu(
   if (!versionKey) return null;
   const entry = menuCache.get(tenantId);
   if (!entry) return null;
-  if (entry.versionKey !== versionKey || now - entry.cachedAt >= MENU_CACHE_TTL_MS) {
+  if (entry.versionKey !== versionKey || now >= entry.expiresAt) {
     menuCache.delete(tenantId);
     return null;
   }
@@ -49,6 +50,7 @@ export function setCachedMenu(
   etag: string,
   now = Date.now(),
   gzipped?: Buffer,
+  maxAgeMs = MENU_CACHE_TTL_MS,
 ): void {
   if (!versionKey) return;
   if (!menuCache.has(tenantId) && menuCache.size >= MAX_MENU_CACHE_ENTRIES) {
@@ -56,7 +58,15 @@ export function setCachedMenu(
     if (oldestKey !== undefined) menuCache.delete(oldestKey);
   }
   const compressed = gzipped ?? gzipSync(Buffer.from(serialized, "utf8"), { level: 6 });
-  menuCache.set(tenantId, { versionKey, serialized, gzipped: compressed, etag, cachedAt: now });
+  const ttl = Math.max(0, Math.min(MENU_CACHE_TTL_MS, maxAgeMs));
+  menuCache.set(tenantId, {
+    versionKey,
+    serialized,
+    gzipped: compressed,
+    etag,
+    cachedAt: now,
+    expiresAt: now + ttl,
+  });
 }
 
 export function invalidateMenuCache(tenantId: unknown): void {

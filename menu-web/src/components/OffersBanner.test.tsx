@@ -37,4 +37,38 @@ describe("public offers banner", () => {
     expect(html).toContain("عرض المساء");
     expect(html).toContain("1 / 2");
   });
+
+  it("renders an inline quantity stepper when the offer is already in the cart", () => {
+    const html = renderToStaticMarkup(
+      <OffersBanner
+        offers={[offer]}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onChoose={() => {}}
+        offerQuantities={new Map([["offer-1", 2]])}
+        onChangeQty={() => {}}
+      />,
+    );
+    expect(html).toContain("offer-qty-stepper");
+    expect(html).toContain(">2<");
+    expect(html).not.toContain("أضف العرض للسلة");
+  });
+
+  it("shows a limited-time urgency badge and remaining countdown for scheduled offers", () => {
+    const timedOffer: Offer = {
+      ...offer,
+      validTo: new Date(Date.now() + 3 * 3600_000).toISOString(),
+    };
+    const arHtml = renderToStaticMarkup(
+      <OffersBanner offers={[timedOffer]} language="ar" t={(value) => value?.ar || ""} onChoose={() => {}} />,
+    );
+    expect(arHtml).toContain("offer-limited-badge");
+    expect(arHtml).toContain("لفترة محدودة");
+    expect(arHtml).toContain("ينتهي خلال");
+
+    const enHtml = renderToStaticMarkup(
+      <OffersBanner offers={[offer]} language="en" t={(value) => value?.en || ""} onChoose={() => {}} />,
+    );
+    expect(enHtml).toContain("Limited time");
+  });
 });

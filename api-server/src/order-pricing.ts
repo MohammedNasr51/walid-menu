@@ -59,6 +59,7 @@ export type OrderItemSnapshot = {
   choices: OrderChoiceSnapshot[];
   offerId?: unknown;
   offerTitle?: LocalizedText;
+  offerQuantity?: number;
 };
 
 export class OrderValidationError extends Error {
@@ -256,48 +257,144 @@ export function buildWhatsappMessage(params: {
   const divider = "──────────────";
   const lines: string[] = [];
 
+  type WhatsappEntry =
+    | { kind: "item"; item: OrderItemSnapshot }
+    | { kind: "offer"; offerId: string; items: OrderItemSnapshot[] };
+
+  const entries: WhatsappEntry[] = [];
+  const offerEntriesById = new Map<string, Extract<WhatsappEntry, { kind: "offer" }>>();
+
+  for (const item of items) {
+    if (!item.offerId) {
+      entries.push({ kind: "item", item });
+      continue;
+    }
+    const offerKey = String(item.offerId);
+    const existingOffer = offerEntriesById.get(offerKey);
+    if (existingOffer) {
+      existingOffer.items.push(item);
+    } else {
+      const nextOffer: Extract<WhatsappEntry, { kind: "offer" }> = {
+        kind: "offer",
+        offerId: offerKey,
+        items: [item],
+      };
+      offerEntriesById.set(offerKey, nextOffer);
+      entries.push(nextOffer);
+    }
+  }
+
   lines.push("*طلب جديد*");
   lines.push(`رقم الطلب: *${reference}*`);
   lines.push(divider);
-  lines.push(`*تفاصيل الطلب (${formatArabicItemCount(items.length)}):*`);
+  lines.push(`*تفاصيل الطلب (${formatArabicItemCount(entries.length)}):*`);
   lines.push("");
 
   let totalDiscount = 0;
 
-  items.forEach((item, index) => {
-    const itemName = pickArabicFirst(item.name);
-    const qtyLabel = formatArabicQuantityWithUnit(item.quantity, item.salesUnit);
-    const offerName = item.offerTitle ? pickArabicFirst(item.offerTitle) : "";
-    const titleSuffix = offerName ? ` _(عرض: ${offerName})_` : "";
+  const formatChoicesText = (choices: OrderChoiceSnapshot[]): string =>
+    choices
+      .map((choice) => {
+        const groupLabel = pickArabicFirst(choice.groupName);
+        const choiceLabel = pickArabicFirst(choice.choiceName);
+        return groupLabel ? `${groupLabel}: ${choiceLabel}` : choiceLabel;
+      })
+      .filter(Boolean)
+      .join("، ");
 
-    const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
-      ? roundMoney(item.discountAmount)
-      : 0;
-    totalDiscount = roundMoney(totalDiscount + discountAmt);
+  entries.forEach((entry, index) => {
+    if (entry.kind === "item") {
+      const { item } = entry;
+      const itemName = pickArabicFirst(item.name);
+      const qtyLabel = formatArabicQuantityWithUnit(item.quantity, item.salesUnit);
 
-    const priceLabel = discountAmt > 0
-      ? `*${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`
-      : `*${formatMoneyAmount(item.lineTotal)} ${currency}*`;
+      const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
+        ? roundMoney(item.discountAmount)
+        : 0;
+      totalDiscount = roundMoney(totalDiscount + discountAmt);
 
-    lines.push(`*${index + 1}) ${itemName}*${titleSuffix}`);
-    lines.push(`الكمية: ${qtyLabel} | السعر: ${priceLabel}`);
+      const priceLabel = discountAmt > 0
+        ? `*${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`
+        : `*${formatMoneyAmount(item.lineTotal)} ${currency}*`;
 
-    if (item.choices.length > 0) {
-      const formattedChoices = item.choices
-        .map((choice) => {
-          const groupLabel = pickArabicFirst(choice.groupName);
-          const choiceLabel = pickArabicFirst(choice.choiceName);
-          return groupLabel ? `${groupLabel}: ${choiceLabel}` : choiceLabel;
-        })
-        .join("، ");
-      lines.push(`الاختيارات: ${formattedChoices}`);
+      lines.push(`*${index + 1}) ${itemName}*`);
+      lines.push(`الكمية: ${qtyLabel} | السعر: ${priceLabel}`);
+
+      if (item.choices.length > 0) {
+        lines.push(`الاختيارات: ${formatChoicesText(item.choices)}`);
+      }
+
+      if (item.note) {
+        lines.push(`ملاحظة: ${item.note}`);
+      }
+    } else {
+      const firstItem = entry.items[0];
+      const offerTitle =
+        (firstItem.offerTitle ? pickArabicFirst(firstItem.offerTitle) : "") ||
+        pickArabicFirst(firstItem.name) ||
+        "عرض خاص";
+      const isStandaloneOffer =
+        entry.items.length === 1 && String(firstItem.productId) === entry.offerId;
+
+      const offerLineTotal = roundMoney(entry.items.reduce((sum, item) => sum + item.lineTotal, 0));
+      const offerDiscount = roundMoney(
+        entry.items.reduce(
+          (sum, item) => sum + (typeof item.discountAmount === "number" && item.discountAmount > 0 ? item.discountAmount : 0),
+          0,
+        ),
+      );
+      const offerRegularTotal = roundMoney(
+        entry.items.reduce(
+          (sum, item) =>
+            sum + (item.regularLineTotal ?? roundMoney(item.lineTotal + (typeof item.discountAmount === "number" ? item.discountAmount : 0))),
+          0,
+        ),
+      );
+      totalDiscount = roundMoney(totalDiscount + offerDiscount);
+
+      const priceLabel = offerDiscount > 0
+        ? `*${formatMoneyAmount(offerLineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(offerRegularTotal)} ${currency})`
+        : `*${formatMoneyAmount(offerLineTotal)} ${currency}*`;
+
+      if (isStandaloneOffer) {
+        const offerQty = firstItem.quantity;
+        lines.push(`*${index + 1}) عرض: ${offerTitle}*`);
+        lines.push(`الكمية: ${offerQty} عرض | السعر: ${priceLabel}`);
+        if (firstItem.note) {
+          lines.push(`ملاحظة: ${firstItem.note}`);
+        }
+      } else {
+        const bundleQty =
+          typeof firstItem.offerQuantity === "number" && firstItem.offerQuantity > 1
+            ? firstItem.offerQuantity
+            : 1;
+        lines.push(`*${index + 1}) عرض: ${offerTitle}${bundleQty > 1 ? ` (× ${bundleQty})` : ""}*`);
+        lines.push(`السعر: ${priceLabel}`);
+        lines.push("محتويات العرض:");
+
+        const trimmedNotes = entry.items.map((item) => (item.note || "").trim());
+        const sharedNote =
+          entry.items.length > 1 &&
+          trimmedNotes[0].length > 0 &&
+          trimmedNotes.every((noteText) => noteText === trimmedNotes[0])
+            ? trimmedNotes[0]
+            : "";
+
+        entry.items.forEach((subItem) => {
+          const subName = pickArabicFirst(subItem.name);
+          const subQty = formatArabicQuantityWithUnit(subItem.quantity, subItem.salesUnit);
+          const choicesText = subItem.choices.length > 0 ? ` — ${formatChoicesText(subItem.choices)}` : "";
+          const individualNote = !sharedNote && subItem.note ? ` (ملاحظة: ${subItem.note})` : "";
+          lines.push(`- ${subName} (${subQty})${choicesText}${individualNote}`);
+        });
+
+        if (sharedNote) {
+          lines.push(`ملاحظة: ${sharedNote}`);
+        }
+      }
     }
 
-    if (item.note) {
-      lines.push(`ملاحظة: ${item.note}`);
-    }
-
-    if (index < items.length - 1) {
+    if (index < entries.length - 1) {
       lines.push("");
     }
   });
