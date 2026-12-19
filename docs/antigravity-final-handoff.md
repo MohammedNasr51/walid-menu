@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-19
+- **Last Updated:** 2026-12-20
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -368,6 +368,12 @@
   - Added a subtle boutique **اسألنا / Ask us** WhatsApp inquiry strip in `ProductModal.tsx` prefilled with product name, selected options, and link.
   - Replaced duplicate offer badges/countdowns with a single overhanging top-right crimson-and-gold promo speech-bubble badge (`.offer-promo-badge`: gold `لفترة محدودة` tab + red `وفر 15%` bubble), enlarged offer photo proportions (`~56%` desktop, `clamp(220px, 58vw, 268px)` mobile), removed leftover RTL desktop `padding-right` on `.offer-copy` so text sits cleanly flush without a wide right gap, and increased `.offer-slide-frame` top padding so the rotated gold tab is never clipped.
 
+### 1.23 Mobile Logo in the First Menu Banner (2026-12-20)
+
+- In `menu-web/src/styles.css`, the first banner below the navbar keeps its logo visible at widths of 720px and below. The logo scales from 76px to 150px with a square aspect ratio and a tighter decorative ring.
+- Added spacing between the logo and banner copy through 980px. At widths of 520px and below, the title scales down and both the title and description wrap into more balanced lines.
+- The loaded menu in `menu-web/src/components/Header.tsx` and the loading view in `menu-web/src/components/MenuSkeleton.tsx` share these styles.
+
 ---
 
 ## 2. Key File Map
@@ -387,7 +393,9 @@
 
 ## 3. Verification History
 
-Latest verified results (`2026-12-19`; observed earlier in this session — tests/builds were intentionally NOT rerun for the final commit; `dashboard-web` counts are from before the WhatsApp receipt change):
+Tests and builds were intentionally skipped for the December 20 handoff commit. The preceding mobile banner check used WebKit with a mocked menu API at widths of 320, 390, 520, 521, 720, 721, 768, and 980px in Arabic and English. The logo loaded and fit beside the copy without clipping or overlap at every width checked.
+
+The latest recorded test and build results are from December 19. The dashboard results predate the WhatsApp receipt change.
 
 | App | Tests | Build |
 | --- | --- | --- |
