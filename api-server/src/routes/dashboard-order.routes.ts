@@ -7,7 +7,12 @@ import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
 import { Order, Tenant } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
-import { normalizeWorkingHours, validateWorkingHoursInput } from "../working-hours.ts";
+import {
+  normalizeDeliverySettings,
+  normalizeWorkingHours,
+  validateDeliverySettingsInput,
+  validateWorkingHoursInput,
+} from "../working-hours.ts";
 
 export const WHATSAPP_NUMBER_REGEX = /^[1-9][0-9]{7,14}$/;
 
@@ -79,16 +84,24 @@ const workingHoursSchema = z.object({
   cartMessage: localizedMessageSchema(320).optional(),
 }).strict();
 
+const deliverySettingsSchema = z.object({
+  feeMode: z.enum(["by_area", "fixed", "free"]).optional(),
+  fixedFee: z.number().finite().min(0).max(10_000).optional(),
+  note: localizedMessageSchema(200).optional(),
+}).strict();
+
 const orderingSettingsSchema = z.object({
   orderingWhatsapp: z.string().optional(),
   socialLinks: socialLinksSchema.optional(),
   workingHours: workingHoursSchema.optional(),
+  deliverySettings: deliverySettingsSchema.optional(),
 }).strict().refine(
   (value) =>
     value.orderingWhatsapp !== undefined ||
     value.socialLinks !== undefined ||
-    value.workingHours !== undefined,
-  { message: "Provide orderingWhatsapp, socialLinks, or workingHours to update" },
+    value.workingHours !== undefined ||
+    value.deliverySettings !== undefined,
+  { message: "Provide orderingWhatsapp, socialLinks, workingHours, or deliverySettings to update" },
 );
 
 export const dashboardOrderRouter = Router();
@@ -103,6 +116,7 @@ dashboardOrderRouter.get("/ordering-settings", requirePermission("ordering_setti
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
     workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+    deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
   });
 }));
 
@@ -114,6 +128,7 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   const previousWhatsapp = typeof previousTenant?.orderingWhatsapp === "string" ? previousTenant.orderingWhatsapp : "";
   const previousSocial = serializeSocialLinks(previousTenant?.socialLinks as Record<string, unknown> | undefined);
   const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
+  const previousDeliverySettings = normalizeDeliverySettings(previousTenant?.deliverySettings as Record<string, unknown> | undefined);
 
   const setUpdate: Record<string, unknown> = {};
   const beforeAudit: Record<string, unknown> = {};
@@ -171,6 +186,16 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     afterAudit.workingHours = validated.value;
   }
 
+  if (parsed.deliverySettings !== undefined) {
+    const validated = validateDeliverySettingsInput(parsed.deliverySettings as Record<string, unknown>, previousDeliverySettings);
+    if (!validated.ok) {
+      return void response.status(400).json({ message: validated.message });
+    }
+    setUpdate.deliverySettings = validated.value;
+    beforeAudit.deliverySettings = previousDeliverySettings;
+    afterAudit.deliverySettings = validated.value;
+  }
+
   const tenant = await Tenant.findOneAndUpdate(
     { _id: user.tenantId },
     { $set: setUpdate },
@@ -183,6 +208,7 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   if (parsed.orderingWhatsapp !== undefined) updatedSections.push("WhatsApp ordering number");
   if (parsed.socialLinks !== undefined) updatedSections.push("social media links");
   if (parsed.workingHours !== undefined) updatedSections.push("working hours");
+  if (parsed.deliverySettings !== undefined) updatedSections.push("delivery settings");
 
   await recordAudit({
     user,
@@ -199,12 +225,17 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
     workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+    deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
   });
 }));
 
 const workingHoursUpdateBodySchema = z.object({
-  workingHours: workingHoursSchema,
-}).strict();
+  workingHours: workingHoursSchema.optional(),
+  deliverySettings: deliverySettingsSchema.optional(),
+}).strict().refine(
+  (value) => value.workingHours !== undefined || value.deliverySettings !== undefined,
+  { message: "Provide workingHours or deliverySettings to update" },
+);
 
 dashboardOrderRouter.get(
   "/working-hours",
@@ -214,6 +245,7 @@ dashboardOrderRouter.get(
     if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
     response.json({
       workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+      deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
     });
   }),
 );
@@ -226,15 +258,35 @@ dashboardOrderRouter.patch(
     const parsed = workingHoursUpdateBodySchema.parse(request.body);
     const previousTenant = await Tenant.findById(user.tenantId).lean();
     const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
+    const previousDeliverySettings = normalizeDeliverySettings(previousTenant?.deliverySettings as Record<string, unknown> | undefined);
 
-    const validated = validateWorkingHoursInput(parsed.workingHours as Record<string, unknown>, previousWorkingHours);
-    if (!validated.ok) {
-      return void response.status(400).json({ message: validated.message });
+    const setUpdate: Record<string, unknown> = {};
+    const beforeAudit: Record<string, unknown> = {};
+    const afterAudit: Record<string, unknown> = {};
+
+    if (parsed.workingHours !== undefined) {
+      const validated = validateWorkingHoursInput(parsed.workingHours as Record<string, unknown>, previousWorkingHours);
+      if (!validated.ok) {
+        return void response.status(400).json({ message: validated.message });
+      }
+      setUpdate.workingHours = validated.value;
+      beforeAudit.workingHours = previousWorkingHours;
+      afterAudit.workingHours = validated.value;
+    }
+
+    if (parsed.deliverySettings !== undefined) {
+      const validated = validateDeliverySettingsInput(parsed.deliverySettings as Record<string, unknown>, previousDeliverySettings);
+      if (!validated.ok) {
+        return void response.status(400).json({ message: validated.message });
+      }
+      setUpdate.deliverySettings = validated.value;
+      beforeAudit.deliverySettings = previousDeliverySettings;
+      afterAudit.deliverySettings = validated.value;
     }
 
     const tenant = await Tenant.findOneAndUpdate(
       { _id: user.tenantId },
-      { $set: { workingHours: validated.value } },
+      { $set: setUpdate },
       { new: true, runValidators: true },
     ).lean();
 
@@ -245,14 +297,15 @@ dashboardOrderRouter.patch(
       action: "update",
       entity: "ordering_settings",
       entityId: tenant._id,
-      summary: "Updated working hours",
-      before: { workingHours: previousWorkingHours },
-      after: { workingHours: validated.value },
+      summary: parsed.deliverySettings && !parsed.workingHours ? "Updated delivery settings" : "Updated working hours",
+      before: beforeAudit,
+      after: afterAudit,
     });
 
     await bumpMenuCacheVersion(user.tenantId);
     response.json({
       workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+      deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
     });
   }),
 );
@@ -267,6 +320,8 @@ const serializeDashboardOrder = (order: Record<string, any>) => ({
   createdAt: order.createdAt,
   status: order.status,
   total: order.total,
+  ...(typeof order.deliveryFee === "number" && order.deliveryFee > 0 ? { deliveryFee: order.deliveryFee } : {}),
+  ...(typeof order.orderNote === "string" && order.orderNote.trim() ? { orderNote: order.orderNote.trim() } : {}),
   items: order.items,
 });
 

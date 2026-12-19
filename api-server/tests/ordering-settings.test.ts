@@ -185,6 +185,11 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
       bannerMessage: { ar: "", en: "" },
       cartMessage: { ar: "", en: "" },
     };
+    const defaultDeliverySettings = {
+      feeMode: "by_area",
+      fixedFee: 0,
+      note: { ar: "", en: "" },
+    };
 
     const ownerRes = await request(app)
       .get("/api/dashboard/ordering-settings")
@@ -194,6 +199,7 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
       orderingWhatsapp: "201280001553",
       socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
       workingHours: defaultWorkingHours,
+      deliverySettings: defaultDeliverySettings,
     });
 
     const editorRes = await request(app)
@@ -204,6 +210,7 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
       orderingWhatsapp: "201280001553",
       socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
       workingHours: defaultWorkingHours,
+      deliverySettings: defaultDeliverySettings,
     });
   });
 
@@ -226,6 +233,11 @@ describe("Task 1: product salesUnit and WhatsApp ordering settings", () => {
         bannerTitle: { ar: "", en: "" },
         bannerMessage: { ar: "", en: "" },
         cartMessage: { ar: "", en: "" },
+      },
+      deliverySettings: {
+        feeMode: "by_area",
+        fixedFee: 0,
+        note: { ar: "", en: "" },
       },
     });
     expect(tenantDoc.orderingWhatsapp).toBe("201001234567");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateWorkingHours, formatTime12h, getClosedCopy } from "./workingHours";
+import { evaluateWorkingHours, formatTime12h, getClosedCopy, getOpenCopy } from "./workingHours";
 
 describe("menu workingHours", () => {
   it("evaluates open and closed windows including overnight shifts", () => {
@@ -80,5 +80,17 @@ describe("menu workingHours", () => {
     expect(en.headline).toContain("delivery");
     expect(en.headline).not.toContain("عربي");
     expect(en.body).not.toContain("عربية");
+  });
+
+  it("formats live open-until status copy in Arabic and English when open", () => {
+    const status = evaluateWorkingHours(
+      { enabled: true, timezone: "UTC", openTime: "09:00", closeTime: "23:00", days: [0, 1, 2, 3, 4, 5, 6] },
+      new Date("2026-12-06T14:00:00Z"),
+    );
+    expect(status.isOpen).toBe(true);
+    expect(getOpenCopy(status, "ar").pillLabel).toContain("التوصيل متاح الآن");
+    expect(getOpenCopy(status, "ar").pillLabel).toContain("11:00 م");
+    expect(getOpenCopy(status, "en").pillLabel).toContain("Delivery open now");
+    expect(getOpenCopy(status, "en").pillLabel).toContain("11:00 PM");
   });
 });

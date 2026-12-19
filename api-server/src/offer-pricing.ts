@@ -284,22 +284,27 @@ export function priceOffer(
       available = false;
     }
 
+    const variantGroupsList = Array.isArray(product?.variantGroups) ? product!.variantGroups! : [];
+    const extraGroupsList = Array.isArray(product?.extraGroups) ? product!.extraGroups! : [];
+    const variantGroupCount = variantGroupsList.length;
     const optionGroups: ProductOptionGroup[] = [
-      ...(Array.isArray(product?.variantGroups) ? product!.variantGroups! : []),
-      ...(Array.isArray(product?.extraGroups) ? product!.extraGroups! : []),
+      ...variantGroupsList,
+      ...extraGroupsList,
     ];
 
     const normalizedChoices: RequestedChoice[] = Array.isArray(item.choices)
       ? item.choices.map((c) => ({
           groupIndex: c.groupIndex,
           choiceIndexes: Array.isArray(c.choiceIndexes) ? [...c.choiceIndexes] : [],
+          ...(c.choiceQuantities ? { choiceQuantities: { ...c.choiceQuantities } } : {}),
         }))
       : [];
 
     const choiceLabels: Array<{ groupName: LocalizedText; choiceName: LocalizedText; priceDelta: number }> = [];
     const seenGroups = new Set<number>();
     const satisfiedGroups = new Set<number>();
-    let choicesDelta = 0;
+    let variantsDelta = 0;
+    let extrasTotal = 0;
 
     for (const selection of normalizedChoices) {
       if (seenGroups.has(selection.groupIndex)) {
@@ -309,6 +314,7 @@ export function priceOffer(
       seenGroups.add(selection.groupIndex);
 
       const group = optionGroups[selection.groupIndex];
+      const isExtraGroup = selection.groupIndex >= variantGroupCount;
       if (!group || !Array.isArray(group.choices)) {
         available = false;
         continue;
@@ -337,8 +343,13 @@ export function priceOffer(
           available = false;
           continue;
         }
+        const qty = selection.choiceQuantities?.[String(choiceIndex)] ?? 1;
         validCount += 1;
-        choicesDelta += priceDelta;
+        if (isExtraGroup) {
+          extrasTotal += priceDelta * qty;
+        } else {
+          variantsDelta += priceDelta * qty;
+        }
         choiceLabels.push({
           groupName: normalizeLocalizedText(group.name),
           choiceName: normalizeLocalizedText(choice.name),
@@ -359,9 +370,9 @@ export function priceOffer(
 
     if (!available) hasUnavailableItem = true;
 
-    const rawUnitPrice = (Number.isFinite(basePrice) ? basePrice : 0) + choicesDelta;
+    const rawUnitPrice = (Number.isFinite(basePrice) ? basePrice : 0) + variantsDelta;
     const unitPrice = roundMoney(rawUnitPrice);
-    const regularLineTotal = roundMoney(rawUnitPrice * item.quantity);
+    const regularLineTotal = roundMoney(rawUnitPrice * item.quantity + extrasTotal);
 
     return {
       productId,
@@ -417,7 +428,12 @@ export function normalizeChoiceSignature(choices: RequestedChoice[]): string {
       .filter((c) => c.choiceIndexes.length > 0)
       .map((c) => ({
         groupIndex: c.groupIndex,
-        choiceIndexes: [...c.choiceIndexes].sort((a, b) => a - b),
+        choices: [...c.choiceIndexes]
+          .sort((a, b) => a - b)
+          .map((idx) => {
+            const qty = c.choiceQuantities?.[String(idx)];
+            return [idx, typeof qty === "number" && Number.isInteger(qty) && qty > 1 ? qty : 1];
+          }),
       }))
       .sort((a, b) => a.groupIndex - b.groupIndex),
   );

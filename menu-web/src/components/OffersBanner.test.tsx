@@ -54,21 +54,25 @@ describe("public offers banner", () => {
     expect(html).not.toContain("أضف العرض للسلة");
   });
 
-  it("shows a limited-time urgency badge and remaining countdown for scheduled offers", () => {
+  it("combines the offer badge text and limited-time tag into a single overhanging promo badge without displaying countdown time", () => {
     const timedOffer: Offer = {
       ...offer,
+      badge: { ar: "وفر 15%", en: "Save 15%" },
       validTo: new Date(Date.now() + 3 * 3600_000).toISOString(),
     };
     const arHtml = renderToStaticMarkup(
       <OffersBanner offers={[timedOffer]} language="ar" t={(value) => value?.ar || ""} onChoose={() => {}} />,
     );
-    expect(arHtml).toContain("offer-limited-badge");
+    expect(arHtml).toContain("offer-promo-badge");
+    expect(arHtml).toContain("وفر 15%");
     expect(arHtml).toContain("لفترة محدودة");
-    expect(arHtml).toContain("ينتهي خلال");
+    expect(arHtml).not.toContain("ينتهي خلال");
+    expect(arHtml).not.toContain("offer-eyebrow");
 
     const enHtml = renderToStaticMarkup(
-      <OffersBanner offers={[offer]} language="en" t={(value) => value?.en || ""} onChoose={() => {}} />,
+      <OffersBanner offers={[timedOffer]} language="en" t={(value) => value?.en || ""} onChoose={() => {}} />,
     );
+    expect(enHtml).toContain("Save 15%");
     expect(enHtml).toContain("Limited time");
   });
 });

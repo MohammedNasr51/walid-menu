@@ -37,6 +37,11 @@ export const Tenant = mongoose.model(
         bannerMessage: L,
         cartMessage: L,
       },
+      deliverySettings: {
+        feeMode: { type: String, enum: ["by_area", "fixed", "free"], default: "by_area" },
+        fixedFee: { type: Number, default: 0 },
+        note: L,
+      },
       renewalDate: Date,
     },
     { timestamps: true },
@@ -231,6 +236,8 @@ const orderChoiceSnapshot = new mongoose.Schema(
     groupName: L,
     choiceName: L,
     priceDelta: { type: Number, required: true, default: 0 },
+    quantity: { type: Number, default: 1 },
+    kind: { type: String, enum: ["variant", "extra"], default: "variant" },
   },
   { _id: false },
 );
@@ -266,7 +273,9 @@ export const Order = mongoose.model(
         default: "whatsapp_opened",
       },
       items: { type: [orderItemSnapshot], required: true },
+      deliveryFee: { type: Number, default: 0 },
       total: { type: Number, required: true },
+      orderNote: { type: String, default: "", maxlength: 500 },
       whatsappUrl: { type: String, required: true },
       customer: {
         orderType: { type: String, enum: ["delivery", "pickup"], default: "delivery" },

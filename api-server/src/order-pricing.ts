@@ -29,6 +29,7 @@ export type PricedProduct = {
 export type RequestedChoice = {
   groupIndex: number;
   choiceIndexes: number[];
+  choiceQuantities?: Record<string, number>;
 };
 
 export type RequestedOrderItem = {
@@ -43,6 +44,8 @@ export type OrderChoiceSnapshot = {
   groupName: LocalizedText;
   choiceName: LocalizedText;
   priceDelta: number;
+  quantity?: number;
+  kind?: "variant" | "extra";
 };
 
 export type OrderItemSnapshot = {
@@ -117,15 +120,19 @@ export function priceOrderItems(
       );
     }
 
+    const variantGroupsList = Array.isArray(product.variantGroups) ? product.variantGroups : [];
+    const extraGroupsList = Array.isArray(product.extraGroups) ? product.extraGroups : [];
+    const variantGroupCount = variantGroupsList.length;
     const optionGroups: ProductOptionGroup[] = [
-      ...(Array.isArray(product.variantGroups) ? product.variantGroups : []),
-      ...(Array.isArray(product.extraGroups) ? product.extraGroups : []),
+      ...variantGroupsList,
+      ...extraGroupsList,
     ];
 
     const seenGroups = new Set<number>();
     const satisfiedGroups = new Set<number>();
     const choiceSnapshots: OrderChoiceSnapshot[] = [];
-    let choicesDelta = 0;
+    let variantsDelta = 0;
+    let extrasTotal = 0;
 
     for (const selection of requested.choices) {
       const { groupIndex, choiceIndexes } = selection;
@@ -139,11 +146,35 @@ export function priceOrderItems(
       }
 
       const group = optionGroups[groupIndex];
+      const isExtraGroup = groupIndex >= variantGroupCount;
       const groupChoices = Array.isArray(group.choices) ? group.choices : [];
       const seenChoices = new Set<number>();
+      const rawQuantities = selection.choiceQuantities;
 
       if (group.type !== "multi" && choiceIndexes.length > 1) {
         throw new OrderValidationError("Only one choice may be selected for a single-choice group");
+      }
+
+      if (rawQuantities !== undefined) {
+        if (!rawQuantities || typeof rawQuantities !== "object" || Array.isArray(rawQuantities)) {
+          throw new OrderValidationError("Invalid option quantities");
+        }
+        const selectedSet = new Set(choiceIndexes);
+        for (const [key, qty] of Object.entries(rawQuantities)) {
+          if (!/^\d+$/.test(key)) {
+            throw new OrderValidationError("Invalid option quantity key");
+          }
+          const idx = Number(key);
+          if (!selectedSet.has(idx)) {
+            throw new OrderValidationError("Quantity provided for an unselected option");
+          }
+          if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
+            throw new OrderValidationError("Option quantity must be a whole number between 1 and 99");
+          }
+          if (group.type !== "multi" && qty !== 1) {
+            throw new OrderValidationError("Quantity greater than 1 is only allowed for multi-choice options");
+          }
+        }
       }
 
       for (const choiceIndex of choiceIndexes) {
@@ -162,11 +193,18 @@ export function priceOrderItems(
           throw new OrderValidationError("Selected option has an invalid price delta");
         }
 
-        choicesDelta += priceDelta;
+        const choiceQty = rawQuantities?.[String(choiceIndex)] ?? 1;
+        if (isExtraGroup) {
+          extrasTotal += priceDelta * choiceQty;
+        } else {
+          variantsDelta += priceDelta * choiceQty;
+        }
         choiceSnapshots.push({
           groupName: normalizeLocalizedText(group.name),
           choiceName: normalizeLocalizedText(choice.name),
           priceDelta,
+          ...(choiceQty > 1 ? { quantity: choiceQty } : {}),
+          ...(isExtraGroup ? { kind: "extra" as const } : {}),
         });
       }
 
@@ -181,9 +219,9 @@ export function priceOrderItems(
       }
     }
 
-    const rawUnitPrice = basePrice + choicesDelta;
+    const rawUnitPrice = basePrice + variantsDelta;
     const unitPrice = roundMoney(rawUnitPrice);
-    const lineTotal = roundMoney(rawUnitPrice * requested.quantity);
+    const lineTotal = roundMoney(rawUnitPrice * requested.quantity + extrasTotal);
 
     snapshots.push({
       productId: product._id,
@@ -238,11 +276,43 @@ export type OrderCustomerInfo = {
   branch?: string;
 };
 
-function formatArabicItemCount(count: number): string {
-  if (count === 1) return "صنف واحد";
-  if (count === 2) return "صنفان";
-  if (count >= 3 && count <= 10) return `${count} أصناف`;
-  return `${count} صنف`;
+const DEFAULT_BUSINESS_NAME_AR = "حلواني وليد الطنطاوي";
+const ITEM_NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"] as const;
+
+function formatItemNumber(index: number): string {
+  if (index >= 0 && index < ITEM_NUMBER_EMOJIS.length) {
+    return ITEM_NUMBER_EMOJIS[index];
+  }
+  return `*(${index + 1})*`;
+}
+
+export type OrderDeliverySummary = {
+  feeMode?: "by_area" | "fixed" | "free";
+  deliveryFee?: number;
+  noteAr?: string;
+};
+
+function groupVariantChoices(choices: OrderChoiceSnapshot[]): Array<{ groupLabel: string; values: string[] }> {
+  const grouped: Array<{ groupLabel: string; values: string[] }> = [];
+  const byGroup = new Map<string, { groupLabel: string; values: string[] }>();
+
+  for (const choice of choices) {
+    const choiceLabel = pickArabicFirst(choice.choiceName);
+    if (!choiceLabel) continue;
+    const groupLabel = pickArabicFirst(choice.groupName);
+    const qtySuffix = typeof choice.quantity === "number" && choice.quantity > 1 ? ` × ${choice.quantity}` : "";
+    const formattedValue = `${choiceLabel}${qtySuffix}`;
+    const existing = byGroup.get(groupLabel);
+    if (existing) {
+      existing.values.push(formattedValue);
+    } else {
+      const next = { groupLabel, values: [formattedValue] };
+      byGroup.set(groupLabel, next);
+      grouped.push(next);
+    }
+  }
+
+  return grouped;
 }
 
 export function buildWhatsappMessage(params: {
@@ -251,10 +321,14 @@ export function buildWhatsappMessage(params: {
   items: OrderItemSnapshot[];
   total: number;
   customer?: OrderCustomerInfo;
+  businessName?: string;
+  orderNote?: string;
+  delivery?: OrderDeliverySummary;
 }): string {
-  const { reference, items, total, customer } = params;
+  const { reference, items, total, customer, businessName, orderNote, delivery } = params;
   const currency = "ج.م";
-  const divider = "──────────────";
+  const divider = "━━━━━━━━━━━━━━";
+  const displayBiz = businessName?.trim() || DEFAULT_BUSINESS_NAME_AR;
   const lines: string[] = [];
 
   type WhatsappEntry =
@@ -284,48 +358,96 @@ export function buildWhatsappMessage(params: {
     }
   }
 
-  lines.push("*طلب جديد*");
-  lines.push(`رقم الطلب: *${reference}*`);
+  // Branded opening (checkout summary — never claims order is received or confirmed)
+  lines.push(`✨ *${displayBiz}* ✨`);
+  lines.push("لحظات حلوة تبدأ من عندنا 🤎");
+  lines.push("");
+  lines.push(`🧾 رقم الطلب: *${reference}*`);
+  lines.push("");
   lines.push(divider);
-  lines.push(`*تفاصيل الطلب (${formatArabicItemCount(entries.length)}):*`);
+  lines.push("");
+  lines.push("🛍️ *تفاصيل طلبك*");
   lines.push("");
 
   let totalDiscount = 0;
+  let itemsSubtotal = 0;
 
-  const formatChoicesText = (choices: OrderChoiceSnapshot[]): string =>
+  const formatInlineChoices = (choices: OrderChoiceSnapshot[]): string =>
     choices
       .map((choice) => {
         const groupLabel = pickArabicFirst(choice.groupName);
         const choiceLabel = pickArabicFirst(choice.choiceName);
-        return groupLabel ? `${groupLabel}: ${choiceLabel}` : choiceLabel;
+        if (!choiceLabel) return "";
+        const qtySuffix = typeof choice.quantity === "number" && choice.quantity > 1 ? ` × ${choice.quantity}` : "";
+        return groupLabel ? `${groupLabel}: ${choiceLabel}${qtySuffix}` : `${choiceLabel}${qtySuffix}`;
       })
       .filter(Boolean)
       .join("، ");
 
   entries.forEach((entry, index) => {
+    const numBadge = formatItemNumber(index);
+
     if (entry.kind === "item") {
       const { item } = entry;
       const itemName = pickArabicFirst(item.name);
       const qtyLabel = formatArabicQuantityWithUnit(item.quantity, item.salesUnit);
+      itemsSubtotal = roundMoney(itemsSubtotal + item.lineTotal);
 
-      const discountAmt = typeof item.discountAmount === "number" && item.discountAmount > 0
-        ? roundMoney(item.discountAmount)
-        : 0;
+      const discountAmt =
+        typeof item.discountAmount === "number" && item.discountAmount > 0 ? roundMoney(item.discountAmount) : 0;
       totalDiscount = roundMoney(totalDiscount + discountAmt);
+      const regularTotal = item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt);
 
-      const priceLabel = discountAmt > 0
-        ? `*${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(item.regularLineTotal ?? roundMoney(item.lineTotal + discountAmt))} ${currency})`
-        : `*${formatMoneyAmount(item.lineTotal)} ${currency}*`;
+      const variantChoices = item.choices.filter((c) => c.kind !== "extra");
+      const extraChoices = item.choices.filter((c) => c.kind === "extra");
+      const trimmedNote = (item.note || "").trim();
 
-      lines.push(`*${index + 1}) ${itemName}*`);
-      lines.push(`الكمية: ${qtyLabel} | السعر: ${priceLabel}`);
+      lines.push(`${numBadge} *${itemName}*`);
+      lines.push(item.salesUnit === "kg" ? `   ⚖️ الوزن: ${qtyLabel}` : `   🍽️ الكمية: ${qtyLabel}`);
 
-      if (item.choices.length > 0) {
-        lines.push(`الاختيارات: ${formatChoicesText(item.choices)}`);
+      for (const group of groupVariantChoices(variantChoices)) {
+        const label = group.groupLabel || "الاختيار";
+        lines.push(`   🔸 ${label}: ${group.values.join("، ")}`);
       }
 
-      if (item.note) {
-        lines.push(`ملاحظة: ${item.note}`);
+      const extraLines = extraChoices
+        .map((extra) => {
+          const label = pickArabicFirst(extra.choiceName);
+          if (!label) return "";
+          const eqty = typeof extra.quantity === "number" && extra.quantity > 1 ? extra.quantity : 1;
+          const eTotal = roundMoney(extra.priceDelta * eqty);
+          const costPart = eTotal > 0 ? ` (${formatMoneyAmount(eTotal)} ${currency})` : "";
+          return `      ▫️ ${label} × ${eqty}${costPart}`;
+        })
+        .filter(Boolean);
+
+      if (extraLines.length > 0) {
+        lines.push("   ➕ الإضافات:");
+        lines.push(...extraLines);
+      }
+
+      if (trimmedNote) {
+        lines.push(`   📝 ملاحظة: ${trimmedNote}`);
+      }
+
+      if (extraLines.length > 0) {
+        if (discountAmt > 0) {
+          lines.push(
+            `   🏷️ إجمالي الصنف: *${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(regularTotal)} ${currency})`,
+          );
+        } else {
+          lines.push(`   💵 إجمالي الصنف: *${formatMoneyAmount(item.lineTotal)} ${currency}*`);
+        }
+      } else if (discountAmt > 0) {
+        lines.push(
+          `   🏷️ السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(regularTotal)} ${currency})`,
+        );
+      } else if (item.quantity !== 1) {
+        lines.push(
+          `   💵 السعر: ${formatMoneyAmount(item.unitPrice)} ${currency} × ${item.quantity} = *${formatMoneyAmount(item.lineTotal)} ${currency}*`,
+        );
+      } else {
+        lines.push(`   💵 السعر: *${formatMoneyAmount(item.lineTotal)} ${currency}*`);
       }
     } else {
       const firstItem = entry.items[0];
@@ -333,10 +455,10 @@ export function buildWhatsappMessage(params: {
         (firstItem.offerTitle ? pickArabicFirst(firstItem.offerTitle) : "") ||
         pickArabicFirst(firstItem.name) ||
         "عرض خاص";
-      const isStandaloneOffer =
-        entry.items.length === 1 && String(firstItem.productId) === entry.offerId;
+      const isStandaloneOffer = entry.items.length === 1 && String(firstItem.productId) === entry.offerId;
 
       const offerLineTotal = roundMoney(entry.items.reduce((sum, item) => sum + item.lineTotal, 0));
+      itemsSubtotal = roundMoney(itemsSubtotal + offerLineTotal);
       const offerDiscount = roundMoney(
         entry.items.reduce(
           (sum, item) => sum + (typeof item.discountAmount === "number" && item.discountAmount > 0 ? item.discountAmount : 0),
@@ -352,25 +474,26 @@ export function buildWhatsappMessage(params: {
       );
       totalDiscount = roundMoney(totalDiscount + offerDiscount);
 
-      const priceLabel = offerDiscount > 0
-        ? `*${formatMoneyAmount(offerLineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(offerRegularTotal)} ${currency})`
-        : `*${formatMoneyAmount(offerLineTotal)} ${currency}*`;
+      const offerPriceText =
+        offerDiscount > 0
+          ? `*${formatMoneyAmount(offerLineTotal)} ${currency}* (بدلًا من ${formatMoneyAmount(offerRegularTotal)} ${currency})`
+          : `*${formatMoneyAmount(offerLineTotal)} ${currency}*`;
+      const offerPriceIcon = offerDiscount > 0 ? "🏷️" : "💵";
 
       if (isStandaloneOffer) {
         const offerQty = firstItem.quantity;
-        lines.push(`*${index + 1}) عرض: ${offerTitle}*`);
-        lines.push(`الكمية: ${offerQty} عرض | السعر: ${priceLabel}`);
-        if (firstItem.note) {
-          lines.push(`ملاحظة: ${firstItem.note}`);
+        const trimmedNote = (firstItem.note || "").trim();
+        lines.push(`${numBadge} 🎁 *عرض: ${offerTitle}*`);
+        lines.push(`   🍽️ الكمية: ${offerQty} عرض`);
+        if (trimmedNote) {
+          lines.push(`   📝 ملاحظة: ${trimmedNote}`);
         }
+        lines.push(`   ${offerPriceIcon} السعر: ${offerPriceText}`);
       } else {
         const bundleQty =
-          typeof firstItem.offerQuantity === "number" && firstItem.offerQuantity > 1
-            ? firstItem.offerQuantity
-            : 1;
-        lines.push(`*${index + 1}) عرض: ${offerTitle}${bundleQty > 1 ? ` (× ${bundleQty})` : ""}*`);
-        lines.push(`السعر: ${priceLabel}`);
-        lines.push("محتويات العرض:");
+          typeof firstItem.offerQuantity === "number" && firstItem.offerQuantity > 1 ? firstItem.offerQuantity : 1;
+        lines.push(`${numBadge} 🎁 *عرض: ${offerTitle}${bundleQty > 1 ? ` (× ${bundleQty})` : ""}*`);
+        lines.push("   📦 محتويات العرض:");
 
         const trimmedNotes = entry.items.map((item) => (item.note || "").trim());
         const sharedNote =
@@ -383,14 +506,15 @@ export function buildWhatsappMessage(params: {
         entry.items.forEach((subItem) => {
           const subName = pickArabicFirst(subItem.name);
           const subQty = formatArabicQuantityWithUnit(subItem.quantity, subItem.salesUnit);
-          const choicesText = subItem.choices.length > 0 ? ` — ${formatChoicesText(subItem.choices)}` : "";
-          const individualNote = !sharedNote && subItem.note ? ` (ملاحظة: ${subItem.note})` : "";
-          lines.push(`- ${subName} (${subQty})${choicesText}${individualNote}`);
+          const choicesText = subItem.choices.length > 0 ? ` — ${formatInlineChoices(subItem.choices)}` : "";
+          const individualNote = !sharedNote && subItem.note?.trim() ? ` (ملاحظة: ${subItem.note.trim()})` : "";
+          lines.push(`      ▫️ ${subName} (${subQty})${choicesText}${individualNote}`);
         });
 
         if (sharedNote) {
-          lines.push(`ملاحظة: ${sharedNote}`);
+          lines.push(`   📝 ملاحظة: ${sharedNote}`);
         }
+        lines.push(`   ${offerPriceIcon} سعر العرض: ${offerPriceText}`);
       }
     }
 
@@ -399,29 +523,89 @@ export function buildWhatsappMessage(params: {
     }
   });
 
-  lines.push(divider);
-  if (totalDiscount > 0) {
-    lines.push(`إجمالي الخصم: ${formatMoneyAmount(totalDiscount)} ${currency}`);
-  }
-  lines.push(`*الإجمالي المطلوب: ${formatMoneyAmount(total)} ${currency}*`);
-  lines.push(divider);
-
   const orderType = customer?.orderType === "pickup" ? "pickup" : "delivery";
+  const deliveryMode = delivery?.feeMode ?? "by_area";
+  const deliveryFee =
+    orderType === "delivery" && deliveryMode === "fixed" && typeof delivery?.deliveryFee === "number" && delivery.deliveryFee > 0
+      ? roundMoney(delivery.deliveryFee)
+      : 0;
+  const isDeliveryByArea = orderType === "delivery" && deliveryMode === "by_area";
+
+  // Financial summary
+  lines.push("");
+  lines.push(divider);
+  lines.push("");
+  lines.push("🧾 *حساب طلبك*");
+  lines.push("");
+  lines.push(`💳 مجموع الأصناف: ${formatMoneyAmount(itemsSubtotal)} ${currency}`);
+
+  if (totalDiscount > 0) {
+    lines.push("");
+    lines.push(`🏷️ التوفير: ${formatMoneyAmount(totalDiscount)} ${currency}`);
+  }
+
+  lines.push("");
+  if (orderType === "pickup") {
+    lines.push("🏪 التوصيل: استلام من الفرع (بدون رسوم توصيل)");
+  } else if (deliveryMode === "free") {
+    lines.push("🛵 التوصيل: مجاني");
+  } else if (deliveryFee > 0) {
+    lines.push(`🛵 رسوم التوصيل: ${formatMoneyAmount(deliveryFee)} ${currency}`);
+  } else if (deliveryMode === "fixed") {
+    lines.push("🛵 التوصيل: مجاني");
+  } else {
+    const feeNote = delivery?.noteAr?.trim() || "تُحدَّد رسوم التوصيل حسب المنطقة عبر واتساب";
+    lines.push(`🛵 التوصيل: ${feeNote}`);
+  }
+
+  lines.push("");
+  lines.push(`💰 *الإجمالي: ${formatMoneyAmount(total)} ${currency}*`);
+  if (isDeliveryByArea) {
+    lines.push("(غير شامل رسوم التوصيل)");
+  }
+
+  // Customer & order details
   const customerName = customer?.name?.trim() || "";
   const customerPhone = customer?.phone?.trim() || "";
   const customerAddress = customer?.address?.trim() || "";
-  const hasAnyCustomerInfo = Boolean(customerName || customerPhone || customerAddress || customer?.orderType === "pickup");
+  const trimmedOrderNote = orderNote?.trim() || "";
 
-  if (orderType === "pickup") {
-    lines.push("*نوع الطلب:* استلام من الفرع");
-    lines.push(`الاسم: ${customerName}`);
-    lines.push(`الهاتف: ${customerPhone}`);
-  } else {
-    lines.push(hasAnyCustomerInfo ? "*بيانات التوصيل:*" : "*بيانات التوصيل (يرجى استكمالها):*");
-    lines.push(`الاسم: ${customerName}`);
-    lines.push(`الهاتف: ${customerPhone}`);
-    lines.push(`العنوان: ${customerAddress}`);
+  lines.push("");
+  lines.push(divider);
+  lines.push("");
+  lines.push("📋 *بيانات الطلب*");
+  lines.push("");
+  lines.push(`📦 نوع الطلب: ${orderType === "pickup" ? "استلام من الفرع" : "توصيل للمنزل"}`);
+
+  if (customerName) {
+    lines.push("");
+    lines.push(`👤 الاسم: ${customerName}`);
   }
+
+  if (customerPhone) {
+    lines.push("");
+    lines.push(`📞 الهاتف: ${customerPhone}`);
+  }
+
+  if (orderType === "delivery" && customerAddress) {
+    lines.push("");
+    lines.push("📍 العنوان:");
+    lines.push(customerAddress);
+  }
+
+  if (trimmedOrderNote) {
+    lines.push("");
+    lines.push("📝 ملاحظات الطلب:");
+    lines.push(trimmedOrderNote);
+  }
+
+  // Branded closing
+  lines.push("");
+  lines.push(divider);
+  lines.push("");
+  lines.push(`🤎 شكرًا لاختيارك ${displayBiz}`);
+  lines.push("");
+  lines.push("دايمًا بنحلّي لحظاتكم ✨");
 
   return lines.join("\n");
 }
@@ -433,7 +617,12 @@ export function buildWhatsappUrl(params: {
   items: OrderItemSnapshot[];
   total: number;
   customer?: OrderCustomerInfo;
+  businessName?: string;
+  orderNote?: string;
+  delivery?: OrderDeliverySummary;
 }): string {
   const message = buildWhatsappMessage(params);
-  return `https://wa.me/${params.whatsappDigits}?text=${encodeURIComponent(message)}`;
+  // Use api.whatsapp.com/send directly instead of wa.me to avoid the wa.me HTTP 302 redirect
+  // that corrupts 4-byte UTF-8 emojis into U+FFFD replacement characters on Windows WhatsApp Desktop.
+  return `https://api.whatsapp.com/send?phone=${encodeURIComponent(params.whatsappDigits)}&text=${encodeURIComponent(message)}`;
 }

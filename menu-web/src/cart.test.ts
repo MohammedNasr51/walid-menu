@@ -4,6 +4,7 @@ import {
   addOfferToCart,
   addProductToCart,
   buildOrderPayload,
+  cartItemCount,
   cartTotal,
   clearCheckoutAttempt,
   getCheckoutAttempt,
@@ -11,6 +12,7 @@ import {
   readCart,
   reconcileCart,
   removeCartLine,
+  updateCartLineExtraQuantity,
   updateOfferQuantity,
   validateCustomerInfo,
   writeCart,
@@ -98,6 +100,89 @@ describe("local cart", () => {
   it("adds selected size delta per unit", () => {
     const withSize = product({ basePrice: 50, salesUnit: "piece", variantGroups: [{ name: { ar: "حجم", en: "Size" }, type: "single", required: true, choices: [{ name: { ar: "كبير", en: "Large" }, priceDelta: 10 }] }] });
     expect(cartTotal([{ id: "a", productId: "p1", quantity: 2, choices: [{ groupIndex: 0, choiceIndexes: [0] }], note: "" }], [withSize])).toBe(120);
+  });
+
+  it("prices editable extra quantities, separates distinct extra quantities when merging, and validates choiceQuantities", () => {
+    const withExtras = product({
+      basePrice: 100,
+      salesUnit: "piece",
+      variantGroups: [
+        { name: { ar: "الحجم", en: "Size" }, type: "single", required: true, choices: [{ name: { ar: "وسط", en: "Medium" }, priceDelta: 20 }] },
+      ],
+      extraGroups: [
+        {
+          name: { ar: "إضافات", en: "Extras" },
+          type: "multi",
+          required: false,
+          choices: [
+            { name: { ar: "صوص شوكولاتة", en: "Chocolate" }, priceDelta: 10 },
+            { name: { ar: "مكسرات", en: "Nuts" }, priceDelta: 15 },
+          ],
+        },
+      ],
+    });
+
+    const lineA = {
+      id: "a",
+      productId: "p1",
+      quantity: 2,
+      choices: [
+        { groupIndex: 0, choiceIndexes: [0] },
+        { groupIndex: 1, choiceIndexes: [0, 1], choiceQuantities: { "0": 3, "1": 2 } },
+      ],
+      note: "",
+    };
+    // Independent extras: (100 base + 20 Medium) * 2 + (10*3 Chocolate + 15*2 Nuts) = 240 + 60 = 300
+    expect(cartTotal([lineA], [withExtras])).toBe(300);
+    expect(reconcileCart([lineA], [withExtras]).lines).toHaveLength(1);
+
+    // Editing an extra directly inside the cart updates quantity & total independently
+    const edited = updateCartLineExtraQuantity([lineA], "a", 1, 0, 4);
+    expect(cartTotal(edited, [withExtras])).toBe(310); // 240 + 40 + 30
+    const removedExtra = updateCartLineExtraQuantity(edited, "a", 1, 1, 0);
+    expect(cartTotal(removedExtra, [withExtras])).toBe(280); // 240 + 40
+
+    // Total cart item count sums piece quantities (e.g. 3 cakes + 2 drinks = 5) and counts kg lines as 1
+    expect(
+      cartItemCount(
+        [
+          { id: "c1", productId: "p1", quantity: 3, choices: [], note: "" },
+          { id: "c2", productId: "p2", quantity: 2, choices: [], note: "" },
+          { id: "c3", productId: "p3", quantity: 0.5, choices: [], note: "" },
+        ],
+        [
+          product({ _id: "p1", salesUnit: "piece" }),
+          product({ _id: "p2", salesUnit: "piece" }),
+          product({ _id: "p3", salesUnit: "kg" }),
+        ],
+      ),
+    ).toBe(6);
+
+    // Same extra quantities merge; different extra quantities stay separate
+    let merged = addProductToCart([lineA], { ...lineA, id: "b", quantity: 1 });
+    expect(merged).toHaveLength(1);
+    expect(merged[0].quantity).toBe(3);
+
+    merged = addProductToCart(merged, {
+      ...lineA,
+      id: "c",
+      quantity: 1,
+      choices: [
+        { groupIndex: 0, choiceIndexes: [0] },
+        { groupIndex: 1, choiceIndexes: [0, 1], choiceQuantities: { "0": 1, "1": 2 } },
+      ],
+    });
+    expect(merged).toHaveLength(2);
+
+    // Invalid quantity on single-select group is rejected
+    const invalidSingleQty = {
+      id: "bad",
+      productId: "p1",
+      quantity: 1,
+      choices: [{ groupIndex: 0, choiceIndexes: [0], choiceQuantities: { "0": 2 } }],
+      note: "",
+    };
+    expect(reconcileCart([invalidSingleQty], [withExtras]).lines).toEqual([]);
   });
 
   it("sends only identifiers, selections, quantities and notes to checkout", () => {

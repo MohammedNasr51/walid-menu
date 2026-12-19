@@ -5,6 +5,9 @@ import mongoose from "mongoose";
 import app from "../src/app.ts";
 import { env } from "../src/config.ts";
 import * as models from "../src/models.ts";
+import { buildWhatsappMessage, buildWhatsappUrl } from "../src/order-pricing.ts";
+
+const decodeWhatsappText = (whatsappUrl: string): string => new URL(whatsappUrl).searchParams.get("text") ?? "";
 
 const makeQuery = <T>(value: T) => ({
   sort: vi.fn().mockImplementation((sortSpec: Record<string, number>) => {
@@ -274,10 +277,10 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
       orderId: expect.any(String),
       reference: expect.any(String),
       total: 120,
-      whatsappUrl: expect.stringMatching(/^https:\/\/wa\.me\/201280001553\?text=/),
+      whatsappUrl: expect.stringMatching(/^https:\/\/api\.whatsapp\.com\/send\?phone=201280001553&text=/),
     });
 
-    const decodedMessage = decodeURIComponent(response.body.whatsappUrl.split("?text=")[1]);
+    const decodedMessage = decodeWhatsappText(response.body.whatsappUrl);
     expect(decodedMessage).toContain(response.body.reference);
     expect(decodedMessage).toContain("حلويات شرقية مشكلة");
     expect(decodedMessage).toContain("0.5");
@@ -318,13 +321,14 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
     expect(response.body.total).toBe(33.33);
     expect(ordersStore[0].items[0].lineTotal).toBe(33.33);
 
-    const decodedMessage = decodeURIComponent(response.body.whatsappUrl.split("?text=")[1]);
+    const decodedMessage = decodeWhatsappText(response.body.whatsappUrl);
     // WhatsApp message is always formatted in Arabic for staff even when customer browses in English
-    expect(decodedMessage).toContain("طلب جديد");
+    expect(decodedMessage).toContain("✨ *حلواني وليد الطنطاوي* ✨");
+    expect(decodedMessage).toContain("🛍️ *تفاصيل طلبك*");
     expect(decodedMessage).toContain("حلويات شرقية مشكلة");
-    expect(decodedMessage).toContain("0.25 كجم");
+    expect(decodedMessage).toContain("⚖️ الوزن: 0.25 كجم");
     expect(decodedMessage).toContain("Mixed pistachio and walnut");
-    expect(decodedMessage).toContain("الإجمالي المطلوب: 33.33 ج.م");
+    expect(decodedMessage).toContain("💰 *الإجمالي: 33.33 ج.م*");
   });
 
   it("prices piece items with size priceDelta applied per unit", async () => {
@@ -347,16 +351,151 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
       });
 
     expect(response.status).toBe(201);
-    // (100 base + 20 Medium + 10 Chocolate + 15 Nuts) * 2 = 290
-    expect(response.body.total).toBe(290);
+    // (100 base + 20 Medium) * 2 + (10 Chocolate + 15 Nuts independent) = 240 + 25 = 265
+    expect(response.body.total).toBe(265);
     expect(ordersStore[0].items[0]).toMatchObject({
       salesUnit: "piece",
       quantity: 2,
-      unitPrice: 145,
-      lineTotal: 290,
+      unitPrice: 120,
+      lineTotal: 265,
       note: "Extra cold",
     });
     expect(ordersStore[0].items[0].choices).toHaveLength(3);
+  });
+
+  it("prices editable multi-choice extra quantities independently from product quantity and includes × N counts in snapshots and WhatsApp summary", async () => {
+    const response = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-extra-quantities",
+        locale: "ar",
+        items: [
+          {
+            productId: pieceProductId.toString(),
+            quantity: 2,
+            choices: [
+              { groupIndex: 0, choiceIndexes: [1] },
+              { groupIndex: 1, choiceIndexes: [0, 1], choiceQuantities: { "0": 3, "1": 2 } },
+            ],
+            note: "",
+          },
+        ],
+      });
+
+    expect(response.status).toBe(201);
+    // (100 base + 20 Medium) * 2 + (10*3 Chocolate + 15*2 Nuts) = 240 + 60 = 300
+    expect(response.body.total).toBe(300);
+    expect(ordersStore[0].items[0].unitPrice).toBe(120);
+    expect(ordersStore[0].items[0].lineTotal).toBe(300);
+    expect(ordersStore[0].items[0].choices).toEqual([
+      { groupName: { ar: "الحجم", en: "Size" }, choiceName: { ar: "وسط", en: "Medium" }, priceDelta: 20 },
+      { groupName: { ar: "إضافات", en: "Extras" }, choiceName: { ar: "صوص شوكولاتة", en: "Chocolate sauce" }, priceDelta: 10, quantity: 3, kind: "extra" },
+      { groupName: { ar: "إضافات", en: "Extras" }, choiceName: { ar: "مكسرات", en: "Nuts" }, priceDelta: 15, quantity: 2, kind: "extra" },
+    ]);
+
+    const decodedMessage = decodeWhatsappText(response.body.whatsappUrl);
+    expect(decodedMessage).toContain("🔸 الحجم: وسط");
+    expect(decodedMessage).toContain("➕ الإضافات:");
+    expect(decodedMessage).toContain("▫️ صوص شوكولاتة × 3 (30 ج.م)");
+    expect(decodedMessage).toContain("▫️ مكسرات × 2 (30 ج.م)");
+    expect(decodedMessage).toContain("💵 إجمالي الصنف: *300 ج.م*");
+
+    // Reject quantity > 1 on a single-select group
+    const singleGroupQtyRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-single-qty-invalid",
+        locale: "ar",
+        items: [
+          {
+            productId: pieceProductId.toString(),
+            quantity: 1,
+            choices: [{ groupIndex: 0, choiceIndexes: [1], choiceQuantities: { "1": 2 } }],
+            note: "",
+          },
+        ],
+      });
+    expect(singleGroupQtyRes.status).toBe(400);
+
+    // Reject quantity for an unselected choice index
+    const unselectedQtyRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-unselected-qty-invalid",
+        locale: "ar",
+        items: [
+          {
+            productId: pieceProductId.toString(),
+            quantity: 1,
+            choices: [
+              { groupIndex: 0, choiceIndexes: [0] },
+              { groupIndex: 1, choiceIndexes: [0], choiceQuantities: { "1": 2 } },
+            ],
+            note: "",
+          },
+        ],
+      });
+    expect(unselectedQtyRes.status).toBe(400);
+  });
+
+  it("applies fixed delivery fee for delivery only, persists orderNote, and formats the upgraded WhatsApp receipt", async () => {
+    tenantADoc.deliverySettings = {
+      feeMode: "fixed",
+      fixedFee: 25,
+      note: { ar: "", en: "" },
+    };
+
+    const deliveryRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-fixed-delivery-fee",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "delivery",
+          name: "محمد نصر",
+          phone: "01019267521",
+          address: "المنزلة شارع الجيش",
+        },
+        orderNote: "تغليف هدية بدون رن الجرس",
+      });
+
+    expect(deliveryRes.status).toBe(201);
+    // 120 items + 25 delivery = 145
+    expect(deliveryRes.body.total).toBe(145);
+    expect(ordersStore[0].deliveryFee).toBe(25);
+    expect(ordersStore[0].orderNote).toBe("تغليف هدية بدون رن الجرس");
+
+    const deliveryMsg = decodeWhatsappText(deliveryRes.body.whatsappUrl);
+    expect(deliveryMsg).toContain("✨ *حلواني وليد الطنطاوي* ✨");
+    expect(deliveryMsg).toContain("🧾 *حساب طلبك*");
+    expect(deliveryMsg).toContain("🛵 رسوم التوصيل: 25 ج.م");
+    expect(deliveryMsg).toContain("📍 العنوان:\nالمنزلة شارع الجيش");
+    expect(deliveryMsg).toContain("📝 ملاحظات الطلب:\nتغليف هدية بدون رن الجرس");
+    expect(deliveryMsg).toContain("💰 *الإجمالي: 145 ج.م*");
+    expect(deliveryMsg).not.toContain("(غير شامل رسوم التوصيل)");
+
+    // Pickup does not incur fixed delivery fee
+    const pickupRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-pickup-no-fee",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "pickup",
+          name: "محمد نصر",
+          phone: "01019267521",
+        },
+      });
+
+    expect(pickupRes.status).toBe(201);
+    expect(pickupRes.body.total).toBe(120);
+    const pickupMsg = decodeWhatsappText(pickupRes.body.whatsappUrl);
+    expect(pickupMsg).toContain("📦 نوع الطلب: استلام من الفرع");
+    expect(pickupMsg).toContain("🏪 التوصيل: استلام من الفرع (بدون رسوم توصيل)");
+    expect(pickupMsg).not.toContain("📍 العنوان:");
+    expect(pickupMsg).not.toContain("(غير شامل رسوم التوصيل)");
   });
 
   it("replays the stored order idempotently for the same tenant and attemptId", async () => {
@@ -769,5 +908,102 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
         ],
       });
     expect(outOfRangeGroup.status).toBe(400);
+  });
+});
+
+describe("buildWhatsappMessage & buildWhatsappUrl branded receipt", () => {
+  const sampleItem = (index: number) => ({
+    productId: new mongoose.Types.ObjectId(),
+    name: { ar: `صنف حلو رقم ${index}`, en: `Sweet ${index}` },
+    salesUnit: "piece" as const,
+    quantity: 1,
+    basePrice: 50,
+    unitPrice: 50,
+    regularLineTotal: 50,
+    discountAmount: 0,
+    lineTotal: 50,
+    note: "",
+    choices: [],
+  });
+
+  it("uses keycap emojis for 1..10 and clean numeric fallback for 11+, preserves UTF-8 round-trip, and never claims confirmation", () => {
+    const items = Array.from({ length: 12 }, (_, idx) => sampleItem(idx + 1));
+    const url = buildWhatsappUrl({
+      whatsappDigits: "201280001553",
+      reference: "ORD-20261219-TEST12",
+      locale: "en",
+      items,
+      total: 600,
+      businessName: "حلواني وليد الطنطاوي",
+      delivery: { feeMode: "free" },
+      customer: {
+        orderType: "delivery",
+        name: "أحمد علي",
+        phone: "01001234567",
+        address: "شارع الجيش - المنزلة",
+      },
+    });
+
+    expect(url.startsWith("https://api.whatsapp.com/send?phone=201280001553&text=")).toBe(true);
+    const decoded = decodeWhatsappText(url);
+    expect(decoded).not.toContain("\uFFFD");
+    expect(decoded).toContain("1️⃣ *صنف حلو رقم 1*");
+    expect(decoded).toContain("🔟 *صنف حلو رقم 10*");
+    expect(decoded).toContain("*(11)* *صنف حلو رقم 11*");
+    expect(decoded).toContain("*(12)* *صنف حلو رقم 12*");
+    expect(decoded).toContain("🛵 التوصيل: مجاني");
+    expect(decoded).not.toContain("(غير شامل رسوم التوصيل)");
+    expect(decoded).toContain("🤎 شكرًا لاختيارك حلواني وليد الطنطاوي");
+    expect(decoded).toContain("دايمًا بنحلّي لحظاتكم ✨");
+
+    // Must never claim the order has been received or confirmed
+    expect(decoded).not.toContain("تم استلام");
+    expect(decoded).not.toContain("تم تأكيد");
+
+    // Empty options, extras, and notes must be omitted
+    expect(decoded).not.toContain("➕ الإضافات:");
+    expect(decoded).not.toContain("📝 ملاحظة:");
+    expect(decoded).not.toContain("📝 ملاحظات الطلب:");
+  });
+
+  it("adapts delivery section for by_area mode and standalone promotional offers", () => {
+    const standaloneOfferId = new mongoose.Types.ObjectId();
+    const msg = buildWhatsappMessage({
+      reference: "ORD-20261219-OFFER1",
+      locale: "ar",
+      items: [
+        {
+          productId: standaloneOfferId,
+          offerId: standaloneOfferId,
+          offerTitle: { ar: "بوكس السعادة", en: "Happiness Box" },
+          name: { ar: "بوكس السعادة", en: "Happiness Box" },
+          salesUnit: "piece",
+          quantity: 2,
+          basePrice: 150,
+          unitPrice: 120,
+          regularLineTotal: 300,
+          discountAmount: 60,
+          lineTotal: 240,
+          note: "مع بطاقة تهنئة",
+          choices: [],
+        },
+      ],
+      total: 240,
+      delivery: { feeMode: "by_area", noteAr: "تُحدَّد رسوم التوصيل حسب المنطقة" },
+      customer: {
+        orderType: "delivery",
+        name: "سارة محمود",
+        phone: "01112223334",
+        address: "حي الزهور",
+      },
+    });
+
+    expect(msg).toContain("1️⃣ 🎁 *عرض: بوكس السعادة*");
+    expect(msg).toContain("🍽️ الكمية: 2 عرض");
+    expect(msg).toContain("📝 ملاحظة: مع بطاقة تهنئة");
+    expect(msg).toContain("🏷️ السعر: *240 ج.م* (بدلًا من 300 ج.م)");
+    expect(msg).toContain("🏷️ التوفير: 60 ج.م");
+    expect(msg).toContain("🛵 التوصيل: تُحدَّد رسوم التوصيل حسب المنطقة");
+    expect(msg).toContain("💰 *الإجمالي: 240 ج.م*\n(غير شامل رسوم التوصيل)");
   });
 });

@@ -3,6 +3,20 @@ export type LocalizedMessage = {
   en: string;
 };
 
+export type DeliveryFeeMode = "by_area" | "fixed" | "free";
+
+export type DeliverySettings = {
+  feeMode: DeliveryFeeMode;
+  fixedFee: number;
+  note: LocalizedMessage;
+};
+
+export const DEFAULT_DELIVERY_SETTINGS: DeliverySettings = {
+  feeMode: "by_area",
+  fixedFee: 0,
+  note: { ar: "", en: "" },
+};
+
 export type WorkingHoursConfig = {
   enabled: boolean;
   timezone: string;
@@ -207,6 +221,71 @@ export function validateWorkingHoursInput(
   return {
     ok: true,
     value: { enabled, timezone, openTime, closeTime, days, bannerTitle, bannerMessage, cartMessage },
+  };
+}
+
+export function normalizeDeliverySettings(raw?: Record<string, unknown> | null): DeliverySettings {
+  if (!raw || typeof raw !== "object") {
+    return {
+      feeMode: DEFAULT_DELIVERY_SETTINGS.feeMode,
+      fixedFee: DEFAULT_DELIVERY_SETTINGS.fixedFee,
+      note: { ...DEFAULT_DELIVERY_SETTINGS.note },
+    };
+  }
+  const feeMode: DeliveryFeeMode =
+    raw.feeMode === "fixed" || raw.feeMode === "free" ? raw.feeMode : "by_area";
+  const rawFee = Number(raw.fixedFee ?? 0);
+  const fixedFee =
+    feeMode === "fixed" && Number.isFinite(rawFee) && rawFee > 0
+      ? Math.round((Math.min(rawFee, 10_000) + Number.EPSILON) * 100) / 100
+      : 0;
+  return {
+    feeMode,
+    fixedFee,
+    note: sanitizeLocalized(raw.note, 200),
+  };
+}
+
+export function validateDeliverySettingsInput(
+  raw: Record<string, unknown>,
+  fallback: DeliverySettings = DEFAULT_DELIVERY_SETTINGS,
+): { ok: true; value: DeliverySettings } | { ok: false; message: string } {
+  const feeMode: DeliveryFeeMode =
+    raw.feeMode !== undefined
+      ? raw.feeMode === "by_area" || raw.feeMode === "fixed" || raw.feeMode === "free"
+        ? raw.feeMode
+        : ("" as DeliveryFeeMode)
+      : fallback.feeMode;
+
+  if (feeMode !== "by_area" && feeMode !== "fixed" && feeMode !== "free") {
+    return { ok: false, message: "Invalid delivery fee mode. Use by_area, fixed, or free." };
+  }
+
+  let fixedFee = fallback.fixedFee;
+  if (raw.fixedFee !== undefined) {
+    const num = Number(raw.fixedFee);
+    if (!Number.isFinite(num) || num < 0 || num > 10_000) {
+      return { ok: false, message: "Delivery fee must be a valid non-negative number." };
+    }
+    fixedFee = Math.round((num + Number.EPSILON) * 100) / 100;
+  }
+
+  if (feeMode === "fixed" && fixedFee <= 0) {
+    return { ok: false, message: "Enter a fixed delivery fee greater than 0, or choose free delivery." };
+  }
+
+  const note =
+    raw.note !== undefined
+      ? sanitizeLocalized(raw.note, 200)
+      : sanitizeLocalized(fallback.note, 200);
+
+  return {
+    ok: true,
+    value: {
+      feeMode,
+      fixedFee: feeMode === "fixed" ? fixedFee : 0,
+      note,
+    },
   };
 }
 

@@ -5,8 +5,12 @@ import {
   LuArrowLeft as ArrowLeft,
   LuArrowRight as ArrowRight,
   LuChevronDown as ChevronDown,
+  LuCirclePlus as CirclePlus,
   LuClock as Clock,
   LuMapPin as MapPin,
+  LuMessageSquarePlus as MessageSquarePlus,
+  LuMinus as Minus,
+  LuPlus as Plus,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
   LuStore as Store,
@@ -17,17 +21,22 @@ import {
 } from "react-icons/lu";
 import {
   buildOrderPayload,
+  cartItemCount,
   cartLinePrice,
   cartTotal,
   clearCheckoutAttempt,
   getCheckoutAttempt,
+  getChoiceQuantity,
   isCustomerInfoComplete,
   isPackedOfferLine,
+  lineExtrasTotal,
   lineUnitPrice,
+  MAX_EXTRA_QUANTITY,
   maxOfferQuantity,
   readCustomerInfo,
   reconcileCart,
   removeCartLine,
+  updateCartLineExtraQuantity,
   updateOfferQuantity,
   validateCustomerInfo,
   writeCart,
@@ -36,7 +45,7 @@ import {
   type CustomerCheckoutInfo,
   type CustomerInfoField,
 } from "../cart";
-import type { Language, Offer, Product, Translate } from "../types";
+import type { DeliverySettings, Language, Offer, Product, Translate } from "../types";
 import { formatMoney, getTenantSlug } from "../utils";
 import { getClosedCopy, type WorkingHoursStatus } from "../workingHours";
 import { QuantityStepper } from "./QuantityStepper";
@@ -46,15 +55,18 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
-  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; showProductImages?: boolean; asPage?: boolean;
+  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; deliverySettings?: DeliverySettings; showProductImages?: boolean; asPage?: boolean;
   onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, deliverySettings, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
+  const [orderNote, setOrderNote] = useState("");
   const [customerOpen, setCustomerOpen] = useState(() => !isCustomerInfoComplete(customer));
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
+  const [expandedExtras, setExpandedExtras] = useState<Record<string, boolean>>({});
   const [customerSubmitted, setCustomerSubmitted] = useState(false);
   const [touchedFields, setTouchedFields] = useState<Partial<Record<CustomerInfoField, boolean>>>({});
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
@@ -81,6 +93,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     Boolean((customerSubmitted || touchedFields[field]) && customerValidation.errors[field]);
   const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
   const validLineIds = new Set(validLines.map((line) => line.id));
+  const totalCartItems = cartItemCount(lines, products);
 
   useEffect(() => {
     if (asPage || !open) return;
@@ -125,12 +138,13 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     try {
       const response = await fetch(`${API_URL}/public/${encodeURIComponent(getTenantSlug())}/orders`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers, customer), customer)),
+        body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers, customer, orderNote), customer, orderNote)),
       });
       const result = await response.json() as { message?: string; whatsappUrl?: string };
       if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
       writeCart([]);
       clearCheckoutAttempt();
+      setOrderNote("");
       onChange([]);
       window.location.assign(result.whatsappUrl);
     } catch (reason) {
@@ -239,7 +253,26 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                     onChange={(quantity) => change(updateOfferQuantity(lines, line.id, quantity))}
                   />
                 </div>
-                <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+                {line.note || expandedNotes[line.id] ? (
+                  <label className="cart-note">
+                    {ar ? "ملاحظة" : "Note"}
+                    <textarea
+                      maxLength={500}
+                      value={line.note}
+                      placeholder={ar ? "اكتب ملاحظة للعرض..." : "Add a note for this offer..."}
+                      onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))}
+                    />
+                  </label>
+                ) : (
+                  <button
+                    type="button"
+                    className="cart-note-toggle"
+                    onClick={() => setExpandedNotes((cur) => ({ ...cur, [line.id]: true }))}
+                  >
+                    <MessageSquarePlus aria-hidden="true" />
+                    <span>{ar ? "إضافة ملاحظة" : "Add note"}</span>
+                  </button>
+                )}
               </>
             )}
           </article>;
@@ -263,10 +296,44 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           );
         }
         const unit = product.salesUnit || "piece";
-        const unitLabel = unit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : "piece");
         const unitPrice = lineUnitPrice(line, product);
+        const extrasSubtotal = lineExtrasTotal(line, product);
         const totalPrice = cartLinePrice(line, product, offers);
-        const groups = [...(product.variantGroups || []), ...(product.extraGroups || [])];
+        const variantGroups = product.variantGroups || [];
+        const extraGroups = product.extraGroups || [];
+        const variantCount = variantGroups.length;
+        const multiExtraGroups = extraGroups
+          .map((group, idx) => ({ group, groupIndex: variantCount + idx }))
+          .filter(({ group }) => group.type === "multi" && group.choices.length > 0);
+        const variantLabels = line.choices
+          .filter((choice) => choice.groupIndex < variantCount)
+          .flatMap((choice) =>
+            choice.choiceIndexes.map((index) => t(variantGroups[choice.groupIndex]?.choices[index]?.name)),
+          )
+          .filter(Boolean);
+        const selectedExtraEntries = line.choices
+          .filter((choice) => choice.groupIndex >= variantCount)
+          .flatMap((choice) => {
+            const extraGroup = extraGroups[choice.groupIndex - variantCount];
+            if (!extraGroup) return [];
+            return choice.choiceIndexes
+              .map((choiceIndex) => {
+                const option = extraGroup.choices[choiceIndex];
+                if (!option) return null;
+                const qty = getChoiceQuantity(choice, choiceIndex);
+                return {
+                  groupIndex: choice.groupIndex,
+                  choiceIndex,
+                  isMulti: extraGroup.type === "multi",
+                  name: t(option.name),
+                  priceDelta: option.priceDelta || 0,
+                  qty,
+                };
+              })
+              .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+          });
+        const extrasEditorOpen = Boolean(expandedExtras[line.id]);
+
         return <article key={line.id}>
           <div className="cart-line-top">
             {showProductImages && (
@@ -291,28 +358,233 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                 onClick={() => change(removeCartLine(lines, line.id))}
                 aria-label={ar ? `حذف ${t(product.name)}` : `Remove ${t(product.name)}`}
               ><Trash2 aria-hidden="true" /></button></div>
-              {line.choices.length > 0 && <small>{line.choices.flatMap((choice) => choice.choiceIndexes.map((index) => t(groups[choice.groupIndex]?.choices[index]?.name))).filter(Boolean).join("، ")}</small>}
-              <div className="cart-line-pricing">
+              {variantLabels.length > 0 && <small>{variantLabels.join("، ")}</small>}
+              <div className="cart-line-pricing cart-line-pricing-compact">
                 <span className="cart-unit-price">
-                  {ar ? `سعر ${unit === "kg" ? "الكيلو" : "القطعة"}:` : `Per ${unitLabel}:`}{" "}
-                  {formatMoney(unitPrice, language)}
-                  {line.quantity !== 1 ? ` × ${line.quantity}` : ""}
+                  {line.quantity !== 1
+                    ? `${formatMoney(unitPrice, language)} × ${line.quantity}`
+                    : formatMoney(unitPrice, language)}
+                  {extrasSubtotal > 0
+                    ? (ar ? ` + إضافات ${formatMoney(extrasSubtotal, language)}` : ` + extras ${formatMoney(extrasSubtotal, language)}`)
+                    : ""}
                 </span>
-                <b className="cart-line-total">
-                  {ar ? "الإجمالي:" : "Total:"} {formatMoney(totalPrice, language)}
-                </b>
+                <b className="cart-line-total">{formatMoney(totalPrice, language)}</b>
               </div>
             </div>
           </div>
+
           <div className="cart-quantity-row"><span>{ar ? "الكمية" : "Quantity"}</span>
             <QuantityStepper value={line.quantity} unit={unit} language={language} onChange={(quantity) => change(lines.map((item) => item.id === line.id ? { ...item, quantity } : item))} /></div>
-          <label className="cart-note">{ar ? "ملاحظات التحضير" : "Preparation notes"}<textarea maxLength={500} value={line.note} onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))} /></label>
+
+          {selectedExtraEntries.length > 0 && !extrasEditorOpen && (
+            <div className="cart-extras-list" aria-label={ar ? "الإضافات المختارة" : "Selected extras"}>
+              {selectedExtraEntries.map((entry) => {
+                const entryCost = round2(entry.priceDelta * entry.qty);
+                return (
+                  <div className="cart-extra-row" key={`${entry.groupIndex}-${entry.choiceIndex}`}>
+                    <span className="cart-extra-label">
+                      <span>{entry.name}</span>
+                      {entryCost > 0 && <small>+{formatMoney(entryCost, language)}</small>}
+                    </span>
+                    {entry.isMulti ? (
+                      <div className="cart-extra-stepper" role="group" aria-label={ar ? `كمية ${entry.name}` : `Quantity for ${entry.name}`}>
+                        <button
+                          type="button"
+                          aria-label={ar ? `تقليل ${entry.name}` : `Decrease ${entry.name}`}
+                          onClick={() =>
+                            change(
+                              updateCartLineExtraQuantity(
+                                lines,
+                                line.id,
+                                entry.groupIndex,
+                                entry.choiceIndex,
+                                entry.qty - 1,
+                              ),
+                            )
+                          }
+                        >
+                          <Minus aria-hidden="true" />
+                        </button>
+                        <span>{entry.qty}</span>
+                        <button
+                          type="button"
+                          disabled={entry.qty >= MAX_EXTRA_QUANTITY}
+                          aria-label={ar ? `زيادة ${entry.name}` : `Increase ${entry.name}`}
+                          onClick={() =>
+                            change(
+                              updateCartLineExtraQuantity(
+                                lines,
+                                line.id,
+                                entry.groupIndex,
+                                entry.choiceIndex,
+                                entry.qty + 1,
+                              ),
+                            )
+                          }
+                        >
+                          <Plus aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : (
+                      entry.qty > 1 && <small>× {entry.qty}</small>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {extrasEditorOpen && multiExtraGroups.length > 0 && (
+            <div className="cart-extras-editor">
+              {multiExtraGroups.map(({ group, groupIndex }) => {
+                const selection = line.choices.find((c) => c.groupIndex === groupIndex);
+                return (
+                  <div className="cart-extras-list" key={groupIndex}>
+                    {group.choices.map((option, choiceIndex) => {
+                      const selected = selection?.choiceIndexes.includes(choiceIndex) || false;
+                      const qty = selected && selection ? getChoiceQuantity(selection, choiceIndex) : 0;
+                      const optionName = t(option.name);
+                      const rowCost = round2((option.priceDelta || 0) * Math.max(1, qty));
+                      return (
+                        <div className={`cart-extra-row${qty > 0 ? " is-active" : ""}`} key={choiceIndex}>
+                          <span className="cart-extra-label">
+                            <span>{optionName}</span>
+                            {option.priceDelta > 0 && (
+                              <small>+{formatMoney(qty > 1 ? rowCost : option.priceDelta, language)}</small>
+                            )}
+                          </span>
+                          {qty > 0 ? (
+                            <div className="cart-extra-stepper" role="group" aria-label={ar ? `كمية ${optionName}` : `Quantity for ${optionName}`}>
+                              <button
+                                type="button"
+                                aria-label={ar ? `تقليل ${optionName}` : `Decrease ${optionName}`}
+                                onClick={() =>
+                                  change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty - 1))
+                                }
+                              >
+                                <Minus aria-hidden="true" />
+                              </button>
+                              <span>{qty}</span>
+                              <button
+                                type="button"
+                                disabled={qty >= MAX_EXTRA_QUANTITY}
+                                aria-label={ar ? `زيادة ${optionName}` : `Increase ${optionName}`}
+                                onClick={() =>
+                                  change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty + 1))
+                                }
+                              >
+                                <Plus aria-hidden="true" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="cart-extra-add-btn"
+                              aria-label={ar ? `إضافة ${optionName}` : `Add ${optionName}`}
+                              onClick={() =>
+                                change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, 1))
+                              }
+                            >
+                              <Plus aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="cart-line-inline-actions">
+            {multiExtraGroups.length > 0 && (
+              <button
+                type="button"
+                className={`cart-note-toggle${extrasEditorOpen ? " is-active" : ""}`}
+                aria-expanded={extrasEditorOpen}
+                onClick={() => setExpandedExtras((cur) => ({ ...cur, [line.id]: !cur[line.id] }))}
+              >
+                <CirclePlus aria-hidden="true" />
+                <span>
+                  {extrasEditorOpen
+                    ? (ar ? "إخفاء الإضافات" : "Hide extras")
+                    : selectedExtraEntries.length > 0
+                      ? (ar ? "تعديل الإضافات" : "Edit extras")
+                      : (ar ? "إضافة إضافات" : "Add extras")}
+                </span>
+              </button>
+            )}
+            {!(line.note || expandedNotes[line.id]) && (
+              <button
+                type="button"
+                className="cart-note-toggle"
+                onClick={() => setExpandedNotes((cur) => ({ ...cur, [line.id]: true }))}
+              >
+                <MessageSquarePlus aria-hidden="true" />
+                <span>{ar ? "إضافة ملاحظة" : "Add note"}</span>
+              </button>
+            )}
+          </div>
+
+          {(line.note || expandedNotes[line.id]) && (
+            <label className="cart-note">
+              {ar ? "ملاحظة" : "Note"}
+              <textarea
+                maxLength={500}
+                value={line.note}
+                placeholder={ar ? "اكتب ملاحظة التحضير..." : "Add a preparation note..."}
+                onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))}
+              />
+            </label>
+          )}
         </article>;
       })}</div>
   );
 
+  const itemsSubtotal = cartTotal(validLines, products, offers);
+  const feeMode = deliverySettings?.feeMode ?? "by_area";
+  const isDelivery = customer.orderType === "delivery";
+  const appliedDeliveryFee =
+    isDelivery && feeMode === "fixed" && typeof deliverySettings?.fixedFee === "number" && deliverySettings.fixedFee > 0
+      ? round2(deliverySettings.fixedFee)
+      : 0;
+  const grandTotal = round2(itemsSubtotal + appliedDeliveryFee);
+  const deliveryPolicyNote =
+    (ar ? deliverySettings?.note?.ar?.trim() : deliverySettings?.note?.en?.trim()) ||
+    (ar
+      ? "تُحدَّد رسوم التوصيل حسب المنطقة عبر واتساب"
+      : "Delivery fee is confirmed by area on WhatsApp");
+
   const summaryBlock = (
-    <div className={asPage ? "cart-foot cart-page-summary" : "cart-foot"}><p><span>{ar ? "الإجمالي" : "Total"}</span><strong>{formatMoney(cartTotal(validLines, products, offers), language)}</strong></p>
+    <div className={asPage ? "cart-foot cart-page-summary" : "cart-foot"}>
+      {validLines.length > 0 && appliedDeliveryFee > 0 && (
+        <div className="cart-subtotal-breakdown">
+          <div>
+            <span>{ar ? "الأصناف" : "Items"}</span>
+            <span>{formatMoney(itemsSubtotal, language)}</span>
+          </div>
+          <div>
+            <span>{ar ? "التوصيل" : "Delivery"}</span>
+            <span>+ {formatMoney(appliedDeliveryFee, language)}</span>
+          </div>
+        </div>
+      )}
+      <div className="cart-total-header">
+        <p>
+          <span>{ar ? "الإجمالي" : "Total"}</span>
+          <strong>{formatMoney(grandTotal, language)}</strong>
+        </p>
+        {validLines.length > 0 && appliedDeliveryFee === 0 && (
+          <small className={`cart-delivery-inline${!isDelivery || feeMode === "free" ? " is-free" : ""}`}>
+            {!isDelivery
+              ? (ar ? "استلام من الفرع · بدون رسوم توصيل" : "Branch pickup · No delivery fee")
+              : feeMode === "free"
+                ? (ar ? "توصيل مجاني" : "Free delivery")
+                : deliveryPolicyNote}
+          </small>
+        )}
+      </div>
         {!isClosed && validLines.length > 0 && (
           <div className={`cart-customer-box${customerOpen ? " open" : ""}${customerSubmitted && !customerValidation.valid ? " has-error" : ""}`}>
             <button
@@ -424,6 +696,16 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                       )}
                     </div>
                   )}
+                  <div className="cart-customer-field">
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={orderNote}
+                      onChange={(event) => setOrderNote(event.target.value)}
+                      placeholder={ar ? "ملاحظات عامة على الطلب (اختياري — مثال: تغليف هدية)" : "General order note (optional — e.g. gift wrap)"}
+                      aria-label={ar ? "ملاحظات عامة على الطلب" : "General order note"}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -438,7 +720,6 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             <><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</>
           )}
         </button>
-        {!isClosed && <small>{ar ? "سيتم إرسال بياناتك وتفاصيل الطلب جاهزة داخل محادثة واتساب." : "Your details and order summary will be prefilled in WhatsApp chat."}</small>}
       </div>
   );
 
@@ -506,7 +787,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             <h1 id="cart-page-title" className="subpage-title">
               <ShoppingBag aria-hidden="true" />
               <span>{ar ? "سلة الطلب" : "Your cart"}</span>
-              {lines.length > 0 && <b className="subpage-count">{lines.length}</b>}
+              {totalCartItems > 0 && <b className="subpage-count">{totalCartItems}</b>}
             </h1>
             {lines.length > 0 && (
               <button
@@ -554,7 +835,10 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
     <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
       <div className="cart-head">
-        <h2><ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}</h2>
+        <h2>
+          <ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}
+          {totalCartItems > 0 && <span className="cart-head-count">{totalCartItems}</span>}
+        </h2>
         <div className="cart-head-actions">
           {lines.length > 0 && (
             <button

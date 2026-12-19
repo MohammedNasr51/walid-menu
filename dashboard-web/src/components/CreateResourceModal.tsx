@@ -50,8 +50,28 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const categories = useQuery<ResourceItem[]>({
     queryKey: ["categories"],
     queryFn: () => apiRequest("/dashboard/categories"),
-    enabled: type === "products",
+    enabled: type === "products" || type === "categories",
   });
+  const topLevelParentOptions = useMemo(
+    () =>
+      (categories.data || []).filter(
+        (cat) => !cat.parentId && cat._id !== item?._id,
+      ),
+    [categories.data, item?._id],
+  );
+  const categoryLabelById = useMemo(() => {
+    const all = categories.data || [];
+    const byId = new Map(all.map((cat) => [cat._id, cat]));
+    const labels = new Map<string, string>();
+    for (const cat of all) {
+      const parent = cat.parentId ? byId.get(cat.parentId) : undefined;
+      labels.set(
+        cat._id,
+        parent ? `${parent.name?.ar || parent.name?.en || ""} ← ${cat.name?.ar || cat.name?.en || ""}` : (cat.name?.ar || cat.name?.en || ""),
+      );
+    }
+    return labels;
+  }, [categories.data]);
   const products = useQuery<ResourceItem[]>({
     queryKey: ["products"],
     queryFn: () => apiRequest("/dashboard/products"),
@@ -145,7 +165,14 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
     }
 
     if (type === "categories") {
-      save.mutate({ name, description, visible: form.get("active") === "on", sortOrder });
+      const parentIdRaw = String(form.get("parentId") || "").trim();
+      save.mutate({
+        name,
+        description,
+        parentId: parentIdRaw || null,
+        visible: form.get("active") === "on",
+        sortOrder,
+      });
       return;
     }
 
@@ -247,9 +274,22 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2>{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
       <div className="two"><label>الاسم بالعربية<input name="ar" defaultValue={displayName?.ar} required /></label><label>English name<input name="en" dir="ltr" defaultValue={displayName?.en} required /></label></div>
       <div className="two"><label>الوصف / العنوان بالعربية<textarea name="detailsAr" defaultValue={details?.ar} /></label><label>English description / address<textarea name="detailsEn" dir="ltr" defaultValue={details?.en} /></label></div>
+      {type === "categories" && (
+        <label>
+          القسم الرئيسي (اختياري — لإنشاء قسم فرعي)
+          <select name="parentId" defaultValue={item?.parentId || ""}>
+            <option value="">قسم رئيسي مستقل</option>
+            {topLevelParentOptions.map((cat) => (
+              <option value={cat._id} key={cat._id}>
+                {cat.name?.ar || cat.name?.en}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {type === "products" && <>
         <label>وحدة البيع<select name="salesUnit" defaultValue={item?.salesUnit || "piece"}><option value="piece">بالقطعة</option><option value="kg">بالكيلو (يمكن طلب ربع أو نصف كيلو)</option></select></label>
-        <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" value={calculatedPrice} onChange={(event) => setPrice(Number(event.target.value))} readOnly={hasDiscount} required /></label></div>
+        <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{categoryLabelById.get(category._id) || category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" value={calculatedPrice} onChange={(event) => setPrice(Number(event.target.value))} readOnly={hasDiscount} required /></label></div>
         <ImageUploadField
           label="صورة المنتج (عالية الدقة)"
           folder="products"

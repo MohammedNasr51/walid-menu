@@ -2,6 +2,8 @@ import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useR
 import { useQuery } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import {
+  LuArrowLeft as ArrowLeft,
+  LuArrowRight as ArrowRight,
   LuArrowUpDown as ArrowUpDown,
   LuGrip as Grip,
   LuHeart as Heart,
@@ -12,8 +14,8 @@ import {
   LuShoppingBag as ShoppingBag,
   LuX as X,
 } from "react-icons/lu";
-import { addOfferToCart, addProductToCart, isPackedOfferLine, readCart, removeCartLine, updateOfferQuantity, writeCart, type CartLine } from "./cart";
-import { CategorySidebar } from "./components/CategorySidebar";
+import { addOfferToCart, addProductToCart, cartItemCount, cartTotal, isPackedOfferLine, readCart, removeCartLine, updateOfferQuantity, writeCart, type CartLine } from "./cart";
+import { CategorySidebar, type CategoryGroupMeta } from "./components/CategorySidebar";
 import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { Locations } from "./components/Locations";
@@ -28,17 +30,18 @@ import {
   buildMenuPath,
   buildProductPath,
   findProductByParam,
+  formatMoney,
   getProductSlug,
   getTenantSlug,
   localize,
   parseMenuRoute,
   type MenuRoute,
 } from "./utils";
-import { filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
+import { ALL_CATEGORY_ID, filterProducts, type ProductSort, type ProductUnitFilter } from "./productSearch";
 import { recordMenuEvent } from "./insights";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
 import { applyDynamicSeo } from "./seo";
-import { evaluateWorkingHours, getClosedCopy } from "./workingHours";
+import { evaluateWorkingHours, getClosedCopy, getOpenCopy } from "./workingHours";
 
 const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
 const FeedbackSection = lazy(() => import("./components/FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
@@ -135,16 +138,21 @@ export function App() {
   const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
   const [sortBy, setSortBy] = useState<ProductSort>("default");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
   const [cart, setCart] = useState<CartLine[]>(readCart);
   const [cartMounted, setCartMounted] = useState(() => parseMenuRoute().view === "cart");
   const [cartOpen, setCartOpen] = useState(() => parseMenuRoute().view === "cart");
   const [offerError, setOfferError] = useState("");
+  const [offersReady, setOffersReady] = useState(false);
+  const [pwaFreshTimedOut, setPwaFreshTimedOut] = useState(false);
   const [workingHoursTick, setWorkingHoursTick] = useState(0);
   const deferredSearch = useDeferredValue(search);
   const menuViewRecorded = useRef(false);
   const inAppDepthRef = useRef(0);
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
+  const pwaDismissedRef = useRef(false);
+  const markOffersReady = useCallback(() => setOffersReady(true), []);
   const menuQuery = useQuery({
     queryKey: ["public-menu", slug],
     queryFn: fetchMenu,
@@ -167,11 +175,6 @@ export function App() {
     if (route.view !== "product" || !menuQuery.data) return null;
     return findProductByParam(route.productParam, menuQuery.data.products) ?? null;
   }, [route, menuQuery.data]);
-
-  useEffect(() => {
-    const firstCategory = menuQuery.data?.categories[0];
-    if (firstCategory && !selectedCategoryId) setSelectedCategoryId(firstCategory._id);
-  }, [menuQuery.data, selectedCategoryId]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -197,7 +200,14 @@ export function App() {
   // Normalize legacy ?product=<slug> links to clean /product/<slug> route and sync category
   useEffect(() => {
     if (route.view !== "product" || !selectedProduct || !menuQuery.data) return;
-    setSelectedCategoryId(selectedProduct.categoryId);
+    const cat = menuQuery.data.categories.find((c) => c._id === selectedProduct.categoryId);
+    if (cat?.parentId) {
+      setSelectedCategoryId(cat.parentId);
+      setSelectedSubcategoryId(cat._id);
+    } else {
+      setSelectedCategoryId(selectedProduct.categoryId);
+      setSelectedSubcategoryId("");
+    }
     const canonicalPath = buildProductPath(getProductSlug(selectedProduct, menuQuery.data.products), route.tenantPrefix);
     try {
       if (window.location.pathname !== canonicalPath || window.location.search.includes("product=")) {
@@ -221,43 +231,73 @@ export function App() {
       return;
     }
     document.documentElement.classList.add("pwa-standalone");
+    const freshTimer = window.setTimeout(() => {
+      setPwaFreshTimedOut(true);
+    }, 1600);
     const safetyTimer = window.setTimeout(() => {
+      pwaDismissedRef.current = true;
       dismissPwaSplash(document);
     }, 4000);
-    return () => window.clearTimeout(safetyTimer);
+    return () => {
+      window.clearTimeout(freshTimer);
+      window.clearTimeout(safetyTimer);
+    };
   }, []);
 
   useEffect(() => {
-    if (!isPwaRef.current) return;
+    if (!isPwaRef.current || pwaDismissedRef.current) return;
     if (menuQuery.isLoading && !menuQuery.data) return;
+
+    const hasOffers = Boolean(menuQuery.data?.offers?.length);
+    if (hasOffers) {
+      void import("./components/OffersBanner").catch(() => undefined);
+    }
+
+    // On repeat PWA opens with cached placeholderData, wait briefly for fresh data
+    // so offer banners / closed status bars / updated items settle behind the splash.
+    if (menuQuery.isPlaceholderData && !pwaFreshTimedOut) return;
+
+    // Wait for OffersBanner lazy chunk + Swiper to actually mount in the DOM before revealing.
+    if (hasOffers && !offersReady && !pwaFreshTimedOut) return;
+
     let cancelled = false;
     let raf1 = 0;
     let raf2 = 0;
     let timer = 0;
+    let fontsTimer = 0;
     const elapsed = Date.now() - pwaMountedAtRef.current;
     const remaining = Math.max(0, 450 - elapsed);
-    const hasOffers = Boolean(menuQuery.data?.offers?.length);
-    const preload = hasOffers
-      ? import("./components/OffersBanner").catch(() => undefined)
-      : Promise.resolve();
     const minWait = new Promise<void>((resolve) => {
       timer = window.setTimeout(resolve, remaining);
     });
-    void Promise.all([preload, minWait]).then(() => {
-      if (cancelled) return;
+    const fontsReady =
+      typeof document !== "undefined" && "fonts" in document && document.fonts?.ready
+        ? Promise.race([
+            document.fonts.ready.then(() => undefined).catch(() => undefined),
+            new Promise<void>((resolve) => {
+              fontsTimer = window.setTimeout(resolve, 1400);
+            }),
+          ])
+        : Promise.resolve();
+
+    void Promise.all([minWait, fontsReady]).then(() => {
+      if (cancelled || pwaDismissedRef.current) return;
       raf1 = window.requestAnimationFrame(() => {
         raf2 = window.requestAnimationFrame(() => {
-          if (!cancelled) dismissPwaSplash(document);
+          if (cancelled || pwaDismissedRef.current) return;
+          pwaDismissedRef.current = true;
+          dismissPwaSplash(document);
         });
       });
     });
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearTimeout(fontsTimer);
       if (raf1) window.cancelAnimationFrame(raf1);
       if (raf2) window.cancelAnimationFrame(raf2);
     };
-  }, [menuQuery.isLoading, menuQuery.data]);
+  }, [menuQuery.isLoading, menuQuery.data, menuQuery.isPlaceholderData, offersReady, pwaFreshTimedOut]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -439,7 +479,75 @@ export function App() {
     () => new Map((menuQuery.data?.categories ?? []).map((category) => [category._id, category])),
     [menuQuery.data],
   );
-  const selectedCategory = categoriesById.get(selectedCategoryId);
+  const categoryGroups = useMemo<CategoryGroupMeta[]>(() => {
+    const allCategories = menuQuery.data?.categories ?? [];
+    const allProducts = menuQuery.data?.products ?? [];
+    const byId = new Map(allCategories.map((c) => [c._id, c]));
+    const countByCat = new Map<string, number>();
+    const thumbByCat = new Map<string, string>();
+    for (const product of allProducts) {
+      countByCat.set(product.categoryId, (countByCat.get(product.categoryId) ?? 0) + 1);
+      if (product.image && !thumbByCat.has(product.categoryId)) {
+        thumbByCat.set(product.categoryId, product.image);
+      }
+    }
+    const childrenByParent = new Map<string, typeof allCategories>();
+    const topLevel: typeof allCategories = [];
+    for (const cat of allCategories) {
+      if (cat.parentId && byId.has(cat.parentId) && cat.parentId !== cat._id) {
+        const list = childrenByParent.get(cat.parentId) ?? [];
+        list.push(cat);
+        childrenByParent.set(cat.parentId, list);
+      } else {
+        topLevel.push(cat);
+      }
+    }
+    return topLevel.map((parent) => {
+      const subs = (childrenByParent.get(parent._id) ?? []).map((sub) => ({
+        category: sub,
+        count: countByCat.get(sub._id) ?? 0,
+      }));
+      const totalCount =
+        (countByCat.get(parent._id) ?? 0) + subs.reduce((sum, s) => sum + s.count, 0);
+      const thumbnail =
+        thumbByCat.get(parent._id) ||
+        subs.map((s) => thumbByCat.get(s.category._id)).find(Boolean);
+      return {
+        category: parent,
+        subcategories: subs,
+        count: totalCount,
+        thumbnail,
+      };
+    });
+  }, [menuQuery.data]);
+
+  const activeCategoryId =
+    selectedCategoryId ||
+    (categoryGroups.length > 1
+      ? ALL_CATEGORY_ID
+      : categoryGroups[0]?.category._id || menuQuery.data?.categories[0]?._id || "");
+  const activeGroup = useMemo(
+    () => categoryGroups.find((g) => g.category._id === activeCategoryId),
+    [categoryGroups, activeCategoryId],
+  );
+  const effectiveSubcategoryId = useMemo(() => {
+    if (!selectedSubcategoryId || !activeGroup) return "";
+    return activeGroup.subcategories.some((s) => s.category._id === selectedSubcategoryId)
+      ? selectedSubcategoryId
+      : "";
+  }, [selectedSubcategoryId, activeGroup]);
+  const allowedCategoryIds = useMemo(() => {
+    if (activeCategoryId === ALL_CATEGORY_ID) return undefined;
+    if (effectiveSubcategoryId) return new Set([effectiveSubcategoryId]);
+    if (activeGroup && activeGroup.subcategories.length > 0) {
+      return new Set([activeGroup.category._id, ...activeGroup.subcategories.map((s) => s.category._id)]);
+    }
+    return undefined;
+  }, [activeCategoryId, effectiveSubcategoryId, activeGroup]);
+  const selectedCategory =
+    activeCategoryId === ALL_CATEGORY_ID
+      ? undefined
+      : categoriesById.get(effectiveSubcategoryId || activeCategoryId);
 
   useEffect(() => {
     if (!menuQuery.data) return;
@@ -489,18 +597,48 @@ export function App() {
   );
   const visibleProducts = useMemo(
     () =>
-      filterProducts(menuQuery.data?.products ?? [], selectedCategoryId, deferredSearch, {
+      filterProducts(menuQuery.data?.products ?? [], activeCategoryId, deferredSearch, {
         availableOnly,
         discountedOnly,
         featuredOnly,
         favoritesOnly,
         favoriteIds: favoriteSet,
+        allowedCategoryIds,
         smartBadge: showSmartBadges ? smartBadgeFilter : "all",
         salesUnit: salesUnitFilter,
         sortBy,
         language,
       }),
-    [menuQuery.data, deferredSearch, selectedCategoryId, availableOnly, discountedOnly, featuredOnly, favoritesOnly, favoriteSet, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
+    [menuQuery.data, deferredSearch, activeCategoryId, availableOnly, discountedOnly, featuredOnly, favoritesOnly, favoriteSet, allowedCategoryIds, smartBadgeFilter, showSmartBadges, salesUnitFilter, sortBy, language],
+  );
+  const showcaseSections = useMemo(() => {
+    const allProducts = menuQuery.data?.products ?? [];
+    return categoryGroups
+      .map((group) => {
+        const ids = new Set([group.category._id, ...group.subcategories.map((s) => s.category._id)]);
+        const groupProducts = allProducts.filter((p) => ids.has(p.categoryId));
+        if (!groupProducts.length) return null;
+        // Prioritize featured available items for the curated shelf preview
+        const ranked = [...groupProducts].sort((a, b) => {
+          if (a.available !== b.available) return a.available ? -1 : 1;
+          if (a.featured !== b.featured) return a.featured ? -1 : 1;
+          return 0;
+        });
+        return {
+          group,
+          preview: ranked.slice(0, 4),
+          total: groupProducts.length,
+        };
+      })
+      .filter((section): section is NonNullable<typeof section> => section !== null);
+  }, [categoryGroups, menuQuery.data]);
+  const liveCartTotal = useMemo(
+    () => cartTotal(cart, menuQuery.data?.products ?? [], menuQuery.data?.offers ?? []),
+    [cart, menuQuery.data],
+  );
+  const totalCartItems = useMemo(
+    () => cartItemCount(cart, menuQuery.data?.products ?? []),
+    [cart, menuQuery.data],
   );
   const branding = menuQuery.data?.branding;
   const themeStyles = useMemo(
@@ -531,7 +669,7 @@ export function App() {
         language={language}
         viewMode={viewMode}
         routeView={route.view}
-        cartCount={cart.length}
+        cartCount={totalCartItems}
         onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
         onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
         onChangeViewMode={setViewMode}
@@ -549,21 +687,32 @@ export function App() {
 
   const data = menuQuery.data;
   const closedCopy = !workingHoursStatus.isOpen ? getClosedCopy(workingHoursStatus, language) : null;
+  const openCopy = workingHoursStatus.enabled && workingHoursStatus.isOpen ? getOpenCopy(workingHoursStatus, language) : null;
+  const hasStatusBar = Boolean(closedCopy || openCopy);
+  const isShowcaseMode =
+    activeCategoryId === ALL_CATEGORY_ID &&
+    !searching &&
+    !hasAnyFilter &&
+    sortBy === "default" &&
+    showcaseSections.length > 1;
+  const ExploreArrow = language === "ar" ? ArrowLeft : ArrowRight;
 
-  const chooseCategory = (id: string) => {
+  const chooseCategory = (id: string, subcategoryId?: string) => {
     setSelectedCategoryId(id);
+    setSelectedSubcategoryId(subcategoryId || "");
     setSearch("");
     document.querySelector(".menu-content")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
-    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${closedCopy ? " has-closed-bar" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
+    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${hasStatusBar ? " has-closed-bar" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
       <Header
         branding={data.branding}
         language={language}
         t={t}
         theme={theme}
         closedCopy={closedCopy}
+        openCopy={openCopy}
         showHero
         onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
         onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
@@ -571,7 +720,7 @@ export function App() {
       <main className="shell">
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
-            <ScrollReveal variant="scale">
+            <ScrollReveal variant="scale" className="offers-reveal">
               <OffersBanner
                 offers={data.offers ?? []}
                 language={language}
@@ -579,16 +728,41 @@ export function App() {
                 onChoose={chooseOffer}
                 offerQuantities={offerCartQtyById}
                 onChangeQty={changeOfferQty}
+                onReady={markOffersReady}
                 error={offerError}
               />
             </ScrollReveal>
           </Suspense>
         )}
         <div className="menu-layout">
-          <CategorySidebar categories={data.categories} selectedId={selectedCategoryId} language={language} t={t} onSelect={chooseCategory} />
+          <CategorySidebar
+            groups={categoryGroups}
+            totalProducts={data.products.length}
+            selectedId={activeCategoryId}
+            activeSubcategoryId={effectiveSubcategoryId}
+            showImages={data.branding.showProductImages}
+            language={language}
+            t={t}
+            onSelect={chooseCategory}
+          />
           <section className="menu-content" aria-live="polite">
             <div className="category-heading">
-              <div><span>{searching ? text.searchAcrossCategories : t(selectedCategory?.description)}</span><h2>{searching ? text.searchResults : t(selectedCategory?.name)}</h2></div>
+              <div>
+                <span>
+                  {searching
+                    ? text.searchAcrossCategories
+                    : activeCategoryId === ALL_CATEGORY_ID
+                      ? (language === "ar" ? "جولة سريعة على جميع أقسام المنيو" : "A curated tour across all menu categories")
+                      : t(selectedCategory?.description)}
+                </span>
+                <h2>
+                  {searching
+                    ? text.searchResults
+                    : activeCategoryId === ALL_CATEGORY_ID
+                      ? (language === "ar" ? "كل الأصناف" : "All Menu")
+                      : t(activeGroup?.category.name ?? selectedCategory?.name)}
+                </h2>
+              </div>
               <div className="category-heading-actions">
                 <div className="view-toggle" role="group" aria-label={language === "ar" ? "طريقة عرض المنتجات" : "Product view mode"}>
                   <button
@@ -615,6 +789,40 @@ export function App() {
                 <b>{visibleProducts.length}</b>
               </div>
             </div>
+            {!searching && activeGroup && activeGroup.subcategories.length > 0 && (
+              <div
+                className="subcategory-bar"
+                role="tablist"
+                aria-label={language === "ar" ? "الأقسام الفرعية" : "Subcategories"}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!effectiveSubcategoryId}
+                  className={!effectiveSubcategoryId ? "active" : ""}
+                  onClick={() => setSelectedSubcategoryId("")}
+                >
+                  <span>{language === "ar" ? "الكل" : "All"}</span>
+                  <small>{activeGroup.count}</small>
+                </button>
+                {activeGroup.subcategories.map((sub) => {
+                  const subActive = effectiveSubcategoryId === sub.category._id;
+                  return (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={subActive}
+                      key={sub.category._id}
+                      className={subActive ? "active" : ""}
+                      onClick={() => setSelectedSubcategoryId(sub.category._id)}
+                    >
+                      <span>{t(sub.category.name)}</span>
+                      <small>{sub.count}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <div className="search-box">
               <Search aria-hidden="true" /><input aria-label={text.search} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text.search} />
               {search && <button onClick={() => setSearch("")} aria-label={text.close}><X /></button>}
@@ -720,7 +928,78 @@ export function App() {
                 </select>
               </label>
             </div>
-            {visibleProducts.length ? (
+            {isShowcaseMode ? (
+              <div className="all-showcase">
+                {showcaseSections.map(({ group, preview, total }) => {
+                  const remainingCount = Math.max(0, total - preview.length);
+                  return (
+                    <section className="showcase-section" key={group.category._id}>
+                      <div className="showcase-section-head">
+                        <div className="showcase-section-title">
+                          <h3>{t(group.category.name)}</h3>
+                          <span className="showcase-count">{total}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="showcase-explore-btn"
+                          onClick={() => chooseCategory(group.category._id)}
+                        >
+                          <span>{language === "ar" ? "عرض القسم" : "Explore"}</span>
+                          <ExploreArrow aria-hidden="true" />
+                        </button>
+                      </div>
+                      {group.subcategories.length > 0 && (
+                        <div className="showcase-sub-pills">
+                          {group.subcategories.map((sub) => (
+                            <button
+                              type="button"
+                              key={sub.category._id}
+                              onClick={() => chooseCategory(group.category._id, sub.category._id)}
+                            >
+                              {t(sub.category.name)}
+                              <small>{sub.count}</small>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <div className="product-grid">
+                        {preview.map((product, index) => (
+                          <ProductCard
+                            key={product._id}
+                            product={product}
+                            index={index}
+                            language={language}
+                            t={t}
+                            showImage={data.branding.showProductImages}
+                            showSmartBadges={showSmartBadges}
+                            isFavorite={favoriteSet.has(product._id)}
+                            onToggleFavorite={toggleFavorite}
+                            cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
+                            onQuickAdd={quickAddProduct}
+                            onQuickChangeQty={quickChangeProductQty}
+                            onOpen={openProduct}
+                          />
+                        ))}
+                      </div>
+                      {remainingCount > 0 && (
+                        <button
+                          type="button"
+                          className="showcase-more-btn"
+                          onClick={() => chooseCategory(group.category._id)}
+                        >
+                          <span>
+                            {language === "ar"
+                              ? `عرض باقي ${t(group.category.name)} (+${remainingCount})`
+                              : `See ${remainingCount} more in ${t(group.category.name)}`}
+                          </span>
+                          <ExploreArrow aria-hidden="true" />
+                        </button>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : visibleProducts.length ? (
               <div className="product-grid">{visibleProducts.map((product, index) => (
                 <ProductCard
                   key={product._id}
@@ -728,7 +1007,7 @@ export function App() {
                   index={index}
                   language={language}
                   t={t}
-                  categoryName={searching || favoritesOnly ? categoriesById.get(product.categoryId)?.name : undefined}
+                  categoryName={searching || favoritesOnly || activeCategoryId === ALL_CATEGORY_ID ? categoriesById.get(product.categoryId)?.name : undefined}
                   showImage={data.branding.showProductImages}
                   showSmartBadges={showSmartBadges}
                   isFavorite={favoriteSet.has(product._id)}
@@ -772,6 +1051,7 @@ export function App() {
             product={selectedProduct}
             productSlug={getProductSlug(selectedProduct, data.products)}
             showImage={data.branding.showProductImages}
+            orderingWhatsapp={data.tenant.orderingWhatsapp}
             language={language}
             t={t}
             onClose={goBack}
@@ -802,8 +1082,26 @@ export function App() {
         toastOptions={{ className: "brand-sonner-toast" }}
       />
       {route.view === "menu" && (
-        <button className="cart-fab" onClick={openCart} aria-label={language === "ar" ? `السلة: ${cart.length} أصناف` : `Cart: ${cart.length} items`}>
-          <ShoppingBag /><span>{cart.length}</span>
+        <button
+          className={`cart-fab${totalCartItems > 0 ? " has-items" : ""}`}
+          onClick={openCart}
+          aria-label={language === "ar" ? `السلة: ${totalCartItems} أصناف` : `Cart: ${totalCartItems} items`}
+        >
+          {totalCartItems > 0 ? (
+            <>
+              <span className="cart-fab-icon-wrap" aria-hidden="true">
+                <ShoppingBag />
+                <span className="cart-fab-badge">{totalCartItems}</span>
+              </span>
+              <span className="cart-fab-label">{language === "ar" ? "عرض السلة" : "View cart"}</span>
+              <strong className="cart-fab-total">{formatMoney(liveCartTotal, language)}</strong>
+            </>
+          ) : (
+            <>
+              <ShoppingBag aria-hidden="true" />
+              <span>0</span>
+            </>
+          )}
         </button>
       )}
       {cartMounted && (
@@ -817,6 +1115,7 @@ export function App() {
             t={t}
             whatsapp={data.tenant.orderingWhatsapp}
             workingHoursStatus={workingHoursStatus}
+            deliverySettings={data.tenant.deliverySettings}
             showProductImages={data.branding.showProductImages}
             onChange={setCart}
             onClose={goBack}

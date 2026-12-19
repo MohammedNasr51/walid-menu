@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Product } from "./types";
-import { filterProducts } from "./productSearch";
+import { ALL_CATEGORY_ID, filterProducts } from "./productSearch";
 
 const item = (
   id: string,
@@ -90,5 +90,19 @@ describe("menu search, filtering, and sorting", () => {
     expect(
       filterProducts(products, "drinks", "", { sortBy: "name-asc", language: "en" }).map((p) => p._id),
     ).toEqual(["coffee", "latte", "tea"]);
+  });
+
+  it("supports ALL_CATEGORY_ID across all categories and allowedCategoryIds for parent+subcategories", () => {
+    expect(filterProducts(products, ALL_CATEGORY_ID, "").map((p) => p._id)).toEqual([
+      "coffee",
+      "latte",
+      "tea",
+      "cake",
+    ]);
+    expect(
+      filterProducts(products, "drinks", "", {
+        allowedCategoryIds: new Set(["drinks", "cakes"]),
+      }).map((p) => p._id),
+    ).toEqual(["coffee", "latte", "tea", "cake"]);
   });
 });

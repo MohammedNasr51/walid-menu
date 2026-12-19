@@ -6,6 +6,7 @@ import {
   LuClock as Clock,
   LuMoonStar as MoonStar,
   LuSparkles as Sparkles,
+  LuTruck as Truck,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
@@ -28,9 +29,38 @@ export type WorkingHours = {
   cartMessage?: LocalizedMessage;
 };
 
+export type DeliveryFeeMode = "by_area" | "fixed" | "free";
+
+export type DeliverySettings = {
+  feeMode: DeliveryFeeMode;
+  fixedFee: number;
+  note: LocalizedMessage;
+};
+
 type WorkingHoursResponse = {
   workingHours?: WorkingHours;
+  deliverySettings?: DeliverySettings;
 };
+
+const defaultDeliverySettings: DeliverySettings = {
+  feeMode: "by_area",
+  fixedFee: 0,
+  note: { ar: "", en: "" },
+};
+
+function mergeDeliverySettings(incoming?: Partial<DeliverySettings> | null): DeliverySettings {
+  return {
+    feeMode:
+      incoming?.feeMode === "fixed" || incoming?.feeMode === "free"
+        ? incoming.feeMode
+        : defaultDeliverySettings.feeMode,
+    fixedFee:
+      typeof incoming?.fixedFee === "number" && Number.isFinite(incoming.fixedFee) && incoming.fixedFee >= 0
+        ? incoming.fixedFee
+        : 0,
+    note: { ar: "", en: "", ...(incoming?.note ?? {}) },
+  };
+}
 
 const defaultWorkingHours: WorkingHours = {
   enabled: false,
@@ -120,28 +150,39 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
   });
 
   const [workingHours, setWorkingHours] = useState<WorkingHours>(() => mergeWorkingHours(query.data?.workingHours));
+  const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>(() =>
+    mergeDeliverySettings(query.data?.deliverySettings),
+  );
   const [hoursError, setHoursError] = useState("");
 
   useEffect(() => {
     if (query.data?.workingHours) {
       setWorkingHours(mergeWorkingHours(query.data.workingHours));
     }
+    if (query.data?.deliverySettings) {
+      setDeliverySettings(mergeDeliverySettings(query.data.deliverySettings));
+    }
   }, [query.data]);
 
   const saveWorkingHours = useMutation({
-    mutationFn: (nextHours: WorkingHours) =>
+    mutationFn: (payload: { workingHours: WorkingHours; deliverySettings: DeliverySettings }) =>
       apiRequest<WorkingHoursResponse>("/dashboard/working-hours", {
         method: "PATCH",
-        body: JSON.stringify({ workingHours: nextHours }),
+        body: JSON.stringify(payload),
       }),
     onSuccess: (res) => {
       const normalized = mergeWorkingHours(res.workingHours);
+      const normalizedDelivery = mergeDeliverySettings(res.deliverySettings);
       setWorkingHours(normalized);
-      queryClient.setQueryData(["working-hours"], { workingHours: normalized });
+      setDeliverySettings(normalizedDelivery);
+      queryClient.setQueryData(["working-hours"], {
+        workingHours: normalized,
+        deliverySettings: normalizedDelivery,
+      });
       queryClient.invalidateQueries({ queryKey: ["ordering-settings"] });
-      toast.success("تم حفظ مواعيد التوصيل والرسائل بنجاح");
+      toast.success("تم حفظ مواعيد ورسوم التوصيل بنجاح");
     },
-    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ مواعيد التوصيل.")),
+    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ إعدادات التوصيل.")),
   });
 
   const updateHoursMessage = (
@@ -189,7 +230,17 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
         return;
       }
     }
-    saveWorkingHours.mutate({ ...workingHours, timezone: CAIRO_TIMEZONE });
+    if (deliverySettings.feeMode === "fixed" && (!Number.isFinite(deliverySettings.fixedFee) || deliverySettings.fixedFee <= 0)) {
+      setHoursError("يرجى إدخال قيمة رسوم التوصيل الثابتة (أكبر من صفر) أو اختيار توصيل مجاني.");
+      return;
+    }
+    saveWorkingHours.mutate({
+      workingHours: { ...workingHours, timezone: CAIRO_TIMEZONE },
+      deliverySettings: {
+        ...deliverySettings,
+        fixedFee: deliverySettings.feeMode === "fixed" ? deliverySettings.fixedFee : 0,
+      },
+    });
   };
 
   if (query.isError) {
@@ -443,6 +494,98 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
         </div>
       </div>
 
+      <div className="wh-delivery-fee-section">
+        <div className="wh-messages-head">
+          <h4 className="wh-sub-heading" style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
+            <Truck aria-hidden="true" style={{ width: 16, height: 16 }} />
+            <span>رسوم وسياسة التوصيل</span>
+          </h4>
+          <small className="wh-messages-hint">
+            تظهر بوضوح للعميل داخل السلة وفي رسالة طلب واتساب (وعند اختيار الاستلام من الفرع لا تُضاف أي رسوم).
+          </small>
+        </div>
+
+        <div className="wh-days-grid" role="group" aria-label="نظام رسوم التوصيل" style={{ marginTop: 10 }}>
+          {([
+            { value: "by_area", label: "حسب المنطقة عبر واتساب" },
+            { value: "fixed", label: "رسوم توصيل ثابتة" },
+            { value: "free", label: "توصيل مجاني" },
+          ] as const).map((mode) => {
+            const active = deliverySettings.feeMode === mode.value;
+            return (
+              <button
+                key={mode.value}
+                type="button"
+                className={`wh-day-btn${active ? " active" : ""}`}
+                aria-pressed={active}
+                disabled={!canEdit}
+                onClick={() => {
+                  setHoursError("");
+                  setDeliverySettings((cur) => ({ ...cur, feeMode: mode.value }));
+                }}
+              >
+                {mode.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {deliverySettings.feeMode === "fixed" && (
+          <div style={{ marginTop: 12, maxWidth: 260 }}>
+            <label className="settings-field">
+              <span>قيمة رسوم التوصيل (ج.م)</span>
+              <input
+                dir="ltr"
+                type="number"
+                min="1"
+                max="10000"
+                step="0.5"
+                readOnly={!canEdit}
+                disabled={!canEdit}
+                value={deliverySettings.fixedFee || ""}
+                placeholder="مثال: 25"
+                onChange={(e) => {
+                  setHoursError("");
+                  setDeliverySettings((cur) => ({ ...cur, fixedFee: Math.max(0, Number(e.target.value) || 0) }));
+                }}
+              />
+            </label>
+          </div>
+        )}
+
+        {deliverySettings.feeMode === "by_area" && (
+          <div className="wh-msg-grid" style={{ marginTop: 12 }}>
+            <label className="settings-field">
+              <span>توضيح رسوم التوصيل بالعربية (اختياري)</span>
+              <input
+                type="text"
+                maxLength={200}
+                readOnly={!canEdit}
+                value={deliverySettings.note.ar}
+                placeholder="تُحدَّد رسوم التوصيل حسب المنطقة عبر واتساب"
+                onChange={(e) =>
+                  setDeliverySettings((cur) => ({ ...cur, note: { ...cur.note, ar: e.target.value } }))
+                }
+              />
+            </label>
+            <label className="settings-field">
+              <span>Delivery fee note in English (optional)</span>
+              <input
+                dir="ltr"
+                type="text"
+                maxLength={200}
+                readOnly={!canEdit}
+                value={deliverySettings.note.en}
+                placeholder="Delivery fee is confirmed by area on WhatsApp"
+                onChange={(e) =>
+                  setDeliverySettings((cur) => ({ ...cur, note: { ...cur.note, en: e.target.value } }))
+                }
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
       {displayedHoursError && (
         <div className="status-message error" role="alert">
           <AlertCircle aria-hidden="true" /><span>{displayedHoursError}</span>
@@ -452,10 +595,10 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
       <div className="wh-footer-actions">
         {canEdit ? (
           <button className="primary settings-submit wh-save-btn" disabled={saveWorkingHours.isPending}>
-            {saveWorkingHours.isPending ? "جارٍ الحفظ..." : "حفظ مواعيد التوصيل"}
+            {saveWorkingHours.isPending ? "جارٍ الحفظ..." : "حفظ إعدادات التوصيل"}
           </button>
         ) : (
-          <small className="settings-readonly-note">لا تملك صلاحية تعديل مواعيد التوصيل.</small>
+          <small className="settings-readonly-note">لا تملك صلاحية تعديل إعدادات التوصيل.</small>
         )}
       </div>
     </form>

@@ -172,6 +172,7 @@ export type PageId =
 export type ResourceType = "categories" | "products" | "locations";
 export type ResourceItem = {
   _id: string;
+  parentId?: string | null;
   name?: LocalizedText;
   label?: LocalizedText;
   description?: LocalizedText;

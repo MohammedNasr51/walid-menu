@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-15
+- **Last Updated:** 2026-12-19
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -346,6 +346,28 @@
   - Automatically checks `active = true` in `OffersPage.tsx` whenever `validFrom` or `validTo` is changed (with a live scheduling hint) and auto-activates previously disabled offers in `PATCH /api/dashboard/offers/:id` when schedule dates are updated without explicitly passing `active: false`.
   - Updated `menu-cache.ts` (`expiresAt` / `maxAgeMs`) and `public.routes.ts` (`nextOfferTransitionDelayMs`) so cached `/menu` entries expire exactly at the earliest upcoming `validFrom` / `validTo` transition, ensuring scheduled offers go live immediately on time.
 
+### 1.22 PWA Zero-Shift Polish, Independent Editable Extra Quantities, Category Explorer & Subcategories, Delivery Fee Settings, Floating Cart Bar, Overhanging Offer Promo Badge & Upgraded WhatsApp Receipt (2026-12-19)
+- **Zero-Shift PWA Splash Dismissal (`menu-web/index.html`, `main.tsx`, `App.tsx`, `CategorySidebar.tsx`, `OffersBanner.tsx`, `styles.css`):**
+  - Replaced `CategorySidebar`'s `scrollIntoView` (which vertically scrolled the window on mobile mount) with a horizontal-only `list.scrollTo(...)` that skips initial mount.
+  - Derived `activeCategoryId` synchronously during render, applied `html.pwa-standalone` and `data-theme` synchronously in `main.tsx`, removed `html` `overflow: hidden` toggling during splash, awaited `document.fonts.ready` + fresh data (bounded) + `OffersBanner` `onReady` mount before dismissing `#pwa-splash`, and disabled standalone post-splash entrance animations.
+- **Independent Editable Extra Quantities (`api-server/src/models.ts`, `order-pricing.ts`, `offer-pricing.ts`, `public-order.routes.ts`, `menu-web/src/cart.ts`, `ProductModal.tsx`, `CartDrawer.tsx`, `dashboard-web/src/pages/OrdersPage.tsx`):**
+  - Added optional `choiceQuantities?: Record<string, number>` (`1–99`) on multi-choice extras with server-side validation and `kind: "extra"` snapshots.
+  - Decoupled extra pricing from product quantity: `lineTotal = (basePrice + variantDelta) × productQty + Σ(extraPrice × extraQty)` (fixing `kg` products and matching customer expectations).
+  - Added direct numeric + `−/+` extra quantity controls in `ProductModal.tsx` and inline editable extra steppers + **تعديل / إضافة إضافات** editor directly inside `CartDrawer.tsx`.
+- **Floating Cart Bar, True Item Count & Decluttered Cart Drawer (`menu-web/src/cart.ts`, `App.tsx`, `CartDrawer.tsx`, `styles.css`):**
+  - Added `cartItemCount()` summing whole piece/offer quantities (and counting `kg` lines as `1`) for the crisp red-orange `.cart-fab-badge` and Cart Drawer header count.
+  - Upgraded `.cart-fab` into a floating bar with count badge + **عرض السلة** + live EGP total; decluttered `CartDrawer` by collapsing empty per-item notes behind `+ إضافة ملاحظة`, tightening pricing to a single compact row, and streamlining the footer.
+- **Live "Delivery Open Now" Pill, Delivery Fee Settings, General Order Note & Upgraded WhatsApp Receipt (`api-server/src/working-hours.ts`, `dashboard-order.routes.ts`, `public.routes.ts`, `public-order.routes.ts`, `order-pricing.ts`, `dashboard-web/src/components/DeliveryTimingCard.tsx`, `OrdersPage.tsx`, `menu-web/src/workingHours.ts`, `ClosedFloatingBadge.tsx`, `Header.tsx`, `CartDrawer.tsx`):**
+  - Added live emerald **التوصيل متاح الآن · حتى ...** / **Delivery open now · until ...** pill in the sticky header when delivery hours are enabled and open.
+  - Added `Tenant.deliverySettings` (`by_area`, `fixed`, `free` + optional bilingual note) configurable in **الفروع والمواعيد** (`DeliveryTimingCard.tsx`) and `Order.deliveryFee` + `Order.orderNote` (general order note, zero delivery fee on branch pickup).
+  - Redesigned `buildWhatsappMessage` and `buildWhatsappUrl` (`api-server/src/order-pricing.ts`) into a warm, emoji-rich Egyptian Arabic branded receipt for **حلواني وليد الطنطاوي** (always Arabic regardless of menu locale, never claiming order confirmation/receipt): branded opening/closing, `1️⃣`–`🔟` numbering with `*(11)*` fallback for larger orders, distinct icons for pieces (`🍽️`), kg weights (`⚖️`), variants (`🔸`), independent extras (`➕`/`▫️`), notes (`📝`), discounts (`🏷️`), and grouped/scaled/standalone promotional offers (`🎁`/`📦`), empty fields automatically omitted, and financial summary adapted for `fixed`, `free`, `by_area`, and `pickup`.
+  - Fixed the Windows WhatsApp Desktop broken-emoji (`\uFFFD`) root cause by switching `buildWhatsappUrl` from `https://wa.me/...` (whose HTTP 302 redirect mangled 4-byte UTF-8 emojis on Windows Desktop) to the direct `https://api.whatsapp.com/send?phone=...&text=...` endpoint with proper `encodeURIComponent` UTF-8 encoding.
+- **Curated "All Menu" Showcase, Subcategories, Drag-to-Close Category Explorer, Per-Product WhatsApp Inquiry & Overhanging Offer Promo Badge (`dashboard-web/src/components/CreateResourceModal.tsx`, `menu-web/src/productSearch.ts`, `CategorySidebar.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `App.tsx`, `styles.css`):**
+  - Exposed category `parentId` in the dashboard modal and added **كل الأصناف / All Menu** showcase (native `.product-grid` + **عرض باقي القسم** button) plus segmented subcategory tabs with live counts.
+  - Added a pinned mobile **الأقسام / Browse** trigger opening a visual 2-column Category Explorer bottom sheet with 60fps pointer-capture drag-to-close handle, product thumbnails, counts, and nested subcategory chips.
+  - Added a subtle boutique **اسألنا / Ask us** WhatsApp inquiry strip in `ProductModal.tsx` prefilled with product name, selected options, and link.
+  - Replaced duplicate offer badges/countdowns with a single overhanging top-right crimson-and-gold promo speech-bubble badge (`.offer-promo-badge`: gold `لفترة محدودة` tab + red `وفر 15%` bubble), enlarged offer photo proportions (`~56%` desktop, `clamp(220px, 58vw, 268px)` mobile), removed leftover RTL desktop `padding-right` on `.offer-copy` so text sits cleanly flush without a wide right gap, and increased `.offer-slide-frame` top padding so the rotated gold tab is never clipped.
+
 ---
 
 ## 2. Key File Map
@@ -363,16 +385,16 @@
 
 ---
 
-## 3. Verification History (not rerun for this commit)
+## 3. Verification History
 
-The user explicitly requested this handoff commit and push **without running tests or build**. These are the last observed results from the preceding work session (`2026-12-15`) before updating this handoff document:
+Latest verified results (`2026-12-19`; observed earlier in this session — tests/builds were intentionally NOT rerun for the final commit; `dashboard-web` counts are from before the WhatsApp receipt change):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 80 tests passed (`npm test --prefix api-server`) | `tsc` passed |
+| `api-server` | 12 files / 84 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 66 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
-| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (in `c2a5169`; updated in `launch-smoke.spec.ts` for required customer info and post-checkout cart clear) | Local mocked API; no live writes |
+| `menu-web` | 14 files / 71 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (last run in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 
@@ -386,7 +408,7 @@ The user explicitly requested this handoff commit and push **without running tes
    - Server-side pricing authority in `order-pricing.ts` and `offer-pricing.ts` (never trust client totals).
    - Order checkout retry idempotency via `{ tenantId, attemptId }`.
    - Never label WhatsApp checkout clicks as confirmed sales.
-   - Keep `extraGroups` / `variantGroups` index ordering consistent across `ProductModal.tsx`, `CartDrawer.tsx`, `order-pricing.ts`, and `offer-pricing.ts` (`[...variantGroups, ...extraGroups]`).
+   - Keep `extraGroups` / `variantGroups` index ordering consistent across `ProductModal.tsx`, `CartDrawer.tsx`, `order-pricing.ts`, and `offer-pricing.ts` (`[...variantGroups, ...extraGroups]`), with `variantGroups` priced per product unit and `extraGroups` priced independently (`extraPrice × extraQty`).
    - Keep Arabic (RTL) + English (LTR), light + dark themes, and mobile responsiveness working across all screens.
    - Use `react-icons` (`react-icons/lu`, `react-icons/fa6`) for any new icons.
 3. **Environment notes (Windows):**

@@ -1,7 +1,17 @@
 import type { Language, LocalizedText, Offer, Product } from "./types";
 import { isValidQuantity } from "./quantity";
 
-export type CartChoice = { groupIndex: number; choiceIndexes: number[] };
+export type CartChoice = {
+  groupIndex: number;
+  choiceIndexes: number[];
+  choiceQuantities?: Record<string, number>;
+};
+export const MAX_EXTRA_QUANTITY = 99;
+
+export function getChoiceQuantity(choice: Pick<CartChoice, "choiceQuantities">, choiceIndex: number): number {
+  const raw = choice.choiceQuantities?.[String(choiceIndex)];
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= MAX_EXTRA_QUANTITY ? raw : 1;
+}
 export type CartOfferItem = {
   productId: string;
   quantity: number;
@@ -124,12 +134,33 @@ export function isCustomerInfoComplete(customer: CustomerCheckoutInfo): boolean 
 
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+function isValidChoiceQuantities(
+  quantities: unknown,
+  choiceIndexes: number[],
+): boolean {
+  if (quantities === undefined) return true;
+  if (!quantities || typeof quantities !== "object" || Array.isArray(quantities)) return false;
+  const selected = new Set(choiceIndexes);
+  return Object.entries(quantities as Record<string, unknown>).every(([key, value]) => {
+    if (!/^\d+$/.test(key)) return false;
+    const idx = Number(key);
+    return (
+      selected.has(idx) &&
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= 1 &&
+      value <= MAX_EXTRA_QUANTITY
+    );
+  });
+}
+
 function isValidChoiceList(choices: unknown): choices is CartChoice[] {
   return Array.isArray(choices) && choices.every((choice) =>
     choice && typeof choice === "object" &&
     Number.isInteger((choice as CartChoice).groupIndex) &&
     Array.isArray((choice as CartChoice).choiceIndexes) &&
-    (choice as CartChoice).choiceIndexes.every(Number.isInteger));
+    (choice as CartChoice).choiceIndexes.every(Number.isInteger) &&
+    isValidChoiceQuantities((choice as CartChoice).choiceQuantities, (choice as CartChoice).choiceIndexes));
 }
 
 function isCartOfferItem(item: unknown): item is CartOfferItem {
@@ -169,7 +200,12 @@ export function isPackedOfferLine(line: CartLine): boolean {
 
 export function choiceSignature(choices: CartChoice[]): string {
   return JSON.stringify(choices.filter((choice) => choice.choiceIndexes.length)
-    .map((choice) => ({ groupIndex: choice.groupIndex, choiceIndexes: [...choice.choiceIndexes].sort((a, b) => a - b) }))
+    .map((choice) => ({
+      groupIndex: choice.groupIndex,
+      choices: [...choice.choiceIndexes]
+        .sort((a, b) => a - b)
+        .map((index) => [index, getChoiceQuantity(choice, index)]),
+    }))
     .sort((a, b) => a.groupIndex - b.groupIndex));
 }
 
@@ -324,15 +360,105 @@ function matchesPackedOffer(items: CartOfferItem[], offer: Offer): boolean {
 }
 
 export function lineUnitPrice(line: CartLine, product: Product): number {
-  const options = [...(product.variantGroups || []), ...(product.extraGroups || [])];
-  const delta = line.choices.reduce((total, selection) => total + selection.choiceIndexes.reduce(
-    (sum, index) => sum + (options[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0,
-  ), 0);
+  const variantGroups = product.variantGroups || [];
+  const delta = line.choices.reduce((total, selection) => {
+    if (selection.groupIndex >= variantGroups.length) return total;
+    return total + selection.choiceIndexes.reduce(
+      (sum, index) => sum + (variantGroups[selection.groupIndex]?.choices[index]?.priceDelta || 0) * getChoiceQuantity(selection, index), 0,
+    );
+  }, 0);
   return round2(product.basePrice + delta);
 }
 
+export function lineExtrasTotal(line: CartLine, product: Product): number {
+  const variantCount = (product.variantGroups || []).length;
+  const extraGroups = product.extraGroups || [];
+  const total = line.choices.reduce((sum, selection) => {
+    const extraIdx = selection.groupIndex - variantCount;
+    if (extraIdx < 0 || extraIdx >= extraGroups.length) return sum;
+    return sum + selection.choiceIndexes.reduce(
+      (part, index) => part + (extraGroups[extraIdx]?.choices[index]?.priceDelta || 0) * getChoiceQuantity(selection, index), 0,
+    );
+  }, 0);
+  return round2(total);
+}
+
 export function linePrice(line: CartLine, product: Product): number {
-  return round2(lineUnitPrice(line, product) * line.quantity);
+  return round2(lineUnitPrice(line, product) * line.quantity + lineExtrasTotal(line, product));
+}
+
+export function updateCartLineExtraQuantity(
+  lines: CartLine[],
+  lineId: string,
+  groupIndex: number,
+  choiceIndex: number,
+  nextQuantity: number,
+): CartLine[] {
+  const clamped = Number.isFinite(nextQuantity)
+    ? Math.max(0, Math.min(MAX_EXTRA_QUANTITY, Math.floor(nextQuantity)))
+    : 0;
+
+  return lines.map((line) => {
+    if (line.id !== lineId || isPackedOfferLine(line)) return line;
+    const existingSelection = line.choices.find((c) => c.groupIndex === groupIndex);
+    const otherChoices = line.choices.filter((c) => c.groupIndex !== groupIndex);
+    const key = String(choiceIndex);
+
+    if (clamped <= 0) {
+      if (!existingSelection) return line;
+      const nextIndexes = existingSelection.choiceIndexes.filter((idx) => idx !== choiceIndex);
+      if (nextIndexes.length === 0) {
+        return { ...line, choices: otherChoices };
+      }
+      const nextQuantities = { ...(existingSelection.choiceQuantities ?? {}) };
+      delete nextQuantities[key];
+      const hasQty = Object.keys(nextQuantities).length > 0;
+      const nextSelection: CartChoice = {
+        groupIndex,
+        choiceIndexes: nextIndexes,
+        ...(hasQty ? { choiceQuantities: nextQuantities } : {}),
+      };
+      return {
+        ...line,
+        choices: [...otherChoices, nextSelection].sort((a, b) => a.groupIndex - b.groupIndex),
+      };
+    }
+
+    const baseIndexes = existingSelection ? existingSelection.choiceIndexes : [];
+    const nextIndexes = baseIndexes.includes(choiceIndex) ? baseIndexes : [...baseIndexes, choiceIndex];
+    const nextQuantities = { ...(existingSelection?.choiceQuantities ?? {}) };
+    if (clamped > 1) nextQuantities[key] = clamped;
+    else delete nextQuantities[key];
+    const hasQty = Object.keys(nextQuantities).length > 0;
+    const nextSelection: CartChoice = {
+      groupIndex,
+      choiceIndexes: nextIndexes,
+      ...(hasQty ? { choiceQuantities: nextQuantities } : {}),
+    };
+    return {
+      ...line,
+      choices: [...otherChoices, nextSelection].sort((a, b) => a.groupIndex - b.groupIndex),
+    };
+  });
+}
+
+export function cartItemCount(lines: CartLine[], products: Product[] = []): number {
+  const productsById = new Map(products.map((p) => [p._id, p]));
+  let total = 0;
+  for (const line of lines) {
+    if (isPackedOfferLine(line)) {
+      total += Math.max(1, Math.round(line.quantity));
+      continue;
+    }
+    const product = productsById.get(line.productId);
+    const isKg = product?.salesUnit === "kg" || !Number.isInteger(line.quantity);
+    if (isKg) {
+      total += 1;
+    } else {
+      total += Math.max(1, Math.round(line.quantity));
+    }
+  }
+  return total;
 }
 
 export function cartLinePrice(line: CartLine, product: Product | undefined, offers: Offer[] = []): number {
@@ -354,9 +480,16 @@ function isProductSelectionValid(
   if (!isValidQuantity(quantity, unit)) return false;
   return choices.every((selection) => {
     const group = options[selection.groupIndex];
-    return group && Number.isInteger(selection.groupIndex) &&
-      (group.type !== "single" || selection.choiceIndexes.length === 1) &&
-      selection.choiceIndexes.every((index) => Number.isInteger(index) && index >= 0 && index < group.choices.length);
+    if (!group || !Number.isInteger(selection.groupIndex)) return false;
+    if (group.type !== "multi" && selection.choiceIndexes.length > 1) return false;
+    if (!isValidChoiceQuantities(selection.choiceQuantities, selection.choiceIndexes)) return false;
+    if (
+      group.type !== "multi" &&
+      selection.choiceIndexes.some((index) => getChoiceQuantity(selection, index) !== 1)
+    ) {
+      return false;
+    }
+    return selection.choiceIndexes.every((index) => Number.isInteger(index) && index >= 0 && index < group.choices.length);
   }) && options.every((group, index) => !group.required || choices.some((selection) => selection.groupIndex === index && selection.choiceIndexes.length));
 }
 
@@ -456,6 +589,7 @@ export function buildOrderPayload(
   locale: Language,
   attemptId: string,
   customer?: CustomerCheckoutInfo,
+  orderNote?: string,
 ) {
   const items = lines.flatMap((line) => {
     if (isPackedOfferLine(line)) {
@@ -486,11 +620,13 @@ export function buildOrderPayload(
   });
 
   const normalizedCustomer = normalizeCustomerPayload(customer);
+  const trimmedOrderNote = typeof orderNote === "string" ? orderNote.trim().slice(0, 500) : "";
   return {
     attemptId,
     locale,
     items,
     ...(normalizedCustomer ? { customer: normalizedCustomer } : {}),
+    ...(trimmedOrderNote ? { orderNote: trimmedOrderNote } : {}),
   };
 }
 
@@ -499,10 +635,12 @@ export function getCheckoutAttempt(
   products: Product[] = [],
   offers: Offer[] = [],
   customer?: CustomerCheckoutInfo,
+  orderNote?: string,
 ): string {
   const signature = JSON.stringify({
     lines,
     customer: normalizeCustomerPayload(customer) ?? null,
+    orderNote: typeof orderNote === "string" ? orderNote.trim().slice(0, 500) : "",
     prices: lines.flatMap((line) => {
       const ids = isPackedOfferLine(line) ? line.offerItems!.map((item) => item.productId) : [line.productId];
       return ids.map((id) => {

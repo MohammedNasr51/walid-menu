@@ -63,6 +63,7 @@ export type Offer = {
 
 export type Category = {
   _id: string;
+  parentId?: string | null;
   name: LocalizedText;
   description: LocalizedText;
 };
@@ -86,6 +87,12 @@ export type WorkingHoursConfig = {
   cartMessage?: LocalizedText;
 };
 
+export type DeliverySettings = {
+  feeMode: "by_area" | "fixed" | "free";
+  fixedFee: number;
+  note?: LocalizedText;
+};
+
 export type PublicReview = {
   _id: string;
   rating: "better" | "same" | "worse";
@@ -105,6 +112,7 @@ export type MenuData = {
     };
     orderingWhatsapp?: string;
     workingHours?: WorkingHoursConfig;
+    deliverySettings?: DeliverySettings;
   };
   branding: {
     businessName: LocalizedText;

@@ -547,13 +547,13 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
     expect(checkoutRes.body.total).toBe(175);
     expect(ordersStore[0].items[0].lineTotal + ordersStore[0].items[1].lineTotal).toBe(175);
     expect(ordersStore[0].items[0].discountAmount + ordersStore[0].items[1].discountAmount).toBe(25);
-    const offerWhatsappMsg = decodeURIComponent(checkoutRes.body.whatsappUrl.split("?text=")[1]);
-    expect(offerWhatsappMsg).toContain("*1) عرض: بوكس الصباح*");
-    expect(offerWhatsappMsg).toContain("السعر: *175 ج.م* (بدلًا من 200 ج.م)");
-    expect(offerWhatsappMsg).toContain("محتويات العرض:");
-    expect(offerWhatsappMsg).toContain("- بقلاوة مشكلة (0.5 كجم)");
-    expect(offerWhatsappMsg).toContain("- كنافة مانجو (1 قطعة)");
-    expect(offerWhatsappMsg).not.toContain("*2)");
+    const offerWhatsappMsg = new URL(checkoutRes.body.whatsappUrl).searchParams.get("text") ?? "";
+    expect(offerWhatsappMsg).toContain("1️⃣ 🎁 *عرض: بوكس الصباح*");
+    expect(offerWhatsappMsg).toContain("🏷️ سعر العرض: *175 ج.م* (بدلًا من 200 ج.م)");
+    expect(offerWhatsappMsg).toContain("📦 محتويات العرض:");
+    expect(offerWhatsappMsg).toContain("▫️ بقلاوة مشكلة (0.5 كجم)");
+    expect(offerWhatsappMsg).toContain("▫️ كنافة مانجو (1 قطعة)");
+    expect(offerWhatsappMsg).not.toContain("2️⃣");
 
     // Checkout with 3x scaled offer bundle quantities (3 * 0.5kg = 1.5kg, 3 * 1pc = 3pc, 3 * 25 = 75 off => 525)
     const tripleCheckoutRes = await request(app)
@@ -580,9 +580,9 @@ describe("Phase C: offers API, tenant ownership, scheduling, and server-side dis
       });
     expect(tripleCheckoutRes.status).toBe(201);
     expect(tripleCheckoutRes.body.total).toBe(525);
-    const tripleWhatsappMsg = decodeURIComponent(tripleCheckoutRes.body.whatsappUrl.split("?text=")[1]);
-    expect(tripleWhatsappMsg).toContain("*1) عرض: بوكس الصباح (× 3)*");
-    expect(tripleWhatsappMsg).toContain("السعر: *525 ج.م* (بدلًا من 600 ج.م)");
+    const tripleWhatsappMsg = new URL(tripleCheckoutRes.body.whatsappUrl).searchParams.get("text") ?? "";
+    expect(tripleWhatsappMsg).toContain("1️⃣ 🎁 *عرض: بوكس الصباح (× 3)*");
+    expect(tripleWhatsappMsg).toContain("🏷️ سعر العرض: *525 ج.م* (بدلًا من 600 ج.م)");
 
     // Mismatched bundle ratios (3x first item, 2x second item) rejected
     const mismatchedRatioRes = await request(app)

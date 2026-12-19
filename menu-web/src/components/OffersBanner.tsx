@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import {
   LuChevronLeft as ChevronLeft,
   LuChevronRight as ChevronRight,
-  LuClock as Clock,
   LuMaximize2 as Maximize2,
   LuMinus as Minus,
   LuPlus as Plus,
@@ -25,62 +24,34 @@ type Props = {
   onChoose: (offer: Offer) => void; error?: string;
   offerQuantities?: Map<string, number>;
   onChangeQty?: (offer: Offer, nextQty: number) => void;
+  onReady?: () => void;
 };
 
-function formatLimitedTimeBadge(validTo: string | null, language: Language, nowMs: number): string {
+function getOfferPromoText(offer: Offer, language: Language, customBadge: string): string {
   const ar = language === "ar";
-  const base = ar ? "لفترة محدودة" : "Limited time";
-  if (!validTo) return base;
-  const endMs = new Date(validTo).getTime();
-  if (!Number.isFinite(endMs)) return base;
-  const remainingMs = endMs - nowMs;
-  if (remainingMs <= 0) return base;
-
-  const totalMins = Math.ceil(remainingMs / 60_000);
-  if (totalMins < 60) {
-    if (!ar) return `${base} · Ends in ${totalMins}m`;
-    if (totalMins === 1) return `${base} · ينتهي خلال دقيقة`;
-    if (totalMins === 2) return `${base} · ينتهي خلال دقيقتين`;
-    if (totalMins <= 10) return `${base} · ينتهي خلال ${totalMins} دقائق`;
-    return `${base} · ينتهي خلال ${totalMins} دقيقة`;
+  if (customBadge) return customBadge;
+  if (offer.discount?.type === "percentage" && offer.discount.value > 0) {
+    const pct = Math.round(offer.discount.value);
+    return ar ? `وفر ${pct}%` : `${pct}% OFF`;
   }
-
-  if (remainingMs < 24 * 3_600_000) {
-    const hours = Math.ceil(remainingMs / 3_600_000);
-    if (!ar) return `${base} · Ends in ${hours}h`;
-    if (hours === 1) return `${base} · ينتهي خلال ساعة`;
-    if (hours === 2) return `${base} · ينتهي خلال ساعتين`;
-    if (hours <= 10) return `${base} · ينتهي خلال ${hours} ساعات`;
-    return `${base} · ينتهي خلال ${hours} ساعة`;
+  if (offer.regularTotal > offer.offerTotal && offer.regularTotal > 0) {
+    const pct = Math.round(((offer.regularTotal - offer.offerTotal) / offer.regularTotal) * 100);
+    if (pct >= 1) {
+      return ar ? `وفر ${pct}%` : `${pct}% OFF`;
+    }
   }
-
-  if (remainingMs <= 7 * 86_400_000) {
-    const days = Math.ceil(remainingMs / 86_400_000);
-    if (!ar) return days === 1 ? `${base} · 1 day left` : `${base} · ${days} days left`;
-    if (days === 1) return `${base} · متبقي يوم واحد`;
-    if (days === 2) return `${base} · متبقي يومان`;
-    return `${base} · متبقي ${days} أيام`;
-  }
-
-  return base;
+  return ar ? "عرض خاص" : "SPECIAL OFFER";
 }
 
-export function OffersBanner({ offers, language, t, onChoose, error, offerQuantities, onChangeQty }: Props) {
+export function OffersBanner({ offers, language, t, onChoose, error, offerQuantities, onChangeQty, onReady }: Props) {
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOffer, setLightboxOffer] = useState<Offer | null>(null);
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const ar = language === "ar";
-  const hasTimedOffers = offers.some((offer) => Boolean(offer.validTo));
 
   useEffect(() => {
-    if (!hasTimedOffers) return;
-    const timer = window.setInterval(() => {
-      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
-      setNowMs(Date.now());
-    }, 60_000);
-    return () => window.clearInterval(timer);
-  }, [hasTimedOffers]);
+    onReady?.();
+  }, [onReady]);
 
   useEffect(() => {
     if (!lightboxOffer) return;
@@ -134,18 +105,24 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
       >
         {offers.map((offer, offerIndex) => {
           const offerTitle = t(offer.title);
+          const customBadge = t(offer.badge).trim();
+          const promoText = getOfferPromoText(offer, language, customBadge);
+          const limitedText = ar ? "لفترة محدودة" : "Limited time";
           return (
             <SwiperSlide key={offer._id}>
-              <div className={`offer-slide${offer.image ? " has-photo" : ""}`}>
-                <div className="offer-copy">
-                  <div className="offer-badges-row">
-                    <span className="offer-eyebrow">{t(offer.badge) || (ar ? "عرض خاص" : "Special offer")}</span>
-                    <span className="offer-limited-badge">
-                      <Clock aria-hidden="true" />
-                      <span>{formatLimitedTimeBadge(offer.validTo, language, nowMs)}</span>
-                    </span>
+              <div className="offer-slide-frame">
+                <div
+                  className="offer-promo-badge"
+                  aria-label={`${promoText} — ${limitedText}`}
+                >
+                  <span className="offer-promo-tab">{limitedText}</span>
+                  <div className="offer-promo-bubble">
+                    <strong>{promoText}</strong>
                   </div>
-                  <h2>{offerTitle}</h2>
+                </div>
+                <div className={`offer-slide${offer.image ? " has-photo" : ""}`}>
+                  <div className="offer-copy">
+                    <h2>{offerTitle}</h2>
                   {t(offer.description) && <p>{t(offer.description)}</p>}
                   {offer.items.length > 0 && (
                     <div className="offer-includes">
@@ -222,6 +199,7 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
                   ) : (
                     <Sparkles aria-hidden="true" />
                   )}
+                </div>
                 </div>
               </div>
             </SwiperSlide>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
+import { FaWhatsapp } from "react-icons/fa6";
 import {
   LuArrowLeft as ArrowLeft,
   LuArrowRight as ArrowRight,
@@ -9,6 +10,8 @@ import {
   LuCirclePlus as CirclePlus,
   LuHeart as Heart,
   LuMaximize2 as Maximize2,
+  LuMinus as Minus,
+  LuPlus as Plus,
   LuShare2 as Share2,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
@@ -16,7 +19,7 @@ import {
 } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, LocalizedText, Product, Translate } from "../types";
-import type { CartChoice, CartLine } from "../cart";
+import { getChoiceQuantity, MAX_EXTRA_QUANTITY, type CartChoice, type CartLine } from "../cart";
 import { buildProductPath, formatMoney, getProductSlug, parseMenuRoute } from "../utils";
 import { QuantityStepper } from "./QuantityStepper";
 import { isValidQuantity } from "../quantity";
@@ -27,6 +30,7 @@ type Props = {
   showImage?: boolean;
   asPage?: boolean;
   categoryName?: LocalizedText;
+  orderingWhatsapp?: string;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
   language: Language;
@@ -41,6 +45,7 @@ export function ProductModal({
   showImage = true,
   asPage = false,
   categoryName,
+  orderingWhatsapp,
   isFavorite = false,
   onToggleFavorite,
   language,
@@ -56,6 +61,7 @@ export function ProductModal({
     groups.map((group, groupIndex) => ({ groupIndex, choiceIndexes: group.required && group.choices.length ? [0] : [] })),
   );
   const [extrasOpen, setExtrasOpen] = useState(() => extraGroups.some((group) => group.required));
+  const [extraDrafts, setExtraDrafts] = useState<Record<string, string>>({});
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -100,11 +106,20 @@ export function ProductModal({
   const discountPercent = hasDiscount && product.oldPrice
     ? Math.round(((product.oldPrice - product.basePrice) / product.oldPrice) * 100)
     : 0;
-  const priceDelta = choices.reduce(
-    (sum, selection) =>
-      sum + selection.choiceIndexes.reduce((part, index) => part + (groups[selection.groupIndex]?.choices[index]?.priceDelta || 0), 0),
-    0,
-  );
+  const variantsDelta = choices
+    .filter((selection) => selection.groupIndex < variantCount)
+    .reduce(
+      (sum, selection) =>
+        sum +
+        selection.choiceIndexes.reduce(
+          (part, index) =>
+            part +
+            (groups[selection.groupIndex]?.choices[index]?.priceDelta || 0) *
+              getChoiceQuantity(selection, index),
+          0,
+        ),
+      0,
+    );
   const selectedExtrasSummary = choices
     .filter((selection) => selection.groupIndex >= variantCount)
     .reduce(
@@ -112,15 +127,17 @@ export function ProductModal({
         for (const index of selection.choiceIndexes) {
           const choice = groups[selection.groupIndex]?.choices[index];
           if (!choice) continue;
-          acc.count += 1;
-          acc.delta += choice.priceDelta || 0;
+          const qty = getChoiceQuantity(selection, index);
+          acc.count += qty;
+          acc.delta += (choice.priceDelta || 0) * qty;
         }
         return acc;
       },
       { count: 0, delta: 0 },
     );
-  const unitPrice = round2(product.basePrice + priceDelta);
-  const totalPrice = round2(unitPrice * quantity);
+  const extrasTotal = round2(selectedExtrasSummary.delta);
+  const unitPrice = round2(product.basePrice + variantsDelta);
+  const totalPrice = round2(unitPrice * quantity + extrasTotal);
   const text = getCopy(language);
 
   useEffect(() => {
@@ -274,14 +291,53 @@ export function ProductModal({
       current.map((selection, index) => {
         if (index !== groupIndex) return selection;
         const selected = selection.choiceIndexes;
+        if (type === "single") {
+          return { groupIndex: selection.groupIndex, choiceIndexes: [choiceIndex] };
+        }
+        const removing = selected.includes(choiceIndex);
+        const nextIndexes = removing
+          ? selected.filter((item) => item !== choiceIndex)
+          : [...selected, choiceIndex];
+        const nextQuantities = { ...(selection.choiceQuantities ?? {}) };
+        if (removing) delete nextQuantities[String(choiceIndex)];
+        const hasQuantities = Object.keys(nextQuantities).length > 0;
         return {
-          ...selection,
-          choiceIndexes:
-            type === "single"
-              ? [choiceIndex]
-              : selected.includes(choiceIndex)
-                ? selected.filter((item) => item !== choiceIndex)
-                : [...selected, choiceIndex],
+          groupIndex: selection.groupIndex,
+          choiceIndexes: nextIndexes,
+          ...(hasQuantities ? { choiceQuantities: nextQuantities } : {}),
+        };
+      }),
+    );
+  };
+
+  const setExtraChoiceQuantity = (groupIndex: number, choiceIndex: number, nextQuantity: number) => {
+    const clamped = Number.isFinite(nextQuantity)
+      ? Math.max(0, Math.min(MAX_EXTRA_QUANTITY, Math.floor(nextQuantity)))
+      : 0;
+    setChoices((current) =>
+      current.map((selection, index) => {
+        if (index !== groupIndex) return selection;
+        const key = String(choiceIndex);
+        const nextQuantities = { ...(selection.choiceQuantities ?? {}) };
+        if (clamped <= 0) {
+          delete nextQuantities[key];
+          const hasQuantities = Object.keys(nextQuantities).length > 0;
+          return {
+            groupIndex: selection.groupIndex,
+            choiceIndexes: selection.choiceIndexes.filter((item) => item !== choiceIndex),
+            ...(hasQuantities ? { choiceQuantities: nextQuantities } : {}),
+          };
+        }
+        const nextIndexes = selection.choiceIndexes.includes(choiceIndex)
+          ? selection.choiceIndexes
+          : [...selection.choiceIndexes, choiceIndex];
+        if (clamped > 1) nextQuantities[key] = clamped;
+        else delete nextQuantities[key];
+        const hasQuantities = Object.keys(nextQuantities).length > 0;
+        return {
+          groupIndex: selection.groupIndex,
+          choiceIndexes: nextIndexes,
+          ...(hasQuantities ? { choiceQuantities: nextQuantities } : {}),
         };
       }),
     );
@@ -292,6 +348,34 @@ export function ProductModal({
       ? t(extraGroups[0].name)
       : ar ? "الإضافات" : "Extras";
   const BackArrow = ar ? ArrowRight : ArrowLeft;
+  const whatsappDigits = (orderingWhatsapp || "").replace(/\D/g, "");
+  const buildProductInquiryUrl = () => {
+    if (!whatsappDigits) return "";
+    const arName = product.name.ar?.trim() || product.name.en?.trim() || productTitle;
+    const selectedSummary = choices
+      .flatMap((selection) =>
+        selection.choiceIndexes.map((idx) => {
+          const ch = groups[selection.groupIndex]?.choices[idx];
+          const label = ch?.name.ar?.trim() || ch?.name.en?.trim() || "";
+          if (!label) return "";
+          const qty = getChoiceQuantity(selection, idx);
+          return qty > 1 ? `${label} × ${qty}` : label;
+        }),
+      )
+      .filter(Boolean)
+      .join("، ");
+    const link =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${buildProductPath(productSlug || getProductSlug(product), parseMenuRoute(window.location.pathname, window.location.search).tenantPrefix)}`
+        : "";
+    const parts = [
+      `مرحبًا، أود الاستفسار عن صنف: *${arName}*`,
+      selectedSummary ? `الاختيارات المحددة: ${selectedSummary}` : "",
+      link ? `الرابط: ${link}` : "",
+    ].filter(Boolean);
+    return `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(parts.join("\n"))}`;
+  };
+  const productInquiryUrl = buildProductInquiryUrl();
 
   const lightboxNode = showImage && lightboxOpen && product.image ? (() => {
     const lightbox = (
@@ -398,13 +482,21 @@ export function ProductModal({
             <small>/ {unitLabel}</small>
           </span>
           {hasDiscount && product.oldPrice && (
-            <del>{formatMoney(round2(product.oldPrice + priceDelta), language)}</del>
+            <del>{formatMoney(round2(product.oldPrice + variantsDelta), language)}</del>
           )}
-          {priceDelta > 0 && (
+          {(variantsDelta > 0 || extrasTotal > 0) && (
             <span className="modal-unit-price-note">
-              {ar
-                ? `السعر الأساسي ${formatMoney(product.basePrice, language)} + إضافات ${formatMoney(priceDelta, language)}`
-                : `Base ${formatMoney(product.basePrice, language)} + options ${formatMoney(priceDelta, language)}`}
+              {variantsDelta > 0 && extrasTotal > 0
+                ? (ar
+                  ? `السعر ${formatMoney(unitPrice, language)} + إضافات ${formatMoney(extrasTotal, language)}`
+                  : `Unit ${formatMoney(unitPrice, language)} + extras ${formatMoney(extrasTotal, language)}`)
+                : variantsDelta > 0
+                  ? (ar
+                    ? `السعر الأساسي ${formatMoney(product.basePrice, language)} + الحجم ${formatMoney(variantsDelta, language)}`
+                    : `Base ${formatMoney(product.basePrice, language)} + size ${formatMoney(variantsDelta, language)}`)
+                  : (ar
+                    ? `إضافات مستقلة: +${formatMoney(extrasTotal, language)}`
+                    : `Independent extras: +${formatMoney(extrasTotal, language)}`)}
             </span>
           )}
         </div>
@@ -466,21 +558,152 @@ export function ProductModal({
                         <legend>{t(group.name)}{group.required && <span> *</span>}</legend>
                       )}
                       <div className="extras-menu-list">
-                        {group.choices.map((choice, choiceIndex) => (
-                          <label className="product-choice extra-choice" key={choiceIndex}>
-                            <input
-                              type={group.type === "single" ? "radio" : "checkbox"}
-                              name={`group-${groupIndex}`}
-                              checked={choices[groupIndex]?.choiceIndexes.includes(choiceIndex) || false}
-                              onChange={() => toggleChoice(groupIndex, choiceIndex, group.type)}
-                            />
-                            <span className="choice-check"><Check aria-hidden="true" /></span>
-                            <span className="extra-choice-name">{t(choice.name)}</span>
-                            {choice.priceDelta !== 0 && (
-                              <small className="extra-choice-price">+ {formatMoney(choice.priceDelta, language)}</small>
-                            )}
-                          </label>
-                        ))}
+                        {group.choices.map((choice, choiceIndex) => {
+                          const selection = choices[groupIndex];
+                          const isSelected = selection?.choiceIndexes.includes(choiceIndex) || false;
+                          if (group.type === "single") {
+                            return (
+                              <label className="product-choice extra-choice" key={choiceIndex}>
+                                <input
+                                  type="radio"
+                                  name={`group-${groupIndex}`}
+                                  checked={isSelected}
+                                  onChange={() => toggleChoice(groupIndex, choiceIndex, "single")}
+                                />
+                                <span className="choice-check"><Check aria-hidden="true" /></span>
+                                <span className="extra-choice-name">{t(choice.name)}</span>
+                                {choice.priceDelta !== 0 && (
+                                  <small className="extra-choice-price">+ {formatMoney(choice.priceDelta, language)}</small>
+                                )}
+                              </label>
+                            );
+                          }
+
+                          const selectedQty = isSelected && selection ? getChoiceQuantity(selection, choiceIndex) : 0;
+                          const draftKey = `${groupIndex}:${choiceIndex}`;
+                          const inputValue = draftKey in extraDrafts ? extraDrafts[draftKey] : String(selectedQty);
+                          const extraLabel = t(choice.name);
+                          const extraLineDelta = round2((choice.priceDelta || 0) * selectedQty);
+
+                          return (
+                            <div
+                              className={`extra-choice-row${selectedQty > 0 ? " is-selected" : ""}`}
+                              key={choiceIndex}
+                            >
+                              <button
+                                type="button"
+                                className="extra-choice-main"
+                                aria-pressed={selectedQty > 0}
+                                onClick={() => {
+                                  setExtraDrafts((prev) => {
+                                    if (!(draftKey in prev)) return prev;
+                                    const copy = { ...prev };
+                                    delete copy[draftKey];
+                                    return copy;
+                                  });
+                                  setExtraChoiceQuantity(groupIndex, choiceIndex, selectedQty > 0 ? 0 : 1);
+                                }}
+                              >
+                                <span className="choice-check"><Check aria-hidden="true" /></span>
+                                <span className="extra-choice-info">
+                                  <span className="extra-choice-name">{extraLabel}</span>
+                                  {choice.priceDelta !== 0 && (
+                                    <small className="extra-choice-price">
+                                      + {formatMoney(choice.priceDelta, language)}
+                                      {selectedQty > 1 ? ` · ${formatMoney(extraLineDelta, language)}` : ""}
+                                    </small>
+                                  )}
+                                </span>
+                              </button>
+
+                              {selectedQty > 0 ? (
+                                <div
+                                  className="extra-qty-stepper"
+                                  role="group"
+                                  aria-label={ar ? `كمية ${extraLabel}` : `Quantity for ${extraLabel}`}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-label={ar ? `تقليل كمية ${extraLabel}` : `Decrease ${extraLabel} quantity`}
+                                    onClick={() => {
+                                      setExtraDrafts((prev) => {
+                                        if (!(draftKey in prev)) return prev;
+                                        const copy = { ...prev };
+                                        delete copy[draftKey];
+                                        return copy;
+                                      });
+                                      setExtraChoiceQuantity(groupIndex, choiceIndex, selectedQty - 1);
+                                    }}
+                                  >
+                                    <Minus aria-hidden="true" />
+                                  </button>
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    aria-label={ar ? `عدد ${extraLabel}` : `${extraLabel} count`}
+                                    value={inputValue}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onChange={(event) => {
+                                      const normalized = event.target.value
+                                        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                                        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                                        .replace(/\D/g, "")
+                                        .slice(0, 2);
+                                      setExtraDrafts((prev) => ({ ...prev, [draftKey]: normalized }));
+                                      if (!normalized) return;
+                                      const parsed = Number(normalized);
+                                      if (parsed >= 1) {
+                                        setExtraChoiceQuantity(groupIndex, choiceIndex, parsed);
+                                      }
+                                    }}
+                                    onBlur={() => {
+                                      const draft = extraDrafts[draftKey];
+                                      setExtraDrafts((prev) => {
+                                        if (!(draftKey in prev)) return prev;
+                                        const copy = { ...prev };
+                                        delete copy[draftKey];
+                                        return copy;
+                                      });
+                                      if (draft === undefined) return;
+                                      const parsed = Number(draft);
+                                      if (!draft || !Number.isFinite(parsed) || parsed <= 0) {
+                                        setExtraChoiceQuantity(groupIndex, choiceIndex, 0);
+                                      } else {
+                                        setExtraChoiceQuantity(groupIndex, choiceIndex, parsed);
+                                      }
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    disabled={selectedQty >= MAX_EXTRA_QUANTITY}
+                                    aria-label={ar ? `زيادة كمية ${extraLabel}` : `Increase ${extraLabel} quantity`}
+                                    onClick={() => {
+                                      setExtraDrafts((prev) => {
+                                        if (!(draftKey in prev)) return prev;
+                                        const copy = { ...prev };
+                                        delete copy[draftKey];
+                                        return copy;
+                                      });
+                                      setExtraChoiceQuantity(groupIndex, choiceIndex, selectedQty + 1);
+                                    }}
+                                  >
+                                    <Plus aria-hidden="true" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="extra-qty-add"
+                                  aria-label={ar ? `إضافة ${extraLabel}` : `Add ${extraLabel}`}
+                                  onClick={() => setExtraChoiceQuantity(groupIndex, choiceIndex, 1)}
+                                >
+                                  <Plus aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </fieldset>
                   );
@@ -505,6 +728,23 @@ export function ProductModal({
             />
           </label>
         </div>
+        {productInquiryUrl && (
+          <div className="product-inquiry-card">
+            <div className="product-inquiry-copy">
+              <strong>{ar ? "استفسار أو تجهيز خاص لهذا الصنف؟" : "Need a custom request or have a question?"}</strong>
+              <small>{ar ? "للمناسبات الخاصة أو الطلبات المخصصة تواصل معنا مباشرة" : "Reach us directly for special occasions or custom sizing"}</small>
+            </div>
+            <a
+              className="product-inquiry-link"
+              href={productInquiryUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <FaWhatsapp aria-hidden="true" />
+              <span>{ar ? "اسألنا" : "Ask us"}</span>
+            </a>
+          </div>
+        )}
         <div className="product-action-bar">
           <div className="modal-total">
             <span>{ar ? "الإجمالي" : "Total"}</span>
@@ -512,6 +752,9 @@ export function ProductModal({
             <small className="modal-total-breakdown">
               {formatMoney(unitPrice, language)} / {unitLabel}
               {quantity !== 1 ? ` × ${quantity}` : ""}
+              {extrasTotal > 0
+                ? (ar ? ` + إضافات ${formatMoney(extrasTotal, language)}` : ` + extras ${formatMoney(extrasTotal, language)}`)
+                : ""}
             </small>
           </div>
           <button

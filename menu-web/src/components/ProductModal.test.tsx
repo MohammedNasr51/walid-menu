@@ -101,4 +101,45 @@ describe("ProductModal extras trigger", () => {
     expect(pageHtml).not.toContain('class="overlay"');
     expect(pageHtml).not.toContain("modal-drag-handle");
   });
+
+  it("renders editable quantity controls for expanded multi-choice extras", () => {
+    const withRequiredExtras: Product = {
+      ...productWithExtras,
+      extraGroups: [
+        {
+          ...productWithExtras.extraGroups[0],
+          required: true,
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      <ProductModal
+        product={withRequiredExtras}
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onClose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    expect(html).toContain("extra-choice-row");
+    expect(html).toContain("extra-qty-stepper");
+    expect(html).toContain("extra-qty-add");
+    expect(html).toContain("صوص شوكولاتة");
+    expect(html).toContain("مكسرات");
+  });
+
+  it("renders a subtle WhatsApp inquiry strip when orderingWhatsapp is configured", () => {
+    const html = renderToStaticMarkup(
+      <ProductModal
+        product={productWithExtras}
+        orderingWhatsapp="201280001553"
+        language="ar"
+        t={(value) => value?.ar || ""}
+        onClose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    expect(html).toContain("product-inquiry-card");
+    expect(html).toContain("https://wa.me/201280001553?text=");
+  });
 });

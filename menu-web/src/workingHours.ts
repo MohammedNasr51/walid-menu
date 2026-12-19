@@ -237,3 +237,33 @@ export function getClosedCopy(status: WorkingHoursStatus, language: Language) {
     ctaLabel: "Delivery opens soon",
   };
 }
+
+export function getOpenCopy(status: WorkingHoursStatus, language: Language) {
+  const openStr = formatTime12h(status.openTime, language);
+  const closeStr = formatTime12h(status.closeTime, language);
+  const dayNames = language === "ar" ? DAY_NAMES_AR : DAY_NAMES_EN;
+  const activeDaysText =
+    status.days.length === 7
+      ? (language === "ar" ? "يوميًا" : "Daily")
+      : status.days.map((d) => dayNames[d]).filter(Boolean).join(language === "ar" ? "، " : ", ");
+
+  if (language === "ar") {
+    return {
+      pillLabel: `التوصيل متاح الآن · حتى ${closeStr}`,
+      badge: "التوصيل والطلب أونلاين متاح الآن",
+      headline: "نستقبل طلبات التوصيل عبر واتساب الآن!",
+      body: "الفروع تعمل وفق مواعيدها المعتادة، وخدمة التوصيل والطلب أونلاين متاحة حاليًا حتى موعد انتهاء التوصيل.",
+      hoursLabel: `مواعيد التوصيل: ${openStr} – ${closeStr}`,
+      daysLabel: `أيام التوصيل: ${activeDaysText}`,
+    };
+  }
+
+  return {
+    pillLabel: `Delivery open now · until ${closeStr}`,
+    badge: "Online delivery available now",
+    headline: "We're currently accepting WhatsApp delivery orders!",
+    body: "Our branches follow their regular in-store hours, and online delivery ordering is currently open.",
+    hoursLabel: `Delivery hours: ${openStr} – ${closeStr}`,
+    daysLabel: `Delivery days: ${activeDaysText}`,
+  };
+}

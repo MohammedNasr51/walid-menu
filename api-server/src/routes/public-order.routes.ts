@@ -24,11 +24,17 @@ import {
   type RequestedOrderItem,
 } from "../order-pricing.ts";
 import { normalizeWhatsappNumber } from "./dashboard-order.routes.ts";
-import { buildClosedOrderMessage, evaluateWorkingHours, normalizeWorkingHours } from "../working-hours.ts";
+import {
+  buildClosedOrderMessage,
+  evaluateWorkingHours,
+  normalizeDeliverySettings,
+  normalizeWorkingHours,
+} from "../working-hours.ts";
 
 const choiceSelectionSchema = z.object({
   groupIndex: z.number().int().min(0),
   choiceIndexes: z.array(z.number().int().min(0)).max(50),
+  choiceQuantities: z.record(z.string().regex(/^\d+$/), z.number().int().min(1).max(99)).optional(),
 });
 
 const orderItemSchema = z.object({
@@ -52,6 +58,7 @@ const createOrderSchema = z.object({
   locale: z.enum(["ar", "en"]).default("ar"),
   items: z.array(orderItemSchema).min(1).max(30),
   customer: customerInfoSchema,
+  orderNote: z.string().trim().max(500).default(""),
 });
 
 const orderCheckoutLimiter = rateLimit({
@@ -325,7 +332,20 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
     throw error;
   }
 
-  const { items, total } = finalPricing;
+  const { items, total: itemsTotal } = finalPricing;
+  const deliverySettings = normalizeDeliverySettings(
+    (tenant as Record<string, unknown>).deliverySettings as Record<string, unknown> | undefined,
+  );
+  const orderType = parsed.customer?.orderType === "pickup" ? "pickup" : "delivery";
+  const deliveryFee =
+    orderType === "delivery" && deliverySettings.feeMode === "fixed" && deliverySettings.fixedFee > 0
+      ? roundMoney(deliverySettings.fixedFee)
+      : 0;
+  const total = roundMoney(itemsTotal + deliveryFee);
+  const businessName =
+    (tenant.name as { ar?: string; en?: string } | undefined)?.ar?.trim() ||
+    (tenant.name as { ar?: string; en?: string } | undefined)?.en?.trim() ||
+    "";
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const reference = generateOrderReference();
@@ -336,6 +356,13 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
       items,
       total,
       customer: parsed.customer,
+      businessName,
+      orderNote: parsed.orderNote,
+      delivery: {
+        feeMode: deliverySettings.feeMode,
+        deliveryFee,
+        noteAr: deliverySettings.note.ar,
+      },
     });
 
     try {
@@ -346,7 +373,9 @@ publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async
         locale: parsed.locale,
         status: "whatsapp_opened",
         items,
+        deliveryFee,
         total,
+        orderNote: parsed.orderNote,
         whatsappUrl,
         ...(parsed.customer ? { customer: parsed.customer } : {}),
       });

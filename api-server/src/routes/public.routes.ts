@@ -14,7 +14,7 @@ import {
   type SmartBadgeKey,
 } from "../product-badges.ts";
 import { attachUniqueProductSlugs } from "../slug.ts";
-import { normalizeWorkingHours } from "../working-hours.ts";
+import { normalizeDeliverySettings, normalizeWorkingHours } from "../working-hours.ts";
 
 export const publicRouter = Router();
 
@@ -34,6 +34,7 @@ const withTenantOrdering = <T extends Record<string, any>>(tenant: T) => ({
     whatsapp: sanitizePublicUrl(tenant.socialLinks?.whatsapp),
   },
   workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
+  deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
 });
 
 const withProductSalesUnit = <T extends Record<string, any>>(product: T) => ({

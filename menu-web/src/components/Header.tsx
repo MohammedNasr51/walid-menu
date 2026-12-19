@@ -1,7 +1,7 @@
 import { LuGlobe as Globe2, LuMoon as Moon, LuSun as Sun } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, MenuData, Theme, Translate } from "../types";
-import type { getClosedCopy } from "../workingHours";
+import type { getClosedCopy, getOpenCopy } from "../workingHours";
 import { ClosedFloatingBadge } from "./ClosedFloatingBadge";
 
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
   theme: Theme;
   onToggleTheme: () => void;
   closedCopy?: ReturnType<typeof getClosedCopy> | null;
+  openCopy?: ReturnType<typeof getOpenCopy> | null;
   showHero?: boolean;
   onBrandClick?: () => void;
 };
@@ -24,14 +25,16 @@ export function Header({
   theme,
   onToggleTheme,
   closedCopy,
+  openCopy,
   showHero = true,
   onBrandClick,
 }: Props) {
   const text = getCopy(language);
+  const hasStatusPill = Boolean(closedCopy || openCopy);
 
   return (
     <>
-      <header className={`site-header${closedCopy ? " has-closed-status" : ""}`}>
+      <header className={`site-header${hasStatusPill ? " has-closed-status" : ""}${openCopy && !closedCopy ? " is-open-status" : ""}`}>
         <div className="topbar">
           {onBrandClick ? (
             <button type="button" className="brand-group brand-group-link" onClick={onBrandClick}>
@@ -54,7 +57,7 @@ export function Header({
               </div>
             </div>
           )}
-          {closedCopy && <ClosedFloatingBadge closedCopy={closedCopy} language={language} />}
+          {hasStatusPill && <ClosedFloatingBadge closedCopy={closedCopy} openCopy={openCopy} language={language} />}
           <div className="header-actions">
             <button
               className="icon-button"

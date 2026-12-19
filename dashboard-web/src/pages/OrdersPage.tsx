@@ -36,7 +36,7 @@ type OrderItem = {
   discountAmount?: number;
   lineTotal: number;
   offerTitle?: Localized;
-  choices?: Array<{ groupName: Localized; choiceName: Localized; priceDelta: number }>;
+  choices?: Array<{ groupName: Localized; choiceName: Localized; priceDelta: number; quantity?: number }>;
 };
 type Order = {
   _id: string;
@@ -44,6 +44,8 @@ type Order = {
   createdAt: string;
   status: "whatsapp_opened" | "confirmed" | "cancelled";
   total: number;
+  deliveryFee?: number;
+  orderNote?: string;
   items: OrderItem[];
 };
 
@@ -367,12 +369,17 @@ export function OrdersPage({ user }: { user?: User }) {
 
                       {Boolean(item.choices?.length) && (
                         <div className="order-item-choices">
-                          {item.choices!.map((choice, cIdx) => (
-                            <span className="order-choice-chip" key={cIdx}>
-                              {choice.groupName?.ar || ""}: {choice.choiceName?.ar || ""}
-                              {choice.priceDelta > 0 ? ` (+${choice.priceDelta} ج.م)` : ""}
-                            </span>
-                          ))}
+                          {item.choices!.map((choice, cIdx) => {
+                            const choiceQty = typeof choice.quantity === "number" && choice.quantity > 1 ? choice.quantity : 1;
+                            const totalChoiceDelta = Math.round((choice.priceDelta * choiceQty + Number.EPSILON) * 100) / 100;
+                            return (
+                              <span className="order-choice-chip" key={cIdx}>
+                                {choice.groupName?.ar || ""}: {choice.choiceName?.ar || ""}
+                                {choiceQty > 1 ? ` × ${choiceQty}` : ""}
+                                {totalChoiceDelta > 0 ? ` (+${totalChoiceDelta} ج.م)` : ""}
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
 
@@ -414,11 +421,23 @@ export function OrdersPage({ user }: { user?: User }) {
                   )}
                 </button>
               )}
+
+              {order.orderNote && (
+                <div className="order-item-note order-general-note">
+                  <NoteIcon aria-hidden="true" />
+                  <span>ملاحظة عامة: {order.orderNote}</span>
+                </div>
+              )}
             </div>
 
             <footer className="order-ticket-foot">
               <div className="order-total-box">
-                <small>الإجمالي</small>
+                <small>
+                  الإجمالي
+                  {typeof order.deliveryFee === "number" && order.deliveryFee > 0
+                    ? ` (شامل التوصيل ${order.deliveryFee.toLocaleString("ar-EG")} ج.م)`
+                    : ""}
+                </small>
                 <strong>{order.total.toLocaleString("ar-EG")} ج.م</strong>
               </div>
               {order.status === "whatsapp_opened" && canEdit ? (
