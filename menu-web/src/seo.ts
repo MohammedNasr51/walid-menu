@@ -31,9 +31,10 @@ export function buildMenuStructuredData(params: {
 
   const businessName = t(data.branding.businessName) || "حلواني وليد الطنطاوي";
   const slogan = t(data.branding.slogan);
+  const heroDescription = t(data.branding.hero?.description);
   const footerTagline = t(data.branding.footer?.tagline);
   const description =
-    [slogan, footerTagline].filter(Boolean).join(" — ") ||
+    [slogan, heroDescription || footerTagline].filter(Boolean).join(" — ") ||
     (language === "ar"
       ? "حلويات شرقية وغربية ومخبوزات طازجة ومشروبات كافيه مختارة."
       : "Fresh Egyptian sweets, pastries, bakery treats, and cafe beverages.");
@@ -238,6 +239,14 @@ export function applyDynamicSeo(params: {
   }
 
   document.title = title;
+  const customLogo = data.branding.logo?.trim();
+  if (customLogo) {
+    document.head
+      .querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .forEach((link) => {
+        link.href = customLogo;
+      });
+  }
   upsertCanonical(canonicalUrl);
   upsertMeta("name", "description", description);
   upsertMeta("property", "og:title", title);

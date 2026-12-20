@@ -36,7 +36,10 @@ export async function cleanupUnusedTenantImage(params: {
     const [productRefs, offerRefs, brandingRefs] = await Promise.all([
       Product.countDocuments(productFilter),
       Offer.countDocuments(offerFilter),
-      Branding.countDocuments({ tenantId: params.tenantId, logo: trimmedUrl }),
+      Branding.countDocuments({
+        tenantId: params.tenantId,
+        $or: [{ logo: trimmedUrl }, { "hero.logo": trimmedUrl }],
+      }),
     ]);
 
     if (productRefs + offerRefs + brandingRefs > 0) {

@@ -171,6 +171,17 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const inDemo = isDemoMode();
   const canViewOrders = canViewSection(user, "orders");
   const canViewFeedback = canViewSection(user, "feedback");
+  const canViewBranding = canViewSection(user, "branding");
+
+  const brandingQuery = useQuery<{ businessName?: { ar?: string; en?: string }; logo?: string }>({
+    queryKey: ["branding"],
+    queryFn: () => apiRequest("/dashboard/branding"),
+    staleTime: 5 * 60_000,
+    enabled: canViewBranding,
+  });
+
+  const sidebarLogo = brandingQuery.data?.logo?.trim() || "/logo.png";
+  const sidebarBrandName = brandingQuery.data?.businessName?.ar?.trim() || "وليد الطنطاوي";
 
   const notificationsQuery = useQuery<NotificationSummary>({
     queryKey: ["dashboard-notifications"],
@@ -298,7 +309,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
       onClick={() => setSidebarOpen(false)}
     />
     <aside ref={asideRef} className={sidebarOpen ? "open" : ""}>
-      <div className="brand"><img src="/logo.png" alt="وليد الطنطاوي" /><div><b>وليد الطنطاوي</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X /></button></div>
+      <div className="brand"><img src={sidebarLogo} alt={sidebarBrandName} /><div><b>{sidebarBrandName}</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X /></button></div>
       <nav aria-label="أقسام لوحة التحكم">
         {navigationGroups.map((group) => {
           const isOpen = openGroups[group.id] ?? true;

@@ -60,6 +60,7 @@ const FIELD_LABELS: Record<string, string> = {
   layout: "طريقة العرض",
   showProductImages: "عرض صور المنتجات",
   showSmartBadges: "الشارات التلقائية للمنتجات",
+  hero: "إعدادات الترويسة (Header)",
   footer: "إعدادات التذييل",
   version: "الإصدار",
   deletedAt: "حالة الحذف",
@@ -119,6 +120,28 @@ function formatPermissionsValue(value: unknown): string {
     .filter(([, level]) => level === "view" || level === "edit")
     .map(([key, level]) => `${PERMISSION_SECTION_LABELS[key] || key}: ${PERMISSION_LEVEL_LABELS[String(level)] || level}`);
   return entries.length ? entries.join("، ") : "بدون صلاحيات";
+}
+
+function formatHeroValue(value: unknown): string {
+  if (!value || typeof value !== "object") return "—";
+  const obj = value as Record<string, unknown>;
+  const parts: string[] = [];
+  if (obj.eyebrow && typeof obj.eyebrow === "object") {
+    const e = localizedText(obj.eyebrow as Record<string, unknown>);
+    if (e !== "—") parts.push(`النص الصغير: ${e}`);
+  }
+  if (obj.title && typeof obj.title === "object") {
+    const t = localizedText(obj.title as Record<string, unknown>);
+    if (t !== "—") parts.push(`العنوان: ${t}`);
+  }
+  if (obj.description && typeof obj.description === "object") {
+    const d = localizedText(obj.description as Record<string, unknown>);
+    if (d !== "—") parts.push(`الوصف: ${d}`);
+  }
+  if (typeof obj.logo === "string" && obj.logo.trim()) {
+    parts.push("شعار ترويسة مخصص");
+  }
+  return parts.length ? parts.join(" · ") : "محدّث";
 }
 
 function formatFooterValue(value: unknown): string {
@@ -207,6 +230,7 @@ export function formatAuditValue(key: string, value: unknown): string {
   if (key === "socialLinks") return formatSocialLinks(value);
   if (key === "workingHours") return formatWorkingHoursValue(value);
   if (key === "permissions") return formatPermissionsValue(value);
+  if (key === "hero") return formatHeroValue(value);
   if (key === "footer") return formatFooterValue(value);
 
   if (typeof value === "boolean") {

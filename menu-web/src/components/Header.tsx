@@ -31,6 +31,11 @@ export function Header({
 }: Props) {
   const text = getCopy(language);
   const hasStatusPill = Boolean(closedCopy || openCopy);
+  const navLogo = branding.logo?.trim() || "/logo.png";
+  const heroEyebrow = t(branding.hero?.eyebrow) || text.eyebrow;
+  const heroTitle = t(branding.hero?.title) || text.heroTitle;
+  const heroDescription = t(branding.hero?.description) || text.heroText;
+  const heroLogo = branding.hero?.logo?.trim() || navLogo;
 
   return (
     <>
@@ -39,7 +44,7 @@ export function Header({
           {onBrandClick ? (
             <button type="button" className="brand-group brand-group-link" onClick={onBrandClick}>
               <div className="brand-logo">
-                <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+                <img src={navLogo} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
               </div>
               <div className="brand-copy">
                 <h1>{t(branding.businessName)}</h1>
@@ -49,7 +54,7 @@ export function Header({
           ) : (
             <div className="brand-group">
               <div className="brand-logo">
-                <img src={branding.logo || "/logo.png"} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+                <img src={navLogo} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
               </div>
               <div className="brand-copy">
                 <h1>{t(branding.businessName)}</h1>
@@ -78,12 +83,12 @@ export function Header({
         <section className="hero-band">
           <div className="hero">
             <div>
-              <span className="eyebrow">{text.eyebrow}</span>
-              <h2>{text.heroTitle}</h2>
-              <p>{text.heroText}</p>
+              <span className="eyebrow">{heroEyebrow}</span>
+              <h2>{heroTitle}</h2>
+              <p>{heroDescription}</p>
             </div>
             <div className="hero-mark" aria-hidden="true">
-              <img src={branding.logo || "/logo.png"} alt="" fetchPriority="high" decoding="async" />
+              <img src={heroLogo} alt="" fetchPriority="high" decoding="async" />
             </div>
           </div>
         </section>

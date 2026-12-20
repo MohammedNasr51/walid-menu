@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-20
+- **Last Updated:** 2026-12-21
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -409,6 +409,19 @@
   - Removed the inline checkmark circle from `.category-explorer-card-main` (keeping `aria-pressed`) so active category cards don't squeeze titles on narrow phones, and highlighted `.category-explorer-card.is-active` with a full brand teal gradient fill (with gold accent border in dark mode).
   - Replaced `overflow-wrap: anywhere` with `overflow-wrap: break-word; word-break: normal` on `.category-explorer-card-info strong` and tuned compact `<= 390px` thumbnail/gap sizing so Arabic category names never split mid-word.
 
+### 1.27 Customizable Navbar & Hero Header Branding, Independent Header Logo & Dynamic Favicon (2026-12-21)
+
+- **API Schema, Defaults, R2 Cleanup & Audit (`api-server/src/models.ts`, `branding-defaults.ts`, `routes/dashboard.routes.ts`, `media-cleanup.ts`, `audit.ts`, `tests/roles-and-branding.test.ts`):**
+  - Added `Branding.hero` (`eyebrow`, `title`, `description` as bilingual `LocalizedText`, plus optional `logo` string defaulting to `""` to inherit the main navbar `logo`).
+  - Added `heroUpdateSchema` validation in `PATCH /api/dashboard/branding`, wired `buildDefaultBranding` defaults, extended `cleanupUnusedTenantImage` (`$or: [{ logo }, { "hero.logo" }]`) and `PATCH /branding` cleanup to remove replaced unused `hero.logo` R2 objects, tracked `hero` in `ENTITY_AUDIT_FIELDS.branding`, and extended `roles-and-branding.test.ts`.
+- **Dashboard Identity Editor, Live Preview & Sidebar Sync (`dashboard-web/src/pages/BrandingPage.tsx`, `identity.css`, `components/DashboardLayout.tsx`, `auditFormat.ts`, `demo/demoSandbox.ts`):**
+  - Reorganized `BrandingPage.tsx` with clear **الشريط العلوي (Navbar)** (business name, slogan, navbar logo) and **الترويسة الرئيسية (Header Banner)** sections (optional independent hero logo with remove-to-inherit fallback, bilingual small eyebrow text, hero title, and hero description).
+  - Upgraded the Live Preview panel (`.identity-nav-preview`, `.identity-hero-preview`) to preview the Navbar, Hero Banner (including independent hero logo), product card, and Footer live in light and dark modes.
+  - Synced the `DashboardLayout.tsx` sidebar brand logo and Arabic business name with `["branding"]` when the user has `branding` view permission, added plain-Arabic `hero` audit log formatting in `auditFormat.ts`, and mirrored `hero` branding in `demoSandbox.ts`.
+- **Public Menu Header & Dynamic Favicon (`menu-web/src/types.ts`, `components/Header.tsx`, `seo.ts`):**
+  - Updated `Header.tsx` to render `branding.hero.eyebrow`, `branding.hero.title`, `branding.hero.description` (with bilingual `copy.ts` fallbacks) and `branding.hero.logo || branding.logo || "/logo.png"` independently from the top navbar logo.
+  - Updated `applyDynamicSeo` in `menu-web/src/seo.ts` to sync browser `<link rel="icon">` / `apple-touch-icon` to `branding.logo` and use `branding.hero.description` as a structured-data description fallback.
+
 ---
 
 ## 2. Key File Map
@@ -428,7 +441,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
+Tests and builds were intentionally skipped for this handoff commit (Section 1.27). Latest previously observed verification results (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
 
 | App | Tests | Build |
 | --- | --- | --- |

@@ -128,6 +128,12 @@ export type MenuData = {
     layout?: "grid" | "list";
     showProductImages?: boolean;
     showSmartBadges?: boolean;
+    hero?: {
+      eyebrow?: LocalizedText;
+      title?: LocalizedText;
+      description?: LocalizedText;
+      logo?: string;
+    };
     footer?: {
       tagline?: LocalizedText;
       note?: LocalizedText;

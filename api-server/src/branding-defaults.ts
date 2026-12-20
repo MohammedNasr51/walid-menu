@@ -18,6 +18,21 @@ export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } |
     layout: "grid" as const,
     showProductImages: true,
     showSmartBadges: true,
+    hero: {
+      eyebrow: {
+        ar: "حلو كل يوم",
+        en: "A sweeter everyday",
+      },
+      title: {
+        ar: "اختار حلو يومك",
+        en: "Choose today’s treat",
+      },
+      description: {
+        ar: "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة.",
+        en: "Desserts, bakes and drinks selected for every happy moment.",
+      },
+      logo: "",
+    },
     footer: {
       tagline: {
         ar: "حلويات ومخبوزات طازجة يومياً",

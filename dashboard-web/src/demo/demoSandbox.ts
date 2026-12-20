@@ -47,6 +47,12 @@ type DemoBranding = {
   layout: "grid" | "list";
   showProductImages: boolean;
   showSmartBadges: boolean;
+  hero: {
+    eyebrow: LocalizedText;
+    title: LocalizedText;
+    description: LocalizedText;
+    logo: string;
+  };
   footer: {
     tagline: LocalizedText;
     note: LocalizedText;
@@ -185,6 +191,15 @@ function defaultBrandingData(): DemoBranding {
     layout: "grid",
     showProductImages: true,
     showSmartBadges: true,
+    hero: {
+      eyebrow: { ar: "حلو كل يوم", en: "A sweeter everyday" },
+      title: { ar: "اختار حلو يومك", en: "Choose today’s treat" },
+      description: {
+        ar: "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة.",
+        en: "Desserts, bakes and drinks selected for every happy moment.",
+      },
+      logo: "",
+    },
     footer: {
       tagline: { ar: "حلويات ومخبوزات طازجة يومياً", en: "Fresh sweets & pastries crafted daily" },
       note: { ar: "وضع عرض تجريبي تفاعلي للوحة التحكم", en: "Interactive demo sandbox mode" },
@@ -930,6 +945,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
     state.branding = {
       ...state.branding,
       ...body,
+      hero: body.hero ? { ...state.branding.hero, ...body.hero } : state.branding.hero,
       footer: body.footer ? { ...state.branding.footer, ...body.footer } : state.branding.footer,
     };
     pushDemoAudit(state, "update", "branding", `Updated branding (${state.branding.businessName.ar})`, { primaryColor: before.primaryColor }, { primaryColor: state.branding.primaryColor });

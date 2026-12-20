@@ -439,6 +439,11 @@ describe("Super-admin custom roles, staff role assignment, audit role visibility
       primaryColor: "#186462",
       secondaryColor: "#cd914d",
       logo: "/logo.png",
+      hero: {
+        eyebrow: { ar: "حلو كل يوم", en: "A sweeter everyday" },
+        title: { ar: "اختار حلو يومك", en: "Choose today’s treat" },
+        logo: "",
+      },
       footer: {
         showLogo: true,
         showShareButton: true,
@@ -449,6 +454,12 @@ describe("Super-admin custom roles, staff role assignment, audit role visibility
       .patch("/api/dashboard/branding")
       .set("Cookie", ownerCookie)
       .send({
+        hero: {
+          eyebrow: { ar: "حلويات طازجة", en: "Fresh sweets" },
+          title: { ar: "أهلاً بك في منيو وليد", en: "Welcome to Waleed Menu" },
+          description: { ar: "أطيب الحلويات الشرقية والغربية", en: "Finest oriental & western desserts" },
+          logo: "https://cdn.example.com/hero-logo.webp",
+        },
         footer: {
           tagline: { ar: "أطيب الحلويات الشرقية", en: "Finest oriental sweets" },
           note: { ar: "الأسعار تشمل الضريبة", en: "Prices include VAT" },
@@ -457,6 +468,12 @@ describe("Super-admin custom roles, staff role assignment, audit role visibility
         },
       });
     expect(patchRes.status).toBe(200);
+    expect(patchRes.body.hero).toEqual({
+      eyebrow: { ar: "حلويات طازجة", en: "Fresh sweets" },
+      title: { ar: "أهلاً بك في منيو وليد", en: "Welcome to Waleed Menu" },
+      description: { ar: "أطيب الحلويات الشرقية والغربية", en: "Finest oriental & western desserts" },
+      logo: "https://cdn.example.com/hero-logo.webp",
+    });
     expect(patchRes.body.footer).toEqual({
       tagline: { ar: "أطيب الحلويات الشرقية", en: "Finest oriental sweets" },
       note: { ar: "الأسعار تشمل الضريبة", en: "Prices include VAT" },

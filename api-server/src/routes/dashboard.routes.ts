@@ -51,6 +51,13 @@ const localizedSchema = (maxLen = 300) =>
 
 const colorSchema = z.string().trim().regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/, "Invalid color hex");
 
+const heroUpdateSchema = z.object({
+  eyebrow: localizedSchema(120).optional(),
+  title: localizedSchema(180).optional(),
+  description: localizedSchema(320).optional(),
+  logo: safeMediaUrlSchema.optional(),
+}).strict();
+
 const footerUpdateSchema = z.object({
   tagline: localizedSchema(220).optional(),
   note: localizedSchema(220).optional(),
@@ -72,6 +79,7 @@ const brandingUpdateSchema = z.object({
   layout: z.enum(["grid", "list"]).optional(),
   showProductImages: z.boolean().optional(),
   showSmartBadges: z.boolean().optional(),
+  hero: heroUpdateSchema.optional(),
   footer: footerUpdateSchema.optional(),
 });
 
@@ -207,6 +215,11 @@ dashboardRouter.patch("/branding", requirePermission("branding", "edit"), asyncH
   const nextLogo = (afterDoc as any)?.logo;
   if (previousLogo && previousLogo !== nextLogo) {
     await cleanupUnusedTenantImage({ tenantId: user.tenantId, imageUrl: previousLogo });
+  }
+  const previousHeroLogo = (beforeDoc as any)?.hero?.logo;
+  const nextHeroLogo = (afterDoc as any)?.hero?.logo;
+  if (previousHeroLogo && previousHeroLogo !== nextHeroLogo) {
+    await cleanupUnusedTenantImage({ tenantId: user.tenantId, imageUrl: previousHeroLogo });
   }
   const diff = diffAuditFields(beforeDoc as any, afterDoc as any, ENTITY_AUDIT_FIELDS.branding);
   await recordAudit({

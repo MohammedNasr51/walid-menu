@@ -17,6 +17,13 @@ import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
 import type { LocalizedText, User } from "../types";
 
+type HeroSettings = {
+  eyebrow: LocalizedText;
+  title: LocalizedText;
+  description: LocalizedText;
+  logo: string;
+};
+
 type FooterSettings = {
   tagline: LocalizedText;
   note: LocalizedText;
@@ -37,7 +44,24 @@ type Branding = {
   layout: "grid" | "list";
   showProductImages: boolean;
   showSmartBadges: boolean;
+  hero: HeroSettings;
   footer: FooterSettings;
+};
+
+const defaultHero: HeroSettings = {
+  eyebrow: {
+    ar: "حلو كل يوم",
+    en: "A sweeter everyday",
+  },
+  title: {
+    ar: "اختار حلو يومك",
+    en: "Choose today’s treat",
+  },
+  description: {
+    ar: "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة.",
+    en: "Desserts, bakes and drinks selected for every happy moment.",
+  },
+  logo: "",
 };
 
 const defaultFooter: FooterSettings = {
@@ -63,8 +87,19 @@ const defaultBranding: Branding = {
   layout: "grid",
   showProductImages: true,
   showSmartBadges: true,
+  hero: defaultHero,
   footer: defaultFooter,
 };
+
+function mergeHeroLocalized(fallback: LocalizedText, incoming?: Partial<LocalizedText> | null): LocalizedText {
+  const hasAr = typeof incoming?.ar === "string" && incoming.ar.trim().length > 0;
+  const hasEn = typeof incoming?.en === "string" && incoming.en.trim().length > 0;
+  if (!hasAr && !hasEn) return { ...fallback };
+  return {
+    ar: typeof incoming?.ar === "string" ? incoming.ar : fallback.ar,
+    en: typeof incoming?.en === "string" ? incoming.en : fallback.en,
+  };
+}
 
 function mergeBranding(incoming?: Partial<Branding> | null): Branding {
   return {
@@ -72,6 +107,12 @@ function mergeBranding(incoming?: Partial<Branding> | null): Branding {
     ...(incoming ?? {}),
     businessName: { ...defaultBranding.businessName, ...(incoming?.businessName ?? {}) },
     slogan: { ...defaultBranding.slogan, ...(incoming?.slogan ?? {}) },
+    hero: {
+      eyebrow: mergeHeroLocalized(defaultHero.eyebrow, incoming?.hero?.eyebrow),
+      title: mergeHeroLocalized(defaultHero.title, incoming?.hero?.title),
+      description: mergeHeroLocalized(defaultHero.description, incoming?.hero?.description),
+      logo: typeof incoming?.hero?.logo === "string" ? incoming.hero.logo : defaultHero.logo,
+    },
     footer: {
       ...defaultFooter,
       ...(incoming?.footer ?? {}),
@@ -87,6 +128,7 @@ export function BrandingPage({ user }: { user?: User }) {
   const query = useQuery<Branding>({ queryKey: ["branding"], queryFn: () => apiRequest("/dashboard/branding") });
   const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [logoUploading, setLogoUploading] = useState(false);
+  const [heroLogoUploading, setHeroLogoUploading] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
@@ -150,6 +192,25 @@ export function BrandingPage({ user }: { user?: User }) {
     setValidationError("");
     setBranding((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   };
+  const updateHeroText = (key: "eyebrow" | "title" | "description", language: keyof LocalizedText, value: string) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => ({
+      ...current,
+      hero: {
+        ...current.hero,
+        [key]: { ...current.hero[key], [language]: value },
+      },
+    }));
+  };
+  const updateHeroLogo = (url: string) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => ({
+      ...current,
+      hero: { ...current.hero, logo: url },
+    }));
+  };
   const updateFooterText = (key: "tagline" | "note", language: keyof LocalizedText, value: string) => {
     save.reset();
     setValidationError("");
@@ -186,9 +247,11 @@ export function BrandingPage({ user }: { user?: User }) {
     }
   };
 
+  const isAnyLogoUploading = logoUploading || heroLogoUploading;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!canEdit || logoUploading) return;
+    if (!canEdit || isAnyLogoUploading) return;
     setValidationError("");
     if (!branding.businessName.ar.trim()) {
       setValidationError("يرجى إدخال اسم النشاط بالعربية.");
@@ -201,6 +264,7 @@ export function BrandingPage({ user }: { user?: User }) {
     save.mutate(branding);
   };
   const previewFont = branding.arabicFont || "Cairo";
+  const previewHeroLogo = branding.hero.logo?.trim() || branding.logo || "/logo.png";
   const formError = validationError || (save.isError ? friendlyError(save.error, "تعذر حفظ إعدادات الهوية. يرجى المحاولة مرة أخرى.") : "");
 
   return <>
@@ -224,27 +288,104 @@ export function BrandingPage({ user }: { user?: User }) {
     <div className="editor identity-editor">
       <form onSubmit={submit} noValidate>
         <fieldset disabled={!canEdit} className="identity-fieldset">
-          <h3>بيانات النشاط</h3>
+          <h3>الشريط العلوي (Navbar)</h3>
           <div className="two">
-            <label>الاسم بالعربية<input value={branding.businessName.ar} onChange={(event) => updateText("businessName", "ar", event.target.value)} required /></label>
-            <label>English name<input dir="ltr" value={branding.businessName.en} onChange={(event) => updateText("businessName", "en", event.target.value)} required /></label>
+            <label>اسم النشاط بالعربية (عنوان الشريط)<input value={branding.businessName.ar} onChange={(event) => updateText("businessName", "ar", event.target.value)} required /></label>
+            <label>English business name (Nav title)<input dir="ltr" value={branding.businessName.en} onChange={(event) => updateText("businessName", "en", event.target.value)} required /></label>
           </div>
           <div className="two">
-            <label>الشعار التعريفي بالعربية<input value={branding.slogan.ar} onChange={(event) => updateText("slogan", "ar", event.target.value)} /></label>
-            <label>English slogan<input dir="ltr" value={branding.slogan.en} onChange={(event) => updateText("slogan", "en", event.target.value)} /></label>
+            <label>الشعار التعريفي بالعربية (أسفل الاسم)<input value={branding.slogan.ar} onChange={(event) => updateText("slogan", "ar", event.target.value)} /></label>
+            <label>English slogan (Nav subtitle)<input dir="ltr" value={branding.slogan.en} onChange={(event) => updateText("slogan", "en", event.target.value)} /></label>
           </div>
-
-          <h3>الشعار والألوان</h3>
           <ImageUploadField
-            label="شعار النشاط"
+            label="شعار الشريط العلوي (Navbar Logo)"
             folder="branding"
             value={branding.logo}
             onChange={(url) => update("logo", url || "/logo.png")}
             onUploadingChange={setLogoUploading}
             allowRemove={false}
             previewShape="circle"
-            hint="ارفع شعارًا بدقة عالية (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
+            hint="يظهر في الشريط العلوي وأيقونة المتصفح والتذييل (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
           />
+
+          <h3>الترويسة الرئيسية (Header Banner)</h3>
+          <ImageUploadField
+            label="شعار الترويسة الرئيسية (اختياري)"
+            folder="branding"
+            value={branding.hero.logo}
+            onChange={updateHeroLogo}
+            onUploadingChange={setHeroLogoUploading}
+            allowRemove={true}
+            previewShape="circle"
+            hint="اتركه فارغًا لاستخدام نفس شعار الشريط العلوي تلقائيًا (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
+          />
+          <div className="two">
+            <label>
+              النص الصغير أعلى العنوان (عربي)
+              <input
+                value={branding.hero.eyebrow.ar}
+                onChange={(event) => updateHeroText("eyebrow", "ar", event.target.value)}
+                maxLength={120}
+                placeholder="حلو كل يوم"
+              />
+            </label>
+            <label>
+              Small eyebrow text (English)
+              <input
+                dir="ltr"
+                value={branding.hero.eyebrow.en}
+                onChange={(event) => updateHeroText("eyebrow", "en", event.target.value)}
+                maxLength={120}
+                placeholder="A sweeter everyday"
+              />
+            </label>
+          </div>
+          <div className="two">
+            <label>
+              عنوان الترويسة الرئيسي (عربي)
+              <input
+                value={branding.hero.title.ar}
+                onChange={(event) => updateHeroText("title", "ar", event.target.value)}
+                maxLength={180}
+                placeholder="اختار حلو يومك"
+              />
+            </label>
+            <label>
+              Header title (English)
+              <input
+                dir="ltr"
+                value={branding.hero.title.en}
+                onChange={(event) => updateHeroText("title", "en", event.target.value)}
+                maxLength={180}
+                placeholder="Choose today’s treat"
+              />
+            </label>
+          </div>
+          <div className="two">
+            <label>
+              وصف الترويسة (عربي)
+              <textarea
+                rows={2}
+                value={branding.hero.description.ar}
+                onChange={(event) => updateHeroText("description", "ar", event.target.value)}
+                maxLength={320}
+                placeholder="حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة."
+              />
+            </label>
+            <label>
+              Header description (English)
+              <textarea
+                dir="ltr"
+                rows={2}
+                value={branding.hero.description.en}
+                onChange={(event) => updateHeroText("description", "en", event.target.value)}
+                maxLength={320}
+                placeholder="Desserts, bakes and drinks selected for every happy moment."
+              />
+            </label>
+          </div>
+
+          <h3>الألوان</h3>
           <div className="three color-fields">
             <label>اللون الرئيسي<input type="color" value={branding.primaryColor} onChange={(event) => update("primaryColor", event.target.value)} /><small>{branding.primaryColor}</small></label>
             <label>اللون المساعد<input type="color" value={branding.secondaryColor} onChange={(event) => update("secondaryColor", event.target.value)} /><small>{branding.secondaryColor}</small></label>
@@ -341,8 +482,8 @@ export function BrandingPage({ user }: { user?: User }) {
 
         {canEdit ? (
           <div className="identity-actions-row">
-            <button className="primary identity-save" disabled={save.isPending || logoUploading}>
-              {save.isPending ? "جاري الحفظ…" : logoUploading ? "بانتظار اكتمال رفع الشعار…" : "حفظ التغييرات"}
+            <button className="primary identity-save" disabled={save.isPending || isAnyLogoUploading}>
+              {save.isPending ? "جاري الحفظ…" : isAnyLogoUploading ? "بانتظار اكتمال رفع الشعار…" : "حفظ التغييرات"}
             </button>
           </div>
         ) : (
@@ -379,9 +520,26 @@ export function BrandingPage({ user }: { user?: User }) {
             fontFamily: previewFont,
           }}
         >
-          <img src={branding.logo || "/logo.png"} alt="" />
-          <h2 style={{ color: previewDark ? "#f2faf8" : branding.primaryColor }}>{branding.businessName.ar || "اسم النشاط"}</h2>
-          <p>{branding.slogan.ar || "الشعار التعريفي"}</p>
+          <div className="identity-nav-preview" style={{ background: branding.primaryColor }}>
+            <img src={branding.logo || "/logo.png"} alt="" />
+            <div>
+              <strong>{branding.businessName.ar || "اسم النشاط"}</strong>
+              {branding.slogan.ar && <small>{branding.slogan.ar}</small>}
+            </div>
+          </div>
+          <div
+            className="identity-hero-preview"
+            style={{
+              background: `linear-gradient(135deg, ${branding.primaryColor}, #0d2b2a)`,
+            }}
+          >
+            <div className="identity-hero-preview-copy">
+              <span style={{ color: branding.secondaryColor }}>{branding.hero.eyebrow.ar || "حلو كل يوم"}</span>
+              <h4>{branding.hero.title.ar || "اختار حلو يومك"}</h4>
+              <p>{branding.hero.description.ar || "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة."}</p>
+            </div>
+            <img src={previewHeroLogo} alt="" />
+          </div>
           <article>
             {branding.showProductImages && <div style={{ background: branding.secondaryColor }}><Sparkles aria-hidden="true" /></div>}
             <b>بقلاوة مشكلة</b>
@@ -401,7 +559,7 @@ export function BrandingPage({ user }: { user?: User }) {
     {confirmResetOpen && (
       <ConfirmDialog
         title="استعادة البيانات الافتراضية"
-        message="سيتم استرجاع اسم النشاط والشعار والألوان والخطوط وإعدادات التذييل الافتراضية داخل النموذج للمراجعة، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات»."
+        message="سيتم استرجاع اسم النشاط والشعارات وإعدادات الترويسة والألوان والخطوط والتذييل الافتراضية داخل النموذج للمراجعة، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات»."
         confirmLabel="استرجاع الافتراضي"
         pendingLabel="جارٍ الاسترجاع…"
         pending={restoringDefaults}

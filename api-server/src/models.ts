@@ -97,6 +97,12 @@ export const Branding = mongoose.model(
       layout: { type: String, enum: ["grid", "list"] },
       showProductImages: Boolean,
       showSmartBadges: { type: Boolean, default: true },
+      hero: {
+        eyebrow: L,
+        title: L,
+        description: L,
+        logo: { type: String, default: "" },
+      },
       footer: {
         tagline: L,
         note: L,
