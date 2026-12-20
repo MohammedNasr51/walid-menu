@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   LuArrowDown as ArrowDown,
   LuArrowUp as ArrowUp,
+  LuCheck as Check,
   LuCircleAlert as AlertCircle,
   LuPencil as Edit3,
   LuEye as Eye,
@@ -687,21 +688,38 @@ export function OffersPage({ user }: { user?: User }) {
 
                 {groups.map((group, groupIndex) => {
                   const selected = item.choices.find((c) => c.groupIndex === groupIndex)?.choiceIndexes ?? [];
+                  const isMulti = group.type === "multi";
                   return (
                     <div key={groupIndex} className="offer-choice-group">
-                      <small>{group.name.ar || group.name.en} {group.required ? "(إجباري)" : "(اختياري)"}</small>
+                      <span className="offer-choice-group-title">
+                        {group.name.ar || group.name.en}
+                        {group.required && <em>*</em>}
+                        <small>{group.required ? "إجباري" : "اختياري"}</small>
+                      </span>
                       <div className="offer-choice-pills">
-                        {group.choices.map((choice, choiceIndex) => (
-                          <label key={choiceIndex}>
-                            <input
-                              type={group.type === "multi" ? "checkbox" : "radio"}
-                              name={`offer-item-${idx}-group-${groupIndex}`}
-                              checked={selected.includes(choiceIndex)}
-                              onChange={() => toggleChoice(idx, groupIndex, choiceIndex, group.type)}
-                            />
-                            {choice.name.ar || choice.name.en} (+{choice.priceDelta} ج.م)
-                          </label>
-                        ))}
+                        {group.choices.map((choice, choiceIndex) => {
+                          const isChecked = selected.includes(choiceIndex);
+                          return (
+                            <label
+                              key={choiceIndex}
+                              className={`offer-choice-pill${isChecked ? " is-checked" : ""}${isMulti ? " is-multi" : ""}`}
+                            >
+                              <input
+                                type={isMulti ? "checkbox" : "radio"}
+                                name={`offer-item-${idx}-group-${groupIndex}`}
+                                checked={isChecked}
+                                onChange={() => toggleChoice(idx, groupIndex, choiceIndex, group.type)}
+                              />
+                              <span className="offer-choice-indicator" aria-hidden="true">
+                                <Check />
+                              </span>
+                              <span className="offer-choice-name">{choice.name.ar || choice.name.en}</span>
+                              {choice.priceDelta > 0 && (
+                                <small className="offer-choice-delta">+{choice.priceDelta} ج.م</small>
+                              )}
+                            </label>
+                          );
+                        })}
                       </div>
                     </div>
                   );

@@ -74,6 +74,7 @@ export type Location = {
   address: LocalizedText;
   openingHours: LocalizedText;
   phone: string;
+  mapUrl?: string;
 };
 
 export type WorkingHoursConfig = {

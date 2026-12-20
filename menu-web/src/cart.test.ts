@@ -372,5 +372,35 @@ describe("local cart", () => {
     }, "en");
     expect(validPickup.valid).toBe(true);
     expect(validPickup.missingFields).toEqual([]);
+
+    // Rejects numeric/symbol names, invalid Egyptian prefixes, repeated-digit fake numbers, and vague addresses
+    const badNameAndPhone = validateCustomerInfo({
+      orderType: "delivery",
+      name: "12345",
+      phone: "01912345678",
+      address: "123",
+      branch: "",
+    }, "ar");
+    expect(badNameAndPhone.valid).toBe(false);
+    expect(badNameAndPhone.missingFields).toEqual(["name", "phone", "address"]);
+
+    const repeatedDigitsPhone = validateCustomerInfo({
+      orderType: "pickup",
+      name: "محمد نصر",
+      phone: "01000000000",
+      address: "",
+      branch: "",
+    }, "ar");
+    expect(repeatedDigitsPhone.valid).toBe(false);
+    expect(repeatedDigitsPhone.missingFields).toEqual(["phone"]);
+
+    const landlineDelivery = validateCustomerInfo({
+      orderType: "delivery",
+      name: "أحمد حسن",
+      phone: "0502345678",
+      address: "المنزلة - شارع الجيش",
+      branch: "",
+    }, "ar");
+    expect(landlineDelivery.valid).toBe(true);
   });
 });

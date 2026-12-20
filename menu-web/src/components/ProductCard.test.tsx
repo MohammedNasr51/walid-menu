@@ -111,5 +111,31 @@ describe("Product image toggle & closed floating sign", () => {
     );
     expect(htmlStepper).toContain("card-qty-stepper");
     expect(htmlStepper).toContain(">2<");
+
+    // Products with required variants show a clear "اختر / Select" pill instead of a cryptic arrow
+    const sizedProduct: Product = {
+      ...sampleProduct,
+      available: true,
+      variantGroups: [
+        {
+          name: { ar: "الحجم", en: "Size" },
+          type: "single",
+          required: true,
+          choices: [{ name: { ar: "كبير", en: "Large" }, priceDelta: 20 }],
+        },
+      ],
+    };
+    const htmlChoose = renderToStaticMarkup(
+      <ProductCard
+        product={sizedProduct}
+        language="ar"
+        t={(v) => v?.ar || ""}
+        onQuickAdd={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    expect(htmlChoose).toContain("card-choose-pill");
+    expect(htmlChoose).toContain("اختر");
+    expect(htmlChoose).not.toContain("card-quick-add");
   });
 });

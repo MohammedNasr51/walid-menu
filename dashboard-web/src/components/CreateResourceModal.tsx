@@ -149,8 +149,13 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
 
     if (type === "locations") {
       const phone = String(form.get("phone") || "").trim();
+      const mapUrl = String(form.get("mapUrl") || "").trim();
       if (!phone) {
         setValidationError("يرجى إدخال رقم هاتف الفرع.");
+        return;
+      }
+      if (mapUrl && !/^https?:\/\//i.test(mapUrl)) {
+        setValidationError("يرجى إدخال رابط خرائط جوجل صحيح يبدأ بـ https://");
         return;
       }
       save.mutate({
@@ -158,6 +163,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         address: description,
         openingHours: { ar: String(form.get("hoursAr") || "").trim(), en: String(form.get("hoursEn") || "").trim() },
         phone,
+        mapUrl,
         visible: form.get("active") === "on",
         sortOrder,
       });
@@ -329,7 +335,21 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
           <div className="size-list">{extraChoices.map((choice, index) => <div className="size-row" key={index}><label>اسم الإضافة بالعربية<input value={choice.name.ar} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} placeholder="مثال: صوص شوكولاتة" required /></label><label>Extra name (EN)<input dir="ltr" value={choice.name.en} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} placeholder="e.g. Chocolate sauce" required /></label><label>السعر الإضافي<input type="number" min="0" step="0.01" value={choice.priceDelta} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: Number(event.target.value) } : current))} /></label><button type="button" className="remove-size" onClick={() => setExtraChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={extraChoices.length === 1} aria-label="حذف الإضافة"><Trash2 /></button></div>)}</div>
         </section>}
       </>}
-      {type === "locations" && <><label>الهاتف<input name="phone" defaultValue={item?.phone} required /></label><div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div></>}
+      {type === "locations" && <>
+        <label>الهاتف<input name="phone" defaultValue={item?.phone} required /></label>
+        <label>
+          رابط الموقع على خرائط جوجل (اختياري)
+          <input
+            name="mapUrl"
+            type="url"
+            dir="ltr"
+            defaultValue={item?.mapUrl || ""}
+            placeholder="https://maps.app.goo.gl/... أو https://maps.google.com/..."
+          />
+          <small className="field-hint">انسخ رابط «مشاركة» من خرائط جوجل ليتمكن العملاء من فتح الاتجاهات مباشرة للفرع.</small>
+        </label>
+        <div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div>
+      </>}
       <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
       {displayedError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{displayedError}</span></div>}
       <button className="primary submit-button" disabled={save.isPending || imageUploading}>{save.isPending ? "جاري الحفظ…" : imageUploading ? "بانتظار اكتمال رفع الصورة…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>

@@ -374,6 +374,27 @@
 - Added spacing between the logo and banner copy through 980px. At widths of 520px and below, the title scales down and both the title and description wrap into more balanced lines.
 - The loaded menu in `menu-web/src/components/Header.tsx` and the loading view in `menu-web/src/components/MenuSkeleton.tsx` share these styles.
 
+### 1.24 Desktop Product Modal Fit, Products-Only Cart Scrolling, Customer Validation, Google Maps Branches, Unified Card Pills, Soft Shadows, Skeleton Width Fix & Offer Choice Pills (2026-12-20)
+
+- **Desktop / Laptop Product Modal Layout (`menu-web/src/styles.css`):**
+  - Bounded `.modal` to `height: min(88dvh, 700px)` with `grid-template-rows: minmax(0, 1fr)` so `.modal-art` stays locked inside the modal (keeping the photo framed and the `عرض كاملة` zoom button always visible) and `.modal-body` scrolls cleanly with `.product-action-bar` (`أضف إلى السلة`) pinned at the bottom via `position: sticky; bottom: 0; margin-top: auto`.
+- **Cart Drawer Products-Only Scrolling, Hidden Scrollbars & Responsive Footer (`menu-web/src/components/CartDrawer.tsx`, `menu-web/src/styles.css`):**
+  - Wrapped cart items/warnings in `.cart-drawer-scroll` inside a locked `100dvh` flex column so the header (`.cart-head`) and bottom actions footer (`.cart-foot`) stay fixed while only products scroll.
+  - Hid visible browser scrollbars on `.cart-drawer`, `.cart-drawer-scroll`, `.cart-page-scroll`, `.cart-lines`, and `.modal .modal-body` while keeping smooth wheel/touch scrolling.
+  - Slimmed the cart header on mobile (`<= 720px`), compacted the bottom actions footer on desktop, and preserved the roomier tap-friendly footer spacing on mobile (`<= 720px`).
+- **Strict Customer Order Validation (`menu-web/src/cart.ts`, `menu-web/src/components/CartDrawer.tsx`, `menu-web/src/cart.test.ts`, `api-server/src/routes/public-order.routes.ts`, `api-server/tests/orders.test.ts`):**
+  - Added matching frontend and backend validation (`isValidCustomerPhone`, `validateCustomerInfo`, `assertValidCustomerInfo`): requires letters-only names (`>= 2` letters), valid Egyptian mobile/landline or international phone numbers (normalizing Arabic-Indic digits and rejecting fake repeated trailing digits), and clear delivery addresses (`>= 6` chars with real letters; skipped for branch pickup), plus `autoComplete` attributes and focused inline error feedback in `CartDrawer`.
+- **Google Maps Branch Locations (`menu-web/src/components/Locations.tsx`, `Locations.test.tsx`, `menu-web/src/types.ts`, `menu-web/src/styles.css`, `dashboard-web/src/components/CreateResourceModal.tsx`, `ResourcesPage.tsx`, `types.ts`, `api-server/src/audit.ts`):**
+  - Exposed the optional Google Maps link field (`mapUrl`) with `http(s)://` validation in the dashboard **الفروع والمواعيد** modal, displayed a `خرائط جوجل ↗` shortcut in the locations table, and tracked `mapUrl` in `api-server/src/audit.ts`.
+  - Upgraded public branch cards in `Locations.tsx` with a dedicated **الموقع على خرائط جوجل / Open in Google Maps** action button (using `location.mapUrl` when configured and automatically falling back to a Google Maps search URL from branch label + address).
+- **Unified Product Card Action Pills, Showcase Spacing, Soft Shadows & Skeleton Width Fix (`menu-web/src/components/ProductCard.tsx`, `ProductCard.test.tsx`, `menu-web/src/styles.css`):**
+  - Replaced the cryptic `↖` arrow circle on customizable products with a matching **اختر / Select** pill (`.card-choose-pill` with `SlidersHorizontal` icon) alongside **+ أضف / + Add** so users immediately distinguish instant-add vs configurable items.
+  - Increased spacing and added subtle dividers between `.showcase-section` blocks in the "All Menu" 4-product showcase view.
+  - Softened `--shadow` tokens and shortened oversized `box-shadow` / `drop-shadow` rules across the public menu for a cleaner, lighter look.
+  - Locked `.skeleton-main`, `.skeleton-layout`, `.skeleton-sidebar`, `.skeleton-content`, and `.skeleton-card` to `grid-template-columns: minmax(0, 1fr)` and `min-width: 0; max-width: 100%` (matching mobile `1.25 / 1` art ratio and hidden description line) to eliminate horizontal/vertical skeleton shift on load.
+- **Refined Offer Option Radio & Checkbox Pills (`dashboard-web/src/pages/OffersPage.tsx`, `dashboard-web/src/crud.css`):**
+  - Replaced raw browser radio/checkbox inputs in the offer item editor with `ProductModal`-style `.offer-choice-pill` cards featuring custom circular radio / rounded-square checkbox check indicators, clean active states, optional `+price` tags, and light/dark theme styling.
+
 ---
 
 ## 2. Key File Map
@@ -385,23 +406,21 @@
 | **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Skills** | `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
-## 3. Verification History
+## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for the December 20 handoff commit. The preceding mobile banner check used WebKit with a mocked menu API at widths of 320, 390, 520, 521, 720, 721, 768, and 980px in Arabic and English. The logo loaded and fit beside the copy without clipping or overlap at every width checked.
-
-The latest recorded test and build results are from December 19. The dashboard results predate the WhatsApp receipt change.
+Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 84 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
+| `api-server` | 12 files / 85 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 14 files / 71 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 15 files / 73 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
 | Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (last run in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

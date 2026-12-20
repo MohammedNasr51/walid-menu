@@ -247,9 +247,25 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
             <small>{[item.name?.en || item.label?.en, catLabel, addedLabel ? `أُضيف ${addedLabel}` : ""].filter(Boolean).join(" · ")}</small>
           </span>
           <span>
-            {type === "products"
-              ? `${item.basePrice ?? 0} ج.م${item.salesUnit === "kg" ? " / كجم" : ""}`
-              : item.phone || item.description?.ar || item.address?.ar || "—"}
+            {type === "products" ? (
+              `${item.basePrice ?? 0} ج.م${item.salesUnit === "kg" ? " / كجم" : ""}`
+            ) : type === "locations" ? (
+              <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <span>{item.phone || item.address?.ar || "—"}</span>
+                {item.mapUrl && /^https?:\/\//i.test(item.mapUrl) && (
+                  <a
+                    href={item.mapUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    style={{ fontSize: 12, fontWeight: 700, color: "var(--brand)" }}
+                  >
+                    خرائط جوجل ↗
+                  </a>
+                )}
+              </span>
+            ) : (
+              item.description?.ar || "—"
+            )}
           </span>
           <span><em className={active ? "ok" : "muted"}>{active ? (type === "products" ? "متوفر" : "ظاهر") : (type === "products" ? "غير متوفر" : "مخفي")}</em></span>
           <span className="actions">

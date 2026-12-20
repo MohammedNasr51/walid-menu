@@ -180,6 +180,7 @@ export type ResourceItem = {
   address?: LocalizedText;
   openingHours?: LocalizedText;
   phone?: string;
+  mapUrl?: string;
   categoryId?: string;
   basePrice?: number;
   salesUnit?: "piece" | "kg";

@@ -117,12 +117,15 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     if (!customerValidation.valid) {
       setCustomerSubmitted(true);
       setCustomerOpen(true);
-      const message = ar
-        ? "يرجى استكمال بيانات التوصيل / الاستلام المطلوبة قبل إتمام الطلب."
-        : "Please complete your required delivery/pickup details before ordering.";
+      const firstMissing = customerValidation.missingFields[0];
+      const firstFieldMessage = firstMissing ? customerValidation.errors[firstMissing] : undefined;
+      const message =
+        firstFieldMessage ||
+        (ar
+          ? "يرجى مراجعة بيانات التوصيل / الاستلام المطلوبة قبل إتمام الطلب."
+          : "Please check your required delivery/pickup details before ordering.");
       setError(message);
       toast.error(message);
-      const firstMissing = customerValidation.missingFields[0];
       if (typeof window !== "undefined") {
         window.requestAnimationFrame(() => {
           if (firstMissing === "name") nameInputRef.current?.focus();
@@ -638,6 +641,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                       <input
                         ref={nameInputRef}
                         type="text"
+                        autoComplete="name"
                         required
                         aria-required="true"
                         aria-invalid={showFieldError("name")}
@@ -658,6 +662,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                         ref={phoneInputRef}
                         type="tel"
                         inputMode="tel"
+                        autoComplete="tel"
                         dir="ltr"
                         required
                         aria-required="true"
@@ -667,7 +672,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                         value={customer.phone}
                         onChange={(event) => updateCustomer({ phone: event.target.value })}
                         onBlur={() => markFieldTouched("phone")}
-                        placeholder={ar ? "رقم الهاتف *" : "Phone number *"}
+                        placeholder={ar ? "رقم الهاتف (01xxxxxxxxx) *" : "Phone number (01xxxxxxxxx) *"}
                         aria-label={ar ? "رقم الهاتف" : "Phone number"}
                       />
                       {showFieldError("phone") && (
@@ -680,6 +685,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                       <input
                         ref={addressInputRef}
                         type="text"
+                        autoComplete="street-address"
                         required
                         aria-required="true"
                         aria-invalid={showFieldError("address")}
@@ -836,7 +842,8 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
       <div className="cart-head">
         <h2>
-          <ShoppingBag /> {ar ? "سلة الطلب" : "Your cart"}
+          <ShoppingBag aria-hidden="true" />
+          <span>{ar ? "سلة الطلب" : "Your cart"}</span>
           {totalCartItems > 0 && <span className="cart-head-count">{totalCartItems}</span>}
         </h2>
         <div className="cart-head-actions">
@@ -854,9 +861,11 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           <button type="button" className="cart-close-btn" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button>
         </div>
       </div>
-      {warningsBlock}
-      {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
-      {linesBlock}
+      <div className="cart-drawer-scroll">
+        {warningsBlock}
+        {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
+        {linesBlock}
+      </div>
       {summaryBlock}
     </aside>
     {confirmClearModal}

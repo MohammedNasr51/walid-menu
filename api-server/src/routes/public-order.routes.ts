@@ -45,6 +45,57 @@ const orderItemSchema = z.object({
   offerId: z.string().trim().min(1).optional(),
 });
 
+const VALID_CUSTOMER_NAME = /^[\p{L}\p{M}\s.'’-]+$/u;
+
+function normalizeCustomerPhone(raw: string): string {
+  return raw
+    .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
+    .trim();
+}
+
+function isValidCustomerPhone(raw: string): boolean {
+  const normalized = normalizeCustomerPhone(raw);
+  if (!normalized || !/^[+\d\s()-]+$/.test(normalized)) return false;
+  const digits = normalized.replace(/\D/g, "");
+  if (digits.length < 9 || digits.length > 15) return false;
+  if (/^(\d)\1{7}$/.test(digits.slice(-8))) return false;
+  if (/^(?:0|20|0020)1[0125]\d{8}$/.test(digits)) return true;
+  if (/^(?:0|20|0020)[2-9]\d{7,8}$/.test(digits)) return true;
+  const isInternational = normalized.startsWith("+") || normalized.startsWith("00");
+  return isInternational && !/^(?:20|0020)/.test(digits) && digits.length >= 10 && digits.length <= 15;
+}
+
+function assertValidCustomerInfo(
+  customer: z.infer<typeof customerInfoSchema>,
+  locale: "ar" | "en",
+): void {
+  if (!customer) return;
+  const ar = locale === "ar";
+  const name = customer.name.trim();
+  const nameLetters = (name.match(/\p{L}/gu) || []).length;
+  if (!name || nameLetters < 2 || !VALID_CUSTOMER_NAME.test(name)) {
+    throw new OrderValidationError(
+      ar ? "يرجى إدخال اسم صحيح بالحروف فقط (حرفين على الأقل)" : "Please enter a valid customer name (at least 2 letters)",
+    );
+  }
+  const phone = customer.phone.trim();
+  if (!phone || !isValidCustomerPhone(phone)) {
+    throw new OrderValidationError(
+      ar ? "يرجى إدخال رقم هاتف مصري صحيح (مثال: 01012345678)" : "Please enter a valid phone number (e.g. 01012345678)",
+    );
+  }
+  if (customer.orderType === "delivery") {
+    const address = customer.address.trim();
+    const addressLetters = (address.match(/\p{L}/gu) || []).length;
+    if (!address || address.length < 6 || addressLetters < 2) {
+      throw new OrderValidationError(
+        ar ? "يرجى كتابة عنوان توصيل واضح بالتفصيل" : "Please enter a clear delivery address",
+      );
+    }
+  }
+}
+
 const customerInfoSchema = z.object({
   orderType: z.enum(["delivery", "pickup"]).default("delivery"),
   name: z.string().trim().max(100).default(""),
@@ -182,6 +233,14 @@ export const publicOrderRouter = Router();
 
 publicOrderRouter.post("/:slug/orders", orderCheckoutLimiter, asyncHandler(async (request, response) => {
   const parsed = createOrderSchema.parse(request.body);
+  try {
+    assertValidCustomerInfo(parsed.customer, parsed.locale);
+  } catch (error) {
+    if (error instanceof OrderValidationError) {
+      return void response.status(400).json({ message: error.message });
+    }
+    throw error;
+  }
 
   const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
   if (!tenant) {

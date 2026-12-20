@@ -141,7 +141,7 @@ export const ENTITY_AUDIT_FIELDS: Record<string, readonly string[]> = {
     "sortOrder",
     "deletedAt",
   ],
-  location: ["label", "address", "phone", "openingHours", "sortOrder", "visible"],
+  location: ["label", "address", "phone", "mapUrl", "openingHours", "sortOrder", "visible"],
   order: ["reference", "status", "total"],
   ordering_settings: ["orderingWhatsapp", "socialLinks"],
   staff: ["name", "email", "role", "customRoleName", "active", "mustChangePassword"],

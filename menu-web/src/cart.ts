@@ -86,11 +86,32 @@ export type CustomerValidationResult = {
   errors: Partial<Record<CustomerInfoField, string>>;
 };
 
-function extractPhoneDigits(value: string): string {
+function normalizeArabicNumerals(value: string): string {
   return value
     .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
-    .replace(/\D/g, "");
+    .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
+}
+
+const VALID_NAME_PATTERN = /^[\p{L}\p{M}\s.'’-]+$/u;
+
+export function isValidCustomerPhone(rawValue: string): boolean {
+  const normalized = normalizeArabicNumerals(rawValue.trim());
+  if (!normalized || !/^[+\d\s()-]+$/.test(normalized)) return false;
+  const digits = normalized.replace(/\D/g, "");
+  if (digits.length < 9 || digits.length > 15) return false;
+  // Reject obviously fake repeated trailing digits (e.g. 01000000000, 01111111111)
+  if (/^(\d)\1{7}$/.test(digits.slice(-8))) return false;
+
+  // Egyptian mobile: 010/011/012/015 + 8 digits (with optional 20 / 0020 prefix)
+  if (/^(?:0|20|0020)1[0125]\d{8}$/.test(digits)) return true;
+  // Egyptian landline: 02..09 + 7-8 digits (with optional 20 / 0020 prefix)
+  if (/^(?:0|20|0020)[2-9]\d{7,8}$/.test(digits)) return true;
+  // Non-Egypt international phone explicitly prefixed with + or 00
+  const isInternational = normalized.startsWith("+") || normalized.startsWith("00");
+  if (isInternational && !/^(?:20|0020)/.test(digits) && digits.length >= 10 && digits.length <= 15) {
+    return true;
+  }
+  return false;
 }
 
 export function validateCustomerInfo(
@@ -101,24 +122,42 @@ export function validateCustomerInfo(
   const errors: Partial<Record<CustomerInfoField, string>> = {};
   const missingFields: CustomerInfoField[] = [];
 
-  if (!customer.name.trim()) {
+  const trimmedName = customer.name.trim();
+  const nameLetters = (trimmedName.match(/\p{L}/gu) || []).length;
+  if (!trimmedName) {
     missingFields.push("name");
     errors.name = ar ? "يرجى إدخال الاسم" : "Please enter your name";
+  } else if (nameLetters < 2) {
+    missingFields.push("name");
+    errors.name = ar ? "يجب أن يحتوي الاسم على حرفين على الأقل" : "Name must be at least 2 letters";
+  } else if (!VALID_NAME_PATTERN.test(trimmedName)) {
+    missingFields.push("name");
+    errors.name = ar ? "يرجى إدخال اسم صحيح بالحروف فقط" : "Please enter a valid name using letters only";
   }
 
   const trimmedPhone = customer.phone.trim();
-  const phoneDigits = extractPhoneDigits(trimmedPhone);
   if (!trimmedPhone) {
     missingFields.push("phone");
     errors.phone = ar ? "يرجى إدخال رقم الهاتف" : "Please enter your phone number";
-  } else if (phoneDigits.length < 7) {
+  } else if (!isValidCustomerPhone(trimmedPhone)) {
     missingFields.push("phone");
-    errors.phone = ar ? "يرجى إدخال رقم هاتف صحيح" : "Please enter a valid phone number";
+    errors.phone = ar
+      ? "يرجى إدخال رقم هاتف مصري صحيح (مثال: 01012345678)"
+      : "Please enter a valid phone number (e.g. 01012345678)";
   }
 
-  if (customer.orderType === "delivery" && !customer.address.trim()) {
-    missingFields.push("address");
-    errors.address = ar ? "يرجى إدخال عنوان التوصيل بالتفصيل" : "Please enter your delivery address";
+  if (customer.orderType === "delivery") {
+    const trimmedAddress = customer.address.trim();
+    const addressLetters = (trimmedAddress.match(/\p{L}/gu) || []).length;
+    if (!trimmedAddress) {
+      missingFields.push("address");
+      errors.address = ar ? "يرجى إدخال عنوان التوصيل بالتفصيل" : "Please enter your delivery address";
+    } else if (trimmedAddress.length < 6 || addressLetters < 2) {
+      missingFields.push("address");
+      errors.address = ar
+        ? "يرجى كتابة عنوان واضح (الشارع والمعلم القريب)"
+        : "Please enter a clear delivery address (street & landmark)";
+    }
   }
 
   return {

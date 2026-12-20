@@ -909,6 +909,52 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
       });
     expect(outOfRangeGroup.status).toBe(400);
   });
+
+  it("rejects invalid customer name, phone, or short delivery address with 400", async () => {
+    const badNameRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-bad-name",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "delivery",
+          name: "12345",
+          phone: "01019267521",
+          address: "المنزلة شارع الجيش",
+        },
+      });
+    expect(badNameRes.status).toBe(400);
+
+    const badPhoneRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-bad-phone",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "pickup",
+          name: "محمد نصر",
+          phone: "01912345678",
+        },
+      });
+    expect(badPhoneRes.status).toBe(400);
+
+    const badAddressRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-bad-address",
+        locale: "en",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "delivery",
+          name: "Mohamed Nasr",
+          phone: "01019267521",
+          address: "123",
+        },
+      });
+    expect(badAddressRes.status).toBe(400);
+  });
 });
 
 describe("buildWhatsappMessage & buildWhatsappUrl branded receipt", () => {

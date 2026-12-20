@@ -524,10 +524,110 @@ button:disabled {
 .offer-form h3, .offer-preview-panel h3, .offer-preview-panel h4 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 .offer-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
 .offer-form input:not([type="checkbox"]):not([type="radio"]), .offer-form select { padding: 10px 12px; border: 1px solid #d7e4df; border-radius: 10px; background: #fafcfb; }
-.offer-item-row { padding: 12px; border-radius: 12px; background: #fff; border: 1px solid #e1eae7; margin-top: 10px; display: grid; gap: 10px; }
-.offer-choice-group { display: grid; gap: 6px; }
-.offer-choice-pills { display: flex; gap: 12px; flex-wrap: wrap; }
-.offer-choice-pills label { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.offer-item-row { padding: 14px; border-radius: 14px; background: #fff; border: 1px solid #e1eae7; margin-top: 10px; display: grid; gap: 12px; }
+.offer-choice-group { display: grid; gap: 8px; }
+.offer-choice-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink, #103f3e);
+}
+.offer-choice-group-title em { font-style: normal; color: #c84339; }
+.offer-choice-group-title small { font-size: 11.5px; font-weight: 600; color: var(--muted, #677b77); }
+.offer-choice-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.offer-form .offer-choice-pills .offer-choice-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid #d7e4df;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink, #173c35);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+.offer-form .offer-choice-pills .offer-choice-pill:hover {
+  border-color: #186462;
+  background: #f5fbf9;
+}
+.offer-form .offer-choice-pills .offer-choice-pill.is-checked {
+  border-color: #186462;
+  background: #eef7f5;
+  box-shadow: 0 0 0 1px rgba(24, 100, 98, 0.14);
+}
+.offer-form .offer-choice-pills .offer-choice-pill input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.offer-form .offer-choice-pills .offer-choice-pill:has(input:focus-visible) {
+  outline: 2px solid #cd914d;
+  outline-offset: 2px;
+}
+.offer-choice-indicator {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #b8cbc5;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: transparent;
+  background: #fff;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+}
+.offer-choice-pill.is-multi .offer-choice-indicator {
+  border-radius: 6px;
+}
+.offer-choice-indicator svg { width: 11px; height: 11px; stroke-width: 3; }
+.offer-choice-pill.is-checked .offer-choice-indicator {
+  border-color: #186462;
+  background: #186462;
+  color: #fff;
+}
+.offer-choice-name { line-height: 1.3; }
+.offer-choice-delta {
+  color: #5a726d;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .offer-choice-group-title { color: #eef3ee; }
+html[data-theme="dark"] .offer-choice-group-title small { color: #9cb3ae; }
+html[data-theme="dark"] .offer-form .offer-choice-pills .offer-choice-pill {
+  background: #132827;
+  border-color: #274845;
+  color: #eef3ee;
+}
+html[data-theme="dark"] .offer-form .offer-choice-pills .offer-choice-pill:hover {
+  border-color: #cd914d;
+  background: #173230;
+}
+html[data-theme="dark"] .offer-form .offer-choice-pills .offer-choice-pill.is-checked {
+  border-color: #eac28f;
+  background: #1b3a37;
+  box-shadow: 0 0 0 1px rgba(234, 194, 143, 0.22);
+}
+html[data-theme="dark"] .offer-choice-indicator {
+  background: #0e1f1e;
+  border-color: #3a605b;
+}
+html[data-theme="dark"] .offer-choice-pill.is-checked .offer-choice-indicator {
+  border-color: #eac28f;
+  background: #eac28f;
+  color: #0e2423;
+}
+html[data-theme="dark"] .offer-choice-delta { color: #eac28f; }
 .offer-item-foot { display: grid; grid-template-columns: 1fr 40px; gap: 8px; align-items: center; }
 .offer-form-actions { display: flex; gap: 10px; }
 .offer-banner-mock { padding: 16px; border-radius: 14px; background: linear-gradient(120deg, #103f3e, #1b6d69); color: #fff; margin-bottom: 16px; display: grid; gap: 6px; justify-items: start; }

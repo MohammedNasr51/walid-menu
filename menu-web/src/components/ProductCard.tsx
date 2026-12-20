@@ -1,13 +1,12 @@
 import { memo, useEffect, useRef, useState } from "react";
 import {
-  LuArrowUpLeft as ArrowUpLeft,
-  LuArrowUpRight as ArrowUpRight,
   LuCoffee as Coffee,
   LuEye as Eye,
   LuFlame as Flame,
   LuHeart as Heart,
   LuMinus as Minus,
   LuPlus as Plus,
+  LuSlidersHorizontal as SlidersHorizontal,
   LuSparkles as Sparkles,
 } from "react-icons/lu";
 import { getCopy } from "../copy";
@@ -82,7 +81,6 @@ export const ProductCard = memo(function ProductCard({
   onOpen,
 }: Props) {
   const isDrink = /drink|latte|coffee|shake|matcha/i.test(product.name.en);
-  const Arrow = language === "ar" ? ArrowUpLeft : ArrowUpRight;
   const discount = product.discount;
   const cardRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(() => !shouldAnimateOnScroll());
@@ -239,9 +237,12 @@ export const ProductCard = memo(function ProductCard({
               <Plus aria-hidden="true" />
               <span>{ar ? "أضف" : "Add"}</span>
             </button>
-          ) : (
-            <span className="product-open" aria-hidden="true"><Arrow /></span>
-          )}
+          ) : product.available ? (
+            <span className="card-choose-pill" aria-hidden="true">
+              <SlidersHorizontal aria-hidden="true" />
+              <span>{ar ? "اختر" : "Select"}</span>
+            </span>
+          ) : null}
         </div>
       </div>
     </article>
