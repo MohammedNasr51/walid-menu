@@ -6,6 +6,26 @@ const API_URL = import.meta.env.PROD ? "/api" : (import.meta.env.VITE_API_URL ||
 
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB HD images
 
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function subscribeUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      /* Ignore listener errors. */
+    }
+  }
+}
+
 export async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
   if (isDemoMode()) {
     return handleDemoApiRequest<T>(path, options);
@@ -26,6 +46,9 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/login")) {
+      notifyUnauthorized();
+    }
     const errorPayload = await response.json().catch(() => null);
     throw new Error(formatApiError(response.status, errorPayload));
   }
@@ -64,6 +87,9 @@ export async function uploadImageFile(
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      notifyUnauthorized();
+    }
     const errorPayload = await response.json().catch(() => null);
     throw new Error(formatApiError(response.status, errorPayload));
   }

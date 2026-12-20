@@ -34,13 +34,13 @@ const issueSessionCookie = (response: any, user: Record<string, any>) => {
   const token = jwt.sign(
     { sub: String(user._id), tv: tokenVersion },
     env.jwtSecret,
-    { expiresIn: "8h" },
+    { expiresIn: "24h" },
   );
   response.cookie("menu_session", token, {
     httpOnly: true,
     sameSite: env.cookieSameSite,
     secure: env.isProduction,
-    maxAge: 8 * 3_600_000,
+    maxAge: 24 * 3_600_000,
   });
 };
 

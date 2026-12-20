@@ -15,6 +15,12 @@ export function QrPage() {
     <>
       <PageTitle eyebrow="شارك المنيو" title="رمز QR" />
       {query.isLoading && <Skeleton variant="qr" />}
+      {query.isError && (
+        <div className="page-error">
+          <b>تعذر تحميل رمز QR</b>
+          <button type="button" className="secondary" onClick={() => query.refetch()}>إعادة المحاولة</button>
+        </div>
+      )}
       {query.data && (
         <div className="qr">
           <section>

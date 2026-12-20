@@ -422,6 +422,18 @@
   - Updated `Header.tsx` to render `branding.hero.eyebrow`, `branding.hero.title`, `branding.hero.description` (with bilingual `copy.ts` fallbacks) and `branding.hero.logo || branding.logo || "/logo.png"` independently from the top navbar logo.
   - Updated `applyDynamicSeo` in `menu-web/src/seo.ts` to sync browser `<link rel="icon">` / `apple-touch-icon` to `branding.logo` and use `branding.hero.description` as a structured-data description fallback.
 
+### 1.28 24-Hour Dashboard Sessions, Instant 401 Login Redirect & Blank-Screen Recovery (2026-12-21)
+
+- **24-Hour Session Lifetime (`api-server/src/routes/auth.routes.ts`):**
+  - Extended `issueSessionCookie` JWT `expiresIn` and `menu_session` cookie `maxAge` from `8h` to `24h`.
+- **Global `401` Session Expiry Handling (`dashboard-web/src/api/client.ts`, `dashboard-web/src/App.tsx`):**
+  - Added `subscribeUnauthorized` / `notifyUnauthorized` in `client.ts` triggered on any HTTP `401` response from `apiRequest` (excluding `/auth/login`) or `uploadImageFile`.
+  - Wired `App.tsx` to cancel in-flight queries, clear cached dashboard queries (`["me"]` set to `null`), display a deduplicated Arabic expiry toast (`"انتهت جلستك، يرجى تسجيل الدخول مرة أخرى."`, only when an active session was present), and switch immediately to `LoginPage` without requiring a manual reload.
+  - Enabled `refetchOnWindowFocus: true` (`staleTime: 60_000`) on the `["me"]` session query so returning to an idle browser tab or PWA detects expired sessions immediately.
+- **Blank-Screen Prevention (`dashboard-web/src/components/DashboardErrorBoundary.tsx`, `dashboard-web/src/App.tsx`, `dashboard-web/src/pages/QrPage.tsx`):**
+  - Added `DashboardErrorBoundary` around the dashboard `<Suspense>` route outlet (auto-resetting on page navigation) with a reload fallback instead of a blank screen on unexpected render or chunk-load failures.
+  - Tracked PWA splash dismissal state in `App.tsx` so `BrandLoader` renders if `#pwa-splash` dismisses before `session` resolves, and added an error/retry fallback to `QrPage.tsx`.
+
 ---
 
 ## 2. Key File Map
@@ -431,7 +443,7 @@
 | **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
@@ -441,7 +453,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for this handoff commit (Section 1.27). Latest previously observed verification results (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
+Tests and builds were intentionally skipped for this handoff commit (Section 1.28). Latest previously observed verification results (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
 
 | App | Tests | Build |
 | --- | --- | --- |
