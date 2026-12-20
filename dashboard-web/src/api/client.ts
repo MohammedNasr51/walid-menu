@@ -6,6 +6,20 @@ const API_URL = import.meta.env.PROD ? "/api" : (import.meta.env.VITE_API_URL ||
 
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024; // 8 MB HD images
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  latest?: unknown;
+
+  constructor(message: string, status: number, code?: string, latest?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.latest = latest;
+  }
+}
+
 type UnauthorizedListener = () => void;
 const unauthorizedListeners = new Set<UnauthorizedListener>();
 
@@ -50,7 +64,12 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
       notifyUnauthorized();
     }
     const errorPayload = await response.json().catch(() => null);
-    throw new Error(formatApiError(response.status, errorPayload));
+    throw new ApiError(
+      formatApiError(response.status, errorPayload),
+      response.status,
+      typeof errorPayload?.code === "string" ? errorPayload.code : undefined,
+      errorPayload?.latest,
+    );
   }
 
   return response.status === 204 ? (null as T) : response.json();
@@ -91,7 +110,12 @@ export async function uploadImageFile(
       notifyUnauthorized();
     }
     const errorPayload = await response.json().catch(() => null);
-    throw new Error(formatApiError(response.status, errorPayload));
+    throw new ApiError(
+      formatApiError(response.status, errorPayload),
+      response.status,
+      typeof errorPayload?.code === "string" ? errorPayload.code : undefined,
+      errorPayload?.latest,
+    );
   }
 
   return response.json();

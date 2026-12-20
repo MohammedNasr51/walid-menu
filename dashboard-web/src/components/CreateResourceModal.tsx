@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { LuCheck as Check, LuCircleAlert as AlertCircle, LuPlus as Plus, LuTrash2 as Trash2, LuX as X } from "react-icons/lu";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import { ImageUploadField } from "./ImageUploadField";
 import type { ResourceItem, ResourceType } from "../types";
 
@@ -120,6 +120,9 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       onClose();
     },
     onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: [type] });
+      }
       toast.error(friendlyError(err, `تعذر حفظ ${resourceNames[type]}. يرجى المحاولة مرة أخرى.`));
     },
   });
@@ -147,6 +150,8 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       return;
     }
 
+    const concurrencyField = editing && item?.updatedAt ? { expectedUpdatedAt: item.updatedAt } : {};
+
     if (type === "locations") {
       const phone = String(form.get("phone") || "").trim();
       const mapUrl = String(form.get("mapUrl") || "").trim();
@@ -166,6 +171,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         mapUrl,
         visible: form.get("active") === "on",
         sortOrder,
+        ...concurrencyField,
       });
       return;
     }
@@ -178,6 +184,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         parentId: parentIdRaw || null,
         visible: form.get("active") === "on",
         sortOrder,
+        ...concurrencyField,
       });
       return;
     }
@@ -267,11 +274,13 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         choices: cleanedExtras,
       }] : [],
       sortOrder,
+      ...concurrencyField,
     });
   };
 
   const displayName = item?.name || item?.label;
   const details = item?.description || item?.address;
+  const hasConflict = save.isError && isConflictError(save.error);
   const displayedError = validationError || (save.isError ? friendlyError(save.error, "تعذر حفظ التغييرات. يرجى مراجعة الحقول والمحاولة مرة أخرى.") : "");
 
   return <div className="overlay" onMouseDown={() => !save.isPending && onClose()}>
@@ -351,7 +360,25 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         <div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div>
       </>}
       <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
-      {displayedError && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{displayedError}</span></div>}
+      {displayedError && (
+        <div className="form-error" role="alert">
+          <AlertCircle aria-hidden="true" />
+          <span>{displayedError}</span>
+          {hasConflict && (
+            <button
+              type="button"
+              className="secondary small-button"
+              style={{ marginInlineStart: "auto" }}
+              onClick={() => {
+                queryClient.invalidateQueries({ queryKey: [type] });
+                onClose();
+              }}
+            >
+              تحديث البيانات وإغلاق
+            </button>
+          )}
+        </div>
+      )}
       <button className="primary submit-button" disabled={save.isPending || imageUploading}>{save.isPending ? "جاري الحفظ…" : imageUploading ? "بانتظار اكتمال رفع الصورة…" : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
     </form>
   </div>;

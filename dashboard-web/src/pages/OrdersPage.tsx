@@ -18,7 +18,7 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
@@ -42,6 +42,7 @@ type Order = {
   _id: string;
   reference: string;
   createdAt: string;
+  updatedAt?: string | null;
   status: "whatsapp_opened" | "confirmed" | "cancelled";
   total: number;
   deliveryFee?: number;
@@ -96,8 +97,14 @@ export function OrdersPage({ user }: { user?: User }) {
   });
 
   const status = useMutation({
-    mutationFn: ({ id, value }: { id: string; value: "confirmed" | "cancelled" }) =>
-      apiRequest(`/dashboard/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: value }) }),
+    mutationFn: ({ id, value, expectedUpdatedAt }: { id: string; value: "confirmed" | "cancelled"; expectedUpdatedAt?: string | null }) =>
+      apiRequest(`/dashboard/orders/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: value,
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+        }),
+      }),
     onSuccess: (_data, variables) => {
       setCancelOrder(null);
       queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -105,6 +112,11 @@ export function OrdersPage({ user }: { user?: User }) {
       toast.success(variables.value === "confirmed" ? "تم تأكيد الطلب بنجاح" : "تم إلغاء الطلب");
     },
     onError: (err) => {
+      if (isConflictError(err)) {
+        setCancelOrder(null);
+        queryClient.invalidateQueries({ queryKey: ["orders"] });
+        queryClient.invalidateQueries({ queryKey: ["dashboard-notifications"] });
+      }
       toast.error(friendlyError(err, "تعذر تحديث حالة الطلب. يرجى المحاولة مرة أخرى."));
     },
   });
@@ -446,7 +458,7 @@ export function OrdersPage({ user }: { user?: User }) {
                     type="button"
                     className="primary"
                     disabled={status.isPending}
-                    onClick={() => status.mutate({ id: order._id, value: "confirmed" })}
+                    onClick={() => status.mutate({ id: order._id, value: "confirmed", expectedUpdatedAt: order.updatedAt })}
                   >
                     <Check aria-hidden="true" /> تأكيد الاستلام
                   </button>
@@ -493,7 +505,7 @@ export function OrdersPage({ user }: { user?: User }) {
       pendingLabel="جارٍ الإلغاء…"
       pending={status.isPending}
       error={status.isError ? friendlyError(status.error, "تعذر إلغاء الطلب.") : undefined}
-      onConfirm={() => status.mutate({ id: cancelOrder._id, value: "cancelled" })}
+      onConfirm={() => status.mutate({ id: cancelOrder._id, value: "cancelled", expectedUpdatedAt: cancelOrder.updatedAt })}
       onCancel={() => { status.reset(); setCancelOrder(null); }}
     />}
   </>;

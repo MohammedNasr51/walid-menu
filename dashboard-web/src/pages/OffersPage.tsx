@@ -13,7 +13,7 @@ import {
   LuTrash2 as Trash2,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -93,6 +93,9 @@ export function OffersPage({ user }: { user?: User }) {
   });
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingUpdatedAt, setEditingUpdatedAt] = useState<string | null>(null);
+  const [uploadResetKey, setUploadResetKey] = useState(0);
+  const [conflictOfferId, setConflictOfferId] = useState<string | null>(null);
   const [offerMode, setOfferMode] = useState<OfferMode>("bundle");
   const [titleAr, setTitleAr] = useState("");
   const [titleEn, setTitleEn] = useState("");
@@ -138,6 +141,9 @@ export function OffersPage({ user }: { user?: User }) {
 
   const resetForm = () => {
     setEditingId(null);
+    setEditingUpdatedAt(null);
+    setConflictOfferId(null);
+    setUploadResetKey((k) => k + 1);
     setOfferMode("bundle");
     setTitleAr("");
     setTitleEn("");
@@ -162,6 +168,9 @@ export function OffersPage({ user }: { user?: User }) {
   const loadForEdit = (offer: DashboardOffer) => {
     const isStandalone = offer.items.length === 0;
     setEditingId(offer._id);
+    setEditingUpdatedAt(offer.updatedAt ?? null);
+    setConflictOfferId(null);
+    setUploadResetKey((k) => k + 1);
     setOfferMode(isStandalone ? "standalone" : "bundle");
     setTitleAr(offer.title.ar);
     setTitleEn(offer.title.en);
@@ -211,22 +220,34 @@ export function OffersPage({ user }: { user?: User }) {
     },
     onError: (err) => {
       const msg = friendlyError(err, "تعذر حفظ العرض. يرجى مراجعة البيانات والمحاولة مرة أخرى.");
+      if (isConflictError(err)) {
+        setConflictOfferId(editingId);
+        queryClient.invalidateQueries({ queryKey: ["offers"] });
+      }
       setFormError(msg);
       toast.error(msg);
     },
   });
 
   const toggleStatus = useMutation({
-    mutationFn: ({ id, nextActive }: { id: string; nextActive: boolean }) =>
+    mutationFn: ({ id, nextActive, expectedUpdatedAt }: { id: string; nextActive: boolean; expectedUpdatedAt?: string | null }) =>
       apiRequest(`/dashboard/offers/${id}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ active: nextActive }),
+        body: JSON.stringify({
+          active: nextActive,
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+        }),
       }),
     onSuccess: (_data, vars) => {
       queryClient.invalidateQueries({ queryKey: ["offers"] });
       toast.success(vars.nextActive ? "تم تفعيل العرض" : "تم إيقاف العرض");
     },
-    onError: (err) => toast.error(friendlyError(err, "تعذر تحديث حالة العرض.")),
+    onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: ["offers"] });
+      }
+      toast.error(friendlyError(err, "تعذر تحديث حالة العرض."));
+    },
   });
 
   const reorderOffers = useMutation({
@@ -458,6 +479,7 @@ export function OffersPage({ user }: { user?: User }) {
       validFrom: validFrom ? new Date(validFrom).toISOString() : null,
       validTo: validTo ? new Date(validTo).toISOString() : null,
       active,
+      ...(editingId && editingUpdatedAt ? { expectedUpdatedAt: editingUpdatedAt } : {}),
     });
   };
 
@@ -536,6 +558,7 @@ export function OffersPage({ user }: { user?: User }) {
           onChange={(url) => { setFormError(""); setImage(url); }}
           onUploadingChange={setImageUploading}
           previewShape="wide"
+          resetSignal={uploadResetKey}
           hint="ارفع صورة عالية الجودة لبنر العرض (JPG أو PNG أو WebP أو AVIF، بحد أقصى 8 ميجابايت)"
         />
 
@@ -749,7 +772,31 @@ export function OffersPage({ user }: { user?: User }) {
         </div>
         )}
 
-        {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
+        {formError && (
+          <div className="status-message error" role="alert">
+            <AlertCircle aria-hidden="true" />
+            <span>{formError}</span>
+            {conflictOfferId && (
+              <button
+                type="button"
+                className="secondary small-button"
+                style={{ marginInlineStart: "auto" }}
+                onClick={async () => {
+                  const fresh = await offersQuery.refetch();
+                  const latestOffer = fresh.data?.offers.find((o) => o._id === conflictOfferId);
+                  if (latestOffer) {
+                    loadForEdit(latestOffer);
+                    toast.info("تم تحميل أحدث نسخة من العرض للمراجعة.");
+                  } else {
+                    resetForm();
+                  }
+                }}
+              >
+                تحميل أحدث نسخة
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="offer-form-actions">
           <button className="primary" disabled={saveOffer.isPending || imageUploading}>
@@ -893,7 +940,7 @@ export function OffersPage({ user }: { user?: User }) {
                   type="button"
                   className={offer.active ? "secondary small-button" : "primary small-button"}
                   disabled={toggleStatus.isPending}
-                  onClick={() => toggleStatus.mutate({ id: offer._id, nextActive: !offer.active })}
+                  onClick={() => toggleStatus.mutate({ id: offer._id, nextActive: !offer.active, expectedUpdatedAt: offer.updatedAt })}
                 >
                   {offer.active ? "تعطيل" : "تفعيل"}
                 </button>

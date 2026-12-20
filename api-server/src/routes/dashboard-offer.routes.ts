@@ -2,6 +2,12 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { diffAuditFields, ENTITY_AUDIT_FIELDS, pickAuditFields, recordAudit } from "../audit.ts";
+import {
+  conflictResponseBody,
+  expectedUpdatedAtSchema,
+  isStaleUpdate,
+  parseExpectedUpdatedAt,
+} from "../concurrency.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
@@ -98,10 +104,12 @@ const updateOfferSchema = z.object({
   validTo: nullableDateSchema,
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 const statusSchema = z.object({
   active: z.boolean(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
 const reorderSchema = z.object({
@@ -306,13 +314,26 @@ dashboardOfferRouter.patch("/offers/:id/status", requirePermission("offers", "ed
   if (!beforeDoc) {
     return void response.status(404).json({ message: "Offer not found" });
   }
+  if (isStaleUpdate((beforeDoc as any)?.updatedAt, parsed.expectedUpdatedAt)) {
+    return void response.status(409).json(conflictResponseBody());
+  }
+
+  const expectedDate = parseExpectedUpdatedAt(parsed.expectedUpdatedAt);
+  const statusFilter: Record<string, unknown> = { _id: offerId, tenantId: user.tenantId };
+  if (expectedDate && (beforeDoc as any)?.updatedAt) {
+    statusFilter.updatedAt = expectedDate;
+  }
 
   const updated = await Offer.findOneAndUpdate(
-    { _id: offerId, tenantId: user.tenantId },
+    statusFilter,
     { $set: { active: parsed.active } },
     { new: true, runValidators: true },
   ).lean();
   if (!updated) {
+    if (expectedDate) {
+      const latest = await Offer.findOne({ _id: offerId, tenantId: user.tenantId }).lean();
+      if (latest) return void response.status(409).json(conflictResponseBody());
+    }
     return void response.status(404).json({ message: "Offer not found" });
   }
 
@@ -346,6 +367,9 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
   const beforeDoc = await Offer.findOne({ _id: offerId, tenantId: user.tenantId }).lean();
   if (!beforeDoc) {
     return void response.status(404).json({ message: "Offer not found" });
+  }
+  if (isStaleUpdate((beforeDoc as any)?.updatedAt, parsed.expectedUpdatedAt)) {
+    return void response.status(409).json(conflictResponseBody());
   }
 
   const nextValidFrom =
@@ -451,12 +475,22 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
   }
   if (parsed.sortOrder !== undefined) updateFields.sortOrder = parsed.sortOrder;
 
+  const expectedDate = parseExpectedUpdatedAt(parsed.expectedUpdatedAt);
+  const offerFilter: Record<string, unknown> = { _id: offerId, tenantId: user.tenantId };
+  if (expectedDate && (beforeDoc as any)?.updatedAt) {
+    offerFilter.updatedAt = expectedDate;
+  }
+
   const updated = await Offer.findOneAndUpdate(
-    { _id: offerId, tenantId: user.tenantId },
+    offerFilter,
     { $set: updateFields },
     { new: true, runValidators: true },
   ).lean();
   if (!updated) {
+    if (expectedDate) {
+      const latest = await Offer.findOne({ _id: offerId, tenantId: user.tenantId }).lean();
+      if (latest) return void response.status(409).json(conflictResponseBody());
+    }
     return void response.status(404).json({ message: "Offer not found" });
   }
 

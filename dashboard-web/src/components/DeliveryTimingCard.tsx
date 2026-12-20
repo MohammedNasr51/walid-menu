@@ -9,7 +9,7 @@ import {
   LuTruck as Truck,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import { canEditSection } from "../permissions";
 import type { User } from "../types";
 
@@ -40,6 +40,7 @@ export type DeliverySettings = {
 type WorkingHoursResponse = {
   workingHours?: WorkingHours;
   deliverySettings?: DeliverySettings;
+  updatedAt?: string | null;
 };
 
 const defaultDeliverySettings: DeliverySettings = {
@@ -165,7 +166,7 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
   }, [query.data]);
 
   const saveWorkingHours = useMutation({
-    mutationFn: (payload: { workingHours: WorkingHours; deliverySettings: DeliverySettings }) =>
+    mutationFn: (payload: { workingHours: WorkingHours; deliverySettings: DeliverySettings; expectedUpdatedAt?: string }) =>
       apiRequest<WorkingHoursResponse>("/dashboard/working-hours", {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -178,11 +179,17 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
       queryClient.setQueryData(["working-hours"], {
         workingHours: normalized,
         deliverySettings: normalizedDelivery,
+        updatedAt: res.updatedAt ?? null,
       });
       queryClient.invalidateQueries({ queryKey: ["ordering-settings"] });
       toast.success("تم حفظ مواعيد ورسوم التوصيل بنجاح");
     },
-    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ إعدادات التوصيل.")),
+    onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: ["working-hours"] });
+      }
+      toast.error(friendlyError(err, "تعذر حفظ إعدادات التوصيل."));
+    },
   });
 
   const updateHoursMessage = (
@@ -240,6 +247,7 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
         ...deliverySettings,
         fixedFee: deliverySettings.feeMode === "fixed" ? deliverySettings.fixedFee : 0,
       },
+      ...(query.data?.updatedAt ? { expectedUpdatedAt: query.data.updatedAt } : {}),
     });
   };
 

@@ -8,7 +8,7 @@ import {
 } from "react-icons/lu";
 import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import type { LocalizedMessage, WorkingHours } from "../components/DeliveryTimingCard";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
@@ -27,6 +27,7 @@ type Settings = {
   orderingWhatsapp: string;
   socialLinks?: SocialLinks;
   workingHours?: WorkingHours;
+  updatedAt?: string | null;
 };
 
 const emptySocial: SocialLinks = { facebook: "", instagram: "", tiktok: "", whatsapp: "" };
@@ -50,28 +51,44 @@ export function OrderingSettingsPage({ user }: { user: User }) {
     mutationFn: (orderingWhatsapp: string) =>
       apiRequest<Settings>("/dashboard/ordering-settings", {
         method: "PATCH",
-        body: JSON.stringify({ orderingWhatsapp }),
+        body: JSON.stringify({
+          orderingWhatsapp,
+          ...(query.data?.updatedAt ? { expectedUpdatedAt: query.data.updatedAt } : {}),
+        }),
       }),
     onSuccess: (settings) => {
       setNumber(settings.orderingWhatsapp);
       queryClient.setQueryData(["ordering-settings"], settings);
       toast.success("تم حفظ رقم واتساب الطلبات بنجاح");
     },
-    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ رقم واتساب الطلبات.")),
+    onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: ["ordering-settings"] });
+      }
+      toast.error(friendlyError(err, "تعذر حفظ رقم واتساب الطلبات."));
+    },
   });
 
   const saveSocial = useMutation({
     mutationFn: (socialLinks: SocialLinks) =>
       apiRequest<Settings>("/dashboard/ordering-settings", {
         method: "PATCH",
-        body: JSON.stringify({ socialLinks }),
+        body: JSON.stringify({
+          socialLinks,
+          ...(query.data?.updatedAt ? { expectedUpdatedAt: query.data.updatedAt } : {}),
+        }),
       }),
     onSuccess: (settings) => {
       setSocial({ ...emptySocial, ...(settings.socialLinks ?? {}) });
       queryClient.setQueryData(["ordering-settings"], settings);
       toast.success("تم حفظ روابط التواصل الاجتماعي بنجاح");
     },
-    onError: (err) => toast.error(friendlyError(err, "تعذر حفظ روابط التواصل الاجتماعي.")),
+    onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: ["ordering-settings"] });
+      }
+      toast.error(friendlyError(err, "تعذر حفظ روابط التواصل الاجتماعي."));
+    },
   });
 
   const [whatsappError, setWhatsappError] = useState("");

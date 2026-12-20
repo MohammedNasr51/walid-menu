@@ -10,7 +10,7 @@ import {
   LuSun as Sun,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
-import { friendlyError } from "../api/errors";
+import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -46,6 +46,7 @@ type Branding = {
   showSmartBadges: boolean;
   hero: HeroSettings;
   footer: FooterSettings;
+  updatedAt?: string | null;
 };
 
 const defaultHero: HeroSettings = {
@@ -129,6 +130,7 @@ export function BrandingPage({ user }: { user?: User }) {
   const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [logoUploading, setLogoUploading] = useState(false);
   const [heroLogoUploading, setHeroLogoUploading] = useState(false);
+  const [uploadResetKey, setUploadResetKey] = useState(0);
   const [validationError, setValidationError] = useState("");
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
@@ -149,14 +151,27 @@ export function BrandingPage({ user }: { user?: User }) {
   const previewDark = previewMode === "dark" || (previewMode === "auto" && dashboardIsDark);
 
   const save = useMutation({
-    mutationFn: (body: Branding) => apiRequest<Branding>("/dashboard/branding", { method: "PATCH", body: JSON.stringify(body) }),
+    mutationFn: (body: Branding) => {
+      const { updatedAt, ...payload } = body;
+      return apiRequest<Branding>("/dashboard/branding", {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...payload,
+          ...(updatedAt ? { expectedUpdatedAt: updatedAt } : {}),
+        }),
+      });
+    },
     onSuccess: (saved) => {
       const merged = mergeBranding(saved);
       setBranding(merged);
+      setUploadResetKey((k) => k + 1);
       queryClient.setQueryData(["branding"], merged);
       toast.success("تم حفظ إعدادات الهوية بنجاح");
     },
     onError: (err) => {
+      if (isConflictError(err)) {
+        queryClient.invalidateQueries({ queryKey: ["branding"] });
+      }
       toast.error(friendlyError(err, "تعذر حفظ إعدادات الهوية. يرجى المحاولة مرة أخرى."));
     },
   });
@@ -237,9 +252,9 @@ export function BrandingPage({ user }: { user?: User }) {
     save.reset();
     try {
       const defaults = await apiRequest<Partial<Branding>>("/dashboard/branding/defaults");
-      setBranding(mergeBranding(defaults));
+      setBranding((current) => ({ ...mergeBranding(defaults), updatedAt: current.updatedAt }));
     } catch {
-      setBranding(mergeBranding(defaultBranding));
+      setBranding((current) => ({ ...mergeBranding(defaultBranding), updatedAt: current.updatedAt }));
     } finally {
       setRestoringDefaults(false);
       setConfirmResetOpen(false);
@@ -305,6 +320,7 @@ export function BrandingPage({ user }: { user?: User }) {
             onUploadingChange={setLogoUploading}
             allowRemove={false}
             previewShape="circle"
+            resetSignal={uploadResetKey}
             hint="يظهر في الشريط العلوي وأيقونة المتصفح والتذييل (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
           />
 
@@ -317,6 +333,7 @@ export function BrandingPage({ user }: { user?: User }) {
             onUploadingChange={setHeroLogoUploading}
             allowRemove={true}
             previewShape="circle"
+            resetSignal={uploadResetKey}
             hint="اتركه فارغًا لاستخدام نفس شعار الشريط العلوي تلقائيًا (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
           />
           <div className="two">
@@ -478,7 +495,29 @@ export function BrandingPage({ user }: { user?: User }) {
           </div>
         </fieldset>
 
-        {formError && <div className="status-message error" role="alert"><AlertCircle aria-hidden="true" /><span>{formError}</span></div>}
+        {formError && (
+          <div className="status-message error" role="alert">
+            <AlertCircle aria-hidden="true" />
+            <span>{formError}</span>
+            {save.isError && isConflictError(save.error) && (
+              <button
+                type="button"
+                className="secondary small-button"
+                style={{ marginInlineStart: "auto" }}
+                onClick={async () => {
+                  save.reset();
+                  const fresh = await query.refetch();
+                  if (fresh.data) {
+                    setBranding(mergeBranding(fresh.data));
+                    toast.info("تم تحميل أحدث نسخة من إعدادات الهوية.");
+                  }
+                }}
+              >
+                تحميل أحدث نسخة
+              </button>
+            )}
+          </div>
+        )}
 
         {canEdit ? (
           <div className="identity-actions-row">

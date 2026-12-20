@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
@@ -28,6 +28,7 @@ type Props = {
   allowRemove?: boolean;
   hint?: string;
   previewShape?: "square" | "wide" | "circle";
+  resetSignal?: number;
 };
 
 export function ImageUploadField({
@@ -39,6 +40,7 @@ export function ImageUploadField({
   allowRemove = true,
   hint = "ارفع صورة عالية الدقة (JPG أو PNG أو WebP أو AVIF، بحد أقصى 8 ميجابايت)",
   previewShape = "square",
+  resetSignal = 0,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -46,6 +48,23 @@ export function ImageUploadField({
   const [error, setError] = useState("");
   const [justUploaded, setJustUploaded] = useState(false);
   const lastSessionUploadRef = useRef<string>("");
+
+  useEffect(() => {
+    if (!value || value !== lastSessionUploadRef.current) {
+      setJustUploaded(false);
+      if (value !== lastSessionUploadRef.current) {
+        lastSessionUploadRef.current = "";
+      }
+    }
+  }, [value]);
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      setJustUploaded(false);
+      setError("");
+      lastSessionUploadRef.current = "";
+    }
+  }, [resetSignal]);
 
   const cleanupUnsavedUpload = (url: string) => {
     if (!url || url !== lastSessionUploadRef.current) return;

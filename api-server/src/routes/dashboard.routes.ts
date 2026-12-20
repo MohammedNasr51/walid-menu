@@ -12,6 +12,12 @@ import {
 } from "../audit.ts";
 import { env } from "../config.ts";
 import { buildDefaultBranding } from "../branding-defaults.ts";
+import {
+  conflictResponseBody,
+  expectedUpdatedAtSchema,
+  isStaleUpdate,
+  parseExpectedUpdatedAt,
+} from "../concurrency.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { bumpMenuCacheVersion, invalidateMenuCache } from "../menu-cache.ts";
 import { slugifyProductName } from "../slug.ts";
@@ -81,6 +87,7 @@ const brandingUpdateSchema = z.object({
   showSmartBadges: z.boolean().optional(),
   hero: heroUpdateSchema.optional(),
   footer: footerUpdateSchema.optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 
 const optionChoiceSchema = z.object({
@@ -111,7 +118,9 @@ const categoryCreateSchema = z.object({
   visible: z.boolean().default(true),
 });
 
-const categoryUpdateSchema = categoryCreateSchema.partial();
+const categoryUpdateSchema = categoryCreateSchema.partial().extend({
+  expectedUpdatedAt: expectedUpdatedAtSchema,
+});
 
 const productCreateSchema = z.object({
   categoryId: objectIdStringSchema,
@@ -130,7 +139,9 @@ const productCreateSchema = z.object({
   sortOrder: z.number().finite().min(0).max(100_000).default(0),
 });
 
-const productUpdateSchema = productCreateSchema.partial();
+const productUpdateSchema = productCreateSchema.partial().extend({
+  expectedUpdatedAt: expectedUpdatedAtSchema,
+});
 
 const locationCreateSchema = z.object({
   label: localizedSchema(160),
@@ -142,7 +153,9 @@ const locationCreateSchema = z.object({
   visible: z.boolean().default(true),
 });
 
-const locationUpdateSchema = locationCreateSchema.partial();
+const locationUpdateSchema = locationCreateSchema.partial().extend({
+  expectedUpdatedAt: expectedUpdatedAtSchema,
+});
 
 const normalizeProductPricing = (data: Record<string, any>) => {
   const discount = data.discount;
@@ -204,12 +217,24 @@ dashboardRouter.get("/branding/defaults", requirePermission("branding", "view"),
 }));
 
 dashboardRouter.patch("/branding", requirePermission("branding", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
-  const data = brandingUpdateSchema.parse(request.body);
+  const { expectedUpdatedAt, ...data } = brandingUpdateSchema.parse(request.body);
   const user = getUser(request);
   const beforeDoc = await Branding.findOne({ tenantId: user.tenantId }).lean();
+  if (isStaleUpdate((beforeDoc as any)?.updatedAt, expectedUpdatedAt)) {
+    return void response.status(409).json(conflictResponseBody(beforeDoc));
+  }
+  const expectedDate = parseExpectedUpdatedAt(expectedUpdatedAt);
+  const brandingFilter: Record<string, unknown> = { tenantId: user.tenantId };
+  if (expectedDate && (beforeDoc as any)?.updatedAt) {
+    brandingFilter.updatedAt = expectedDate;
+  }
   const branding = await Branding.findOneAndUpdate(
-    { tenantId: user.tenantId }, { $set: data }, { new: true, runValidators: true },
+    brandingFilter, { $set: data }, { new: true, runValidators: true },
   );
+  if (!branding && expectedDate) {
+    const latest = await Branding.findOne({ tenantId: user.tenantId }).lean();
+    return void response.status(409).json(conflictResponseBody(latest));
+  }
   const afterDoc = branding && typeof (branding as any).toObject === "function" ? (branding as any).toObject() : branding;
   const previousLogo = (beforeDoc as any)?.logo;
   const nextLogo = (afterDoc as any)?.logo;
@@ -315,7 +340,7 @@ for (const [path, config] of Object.entries(resources)) {
       return void response.status(400).json({ message: "Invalid resource ID" });
     }
     const user = getUser(request);
-    const validated = config.updateSchema.parse(request.body) as Record<string, any>;
+    const { expectedUpdatedAt, ...validated } = config.updateSchema.parse(request.body) as Record<string, any>;
     const update = path === "products"
       ? {
           ...normalizeProductPricing(validated),
@@ -325,12 +350,30 @@ for (const [path, config] of Object.entries(resources)) {
     const beforeDoc = await config.model.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
     if (!beforeDoc) return void response.status(404).json({ message: "Not found" });
 
+    if (isStaleUpdate((beforeDoc as any)?.updatedAt, expectedUpdatedAt)) {
+      return void response.status(409).json(conflictResponseBody(beforeDoc));
+    }
+
+    const expectedDate = parseExpectedUpdatedAt(expectedUpdatedAt);
+    const updateFilter: Record<string, unknown> = { _id: resourceId, tenantId: user.tenantId };
+    if (expectedDate && (beforeDoc as any)?.updatedAt) {
+      updateFilter.updatedAt = expectedDate;
+    }
+
     const document = await config.model.findOneAndUpdate(
-      { _id: resourceId, tenantId: user.tenantId },
+      updateFilter,
       { $set: update },
       { new: true, runValidators: true },
     );
-    if (!document) return void response.status(404).json({ message: "Not found" });
+    if (!document) {
+      if (expectedDate) {
+        const latest = await config.model.findOne({ _id: resourceId, tenantId: user.tenantId }).lean();
+        if (latest) {
+          return void response.status(409).json(conflictResponseBody(latest));
+        }
+      }
+      return void response.status(404).json({ message: "Not found" });
+    }
 
     const afterDoc = typeof document.toObject === "function" ? document.toObject() : document;
     if (path === "products") {

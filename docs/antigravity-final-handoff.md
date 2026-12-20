@@ -434,32 +434,44 @@
   - Added `DashboardErrorBoundary` around the dashboard `<Suspense>` route outlet (auto-resetting on page navigation) with a reload fallback instead of a blank screen on unexpected render or chunk-load failures.
   - Tracked PWA splash dismissal state in `App.tsx` so `BrandLoader` renders if `#pwa-splash` dismisses before `session` resolves, and added an error/retry fallback to `QrPage.tsx`.
 
+### 1.29 Optimistic Concurrency Control (`409 Conflict`), Sticky Upload Badge Fix & Production Deployment Guide (2026-12-21)
+
+- **API Optimistic Concurrency Control (`api-server/src/concurrency.ts`, `routes/dashboard.routes.ts`, `routes/dashboard-offer.routes.ts`, `routes/dashboard-order.routes.ts`, `offer-pricing.ts`, `tests/concurrency.test.ts`):**
+  - Added shared `concurrency.ts` (`expectedUpdatedAtSchema`, `isStaleUpdate`, `parseExpectedUpdatedAt`, `CONFLICT_STALE_UPDATE`) returning HTTP `409 Conflict` whenever another employee modifies a record between load and save, enforced both pre-write and atomically in `findOneAndUpdate` filters across Branding, Categories, Products, Locations, Offers (`PATCH /offers/:id` & `/offers/:id/status`), Ordering Settings, Working Hours/Delivery Settings, and Order status updates.
+  - Exposed `updatedAt` ISO timestamps (when present) on serialized offers, orders, ordering settings, and working hours without breaking legacy mock expectations, and added 3 API concurrency tests in `api-server/tests/concurrency.test.ts`.
+- **Dashboard Conflict UX & Image Upload Badge Reset (`dashboard-web/src/api/client.ts`, `api/errors.ts`, `types.ts`, `components/ImageUploadField.tsx`, `CreateResourceModal.tsx`, `DeliveryTimingCard.tsx`, `pages/OffersPage.tsx`, `BrandingPage.tsx`, `OrdersPage.tsx`, `OrderingSettingsPage.tsx`):**
+  - Added typed `ApiError` (`status`, `code`, `latest`) in `client.ts` plus Arabic `CONFLICT_STALE_UPDATE` translation and `isConflictError` helper in `errors.ts`.
+  - Wired `expectedUpdatedAt` across all dashboard edit flows, auto-invalidating affected queries on `409 Conflict` and displaying one-click reload buttons (`تحميل أحدث نسخة` / `تحديث البيانات وإغلاق`) so stale edits never silently overwrite a teammate's changes.
+  - Fixed the sticky `"تم رفع الصورة بنجاح"` upload badge in `ImageUploadField.tsx` by resetting `justUploaded` and `lastSessionUploadRef` whenever `value` clears/changes externally or via `resetSignal` (wired into `OffersPage.tsx` on submit/edit/cancel and `BrandingPage.tsx` on save).
+- **Production Deployment Guide (`docs/production-deployment-guide.md`):**
+  - Documented the 1,000–2,000 EGP/year production deployment options, Cloudflare R2 permanent free tier + `media.<yourdomain>` custom domain recommendation, Deno Deploy's ~April 2027 shutdown and Node.js 22 migration path, Vercel Hobby vs. Cloudflare Pages/Workers Static Assets commercial terms, and launch checklist.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
-| **API Tests** | `api-server/tests/contracts.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
+| **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
-| **Workspace Skills** | `.agents/skills/handoff-commit-push/SKILL.md` |
+| **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for this handoff commit (Section 1.28). Latest previously observed verification results (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
+Tests and builds were not rerun during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-21`, directly after Section 1.29 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 12 files / 85 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
+| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 15 files / 73 tests passed (`npm test --prefix menu-web`) | `tsc -b && vite build` passed |
+| `menu-web` | 15 files / 73 tests passed (`2026-12-20`) | `tsc -b && vite build` passed (`2026-12-21`) |
 | Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (last run in `c2a5169`) | Local mocked API; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

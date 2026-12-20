@@ -2,6 +2,13 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { recordAudit } from "../audit.ts";
+import {
+  conflictResponseBody,
+  expectedUpdatedAtSchema,
+  isStaleUpdate,
+  parseExpectedUpdatedAt,
+  toIsoTimestamp,
+} from "../concurrency.ts";
 import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
@@ -95,6 +102,7 @@ const orderingSettingsSchema = z.object({
   socialLinks: socialLinksSchema.optional(),
   workingHours: workingHoursSchema.optional(),
   deliverySettings: deliverySettingsSchema.optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict().refine(
   (value) =>
     value.orderingWhatsapp !== undefined ||
@@ -112,11 +120,13 @@ const getUser = (request: AuthenticatedRequest) => request.user!;
 dashboardOrderRouter.get("/ordering-settings", requirePermission("ordering_settings", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenant = await Tenant.findById(getUser(request).tenantId).lean();
   if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+  const updatedAt = toIsoTimestamp((tenant as any).updatedAt);
   response.json({
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
     workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
     deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
+    ...(updatedAt ? { updatedAt } : {}),
   });
 }));
 
@@ -125,6 +135,9 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   const parsed = orderingSettingsSchema.parse(request.body);
 
   const previousTenant = await Tenant.findById(user.tenantId).lean();
+  if (isStaleUpdate((previousTenant as any)?.updatedAt, parsed.expectedUpdatedAt)) {
+    return void response.status(409).json(conflictResponseBody());
+  }
   const previousWhatsapp = typeof previousTenant?.orderingWhatsapp === "string" ? previousTenant.orderingWhatsapp : "";
   const previousSocial = serializeSocialLinks(previousTenant?.socialLinks as Record<string, unknown> | undefined);
   const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
@@ -196,13 +209,25 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
     afterAudit.deliverySettings = validated.value;
   }
 
+  const expectedDate = parseExpectedUpdatedAt(parsed.expectedUpdatedAt);
+  const tenantFilter: Record<string, unknown> = { _id: user.tenantId };
+  if (expectedDate && (previousTenant as any)?.updatedAt) {
+    tenantFilter.updatedAt = expectedDate;
+  }
+
   const tenant = await Tenant.findOneAndUpdate(
-    { _id: user.tenantId },
+    tenantFilter,
     { $set: setUpdate },
     { new: true, runValidators: true },
   ).lean();
 
-  if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+  if (!tenant) {
+    if (expectedDate) {
+      const latest = await Tenant.findById(user.tenantId).lean();
+      if (latest) return void response.status(409).json(conflictResponseBody());
+    }
+    return void response.status(404).json({ message: "Tenant not found" });
+  }
 
   const updatedSections: string[] = [];
   if (parsed.orderingWhatsapp !== undefined) updatedSections.push("WhatsApp ordering number");
@@ -221,17 +246,20 @@ dashboardOrderRouter.patch("/ordering-settings", requirePermission("ordering_set
   });
 
   await bumpMenuCacheVersion(user.tenantId);
+  const updatedAt = toIsoTimestamp((tenant as any).updatedAt);
   response.json({
     orderingWhatsapp: typeof tenant.orderingWhatsapp === "string" ? tenant.orderingWhatsapp : "",
     socialLinks: serializeSocialLinks(tenant.socialLinks as Record<string, unknown> | undefined),
     workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
     deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
+    ...(updatedAt ? { updatedAt } : {}),
   });
 }));
 
 const workingHoursUpdateBodySchema = z.object({
   workingHours: workingHoursSchema.optional(),
   deliverySettings: deliverySettingsSchema.optional(),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict().refine(
   (value) => value.workingHours !== undefined || value.deliverySettings !== undefined,
   { message: "Provide workingHours or deliverySettings to update" },
@@ -243,9 +271,11 @@ dashboardOrderRouter.get(
   asyncHandler(async (request: AuthenticatedRequest, response) => {
     const tenant = await Tenant.findById(getUser(request).tenantId).lean();
     if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+    const updatedAt = toIsoTimestamp((tenant as any).updatedAt);
     response.json({
       workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
       deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
+      ...(updatedAt ? { updatedAt } : {}),
     });
   }),
 );
@@ -257,6 +287,9 @@ dashboardOrderRouter.patch(
     const user = getUser(request);
     const parsed = workingHoursUpdateBodySchema.parse(request.body);
     const previousTenant = await Tenant.findById(user.tenantId).lean();
+    if (isStaleUpdate((previousTenant as any)?.updatedAt, parsed.expectedUpdatedAt)) {
+      return void response.status(409).json(conflictResponseBody());
+    }
     const previousWorkingHours = normalizeWorkingHours(previousTenant?.workingHours as Record<string, unknown> | undefined);
     const previousDeliverySettings = normalizeDeliverySettings(previousTenant?.deliverySettings as Record<string, unknown> | undefined);
 
@@ -284,13 +317,25 @@ dashboardOrderRouter.patch(
       afterAudit.deliverySettings = validated.value;
     }
 
+    const expectedDate = parseExpectedUpdatedAt(parsed.expectedUpdatedAt);
+    const whFilter: Record<string, unknown> = { _id: user.tenantId };
+    if (expectedDate && (previousTenant as any)?.updatedAt) {
+      whFilter.updatedAt = expectedDate;
+    }
+
     const tenant = await Tenant.findOneAndUpdate(
-      { _id: user.tenantId },
+      whFilter,
       { $set: setUpdate },
       { new: true, runValidators: true },
     ).lean();
 
-    if (!tenant) return void response.status(404).json({ message: "Tenant not found" });
+    if (!tenant) {
+      if (expectedDate) {
+        const latest = await Tenant.findById(user.tenantId).lean();
+        if (latest) return void response.status(409).json(conflictResponseBody());
+      }
+      return void response.status(404).json({ message: "Tenant not found" });
+    }
 
     await recordAudit({
       user,
@@ -303,27 +348,34 @@ dashboardOrderRouter.patch(
     });
 
     await bumpMenuCacheVersion(user.tenantId);
+    const updatedAt = toIsoTimestamp((tenant as any).updatedAt);
     response.json({
       workingHours: normalizeWorkingHours(tenant.workingHours as Record<string, unknown> | undefined),
       deliverySettings: normalizeDeliverySettings(tenant.deliverySettings as Record<string, unknown> | undefined),
+      ...(updatedAt ? { updatedAt } : {}),
     });
   }),
 );
 
 const updateOrderStatusSchema = z.object({
   status: z.enum(["confirmed", "cancelled"]),
+  expectedUpdatedAt: expectedUpdatedAtSchema,
 }).strict();
 
-const serializeDashboardOrder = (order: Record<string, any>) => ({
-  _id: order._id,
-  reference: order.reference,
-  createdAt: order.createdAt,
-  status: order.status,
-  total: order.total,
-  ...(typeof order.deliveryFee === "number" && order.deliveryFee > 0 ? { deliveryFee: order.deliveryFee } : {}),
-  ...(typeof order.orderNote === "string" && order.orderNote.trim() ? { orderNote: order.orderNote.trim() } : {}),
-  items: order.items,
-});
+const serializeDashboardOrder = (order: Record<string, any>) => {
+  const updatedAt = toIsoTimestamp(order.updatedAt);
+  return {
+    _id: order._id,
+    reference: order.reference,
+    createdAt: order.createdAt,
+    ...(updatedAt ? { updatedAt } : {}),
+    status: order.status,
+    total: order.total,
+    ...(typeof order.deliveryFee === "number" && order.deliveryFee > 0 ? { deliveryFee: order.deliveryFee } : {}),
+    ...(typeof order.orderNote === "string" && order.orderNote.trim() ? { orderNote: order.orderNote.trim() } : {}),
+    items: order.items,
+  };
+};
 
 const listOrdersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
@@ -352,14 +404,27 @@ dashboardOrderRouter.patch("/orders/:id/status", requirePermission("orders", "ed
   if (!existing) {
     return void response.status(404).json({ message: "Order not found" });
   }
+  if (isStaleUpdate((existing as any)?.updatedAt, parsed.expectedUpdatedAt)) {
+    return void response.status(409).json(conflictResponseBody(serializeDashboardOrder(existing as any)));
+  }
+
+  const expectedDate = parseExpectedUpdatedAt(parsed.expectedUpdatedAt);
+  const orderFilter: Record<string, unknown> = { _id: orderId, tenantId: user.tenantId };
+  if (expectedDate && (existing as any)?.updatedAt) {
+    orderFilter.updatedAt = expectedDate;
+  }
 
   const updated = await Order.findOneAndUpdate(
-    { _id: orderId, tenantId: user.tenantId },
+    orderFilter,
     { $set: { status: parsed.status } },
     { new: true, runValidators: true },
   ).lean();
 
   if (!updated) {
+    if (expectedDate) {
+      const latest = await Order.findOne({ _id: orderId, tenantId: user.tenantId }).lean();
+      if (latest) return void response.status(409).json(conflictResponseBody(serializeDashboardOrder(latest as any)));
+    }
     return void response.status(404).json({ message: "Order not found" });
   }
 

@@ -45,6 +45,7 @@ export type OfferDocumentLike = {
   active?: boolean;
   sortOrder?: number;
   createdAt?: Date | string;
+  updatedAt?: Date | string | null;
 };
 
 export type PricedOfferItem = {
@@ -87,6 +88,7 @@ export type SerializedOffer = {
   discountAmount: number;
   offerTotal: number;
   items: PricedOfferItem[];
+  updatedAt?: string | null;
 };
 
 export function normalizeOfferDiscount(discount?: { type?: string; value?: number }): OfferDiscount {
@@ -263,6 +265,7 @@ export function priceOffer(
         discountAmount,
         offerTotal: customPrice,
         items: [],
+        ...(offer.updatedAt ? { updatedAt: new Date(offer.updatedAt).toISOString() } : {}),
       };
     }
   }
@@ -419,6 +422,7 @@ export function priceOffer(
     discountAmount: priced.discountAmount,
     offerTotal: priced.offerTotal,
     items,
+    ...(offer.updatedAt ? { updatedAt: new Date(offer.updatedAt).toISOString() } : {}),
   };
 }
 

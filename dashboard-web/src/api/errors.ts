@@ -8,6 +8,7 @@ type ZodIssueLike = {
 };
 
 type ApiErrorPayload = {
+  code?: string;
   message?: string;
   issues?: ZodIssueLike[];
 };
@@ -227,6 +228,11 @@ function translateExactOrPatternMessage(raw: string): string | null {
     return "صورة العرض أو المنتج غير صالحة. يرجى رفع صورة JPG أو PNG أو WebP أو AVIF بحجم أقصى 8 ميجابايت.";
   }
 
+  // Concurrent edit conflict
+  if (lower.includes("modified by another team member") || lower.includes("conflict_stale_update")) {
+    return "تم تعديل هذا العنصر بواسطة موظف آخر أثناء تعديلك. حدّث البيانات أولًا لمراجعة آخر التغييرات قبل الحفظ.";
+  }
+
   // Not found / invalid IDs
   if (lower === "offer not found" || lower.includes("one or more offers were not found")) {
     return "لم يتم العثور على العرض المطلوب؛ ربما تم حذفه مسبقًا.";
@@ -308,6 +314,10 @@ function translateZodIssue(issue: ZodIssueLike): string {
 }
 
 export function formatApiError(status: number, payload: ApiErrorPayload | null): string {
+  if (payload?.code === "CONFLICT_STALE_UPDATE") {
+    return "تم تعديل هذا العنصر بواسطة موظف آخر أثناء تعديلك. حدّث البيانات أولًا لمراجعة آخر التغييرات قبل الحفظ.";
+  }
+
   if (payload?.issues && Array.isArray(payload.issues) && payload.issues.length > 0) {
     return translateZodIssue(payload.issues[0]);
   }
@@ -337,4 +347,12 @@ export function friendlyError(reason: unknown, fallback = "حدث خطأ غير 
     if (translated) return translated;
   }
   return fallback;
+}
+
+export function isConflictError(reason: unknown): boolean {
+  if (!reason || typeof reason !== "object") return false;
+  const err = reason as { status?: unknown; code?: unknown; message?: unknown };
+  if (err.code === "CONFLICT_STALE_UPDATE") return true;
+  if (err.status === 409 && typeof err.message === "string" && err.message.includes("موظف آخر")) return true;
+  return false;
 }

@@ -152,6 +152,7 @@ export type DashboardOffer = {
   discountAmount: number;
   offerTotal: number;
   items: DashboardOfferItem[];
+  updatedAt?: string | null;
 };
 export type PageId =
   | "overview"
