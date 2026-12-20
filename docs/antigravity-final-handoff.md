@@ -403,6 +403,12 @@
 - **Validation Tests (`menu-web/src/cart.test.ts`, `api-server/tests/orders.test.ts`):**
   - Added unit and API tests covering English names, numeric names, overly long names (`> 40` chars), English addresses, symbol-containing addresses, and valid Arabic names/addresses with building/floor numbers.
 
+### 1.26 Category Explorer Small-Screen Active Highlight & Arabic Wrapping Fix (2026-12-20)
+
+- **Category Explorer Cards (`menu-web/src/components/CategorySidebar.tsx`, `menu-web/src/styles.css`):**
+  - Removed the inline checkmark circle from `.category-explorer-card-main` (keeping `aria-pressed`) so active category cards don't squeeze titles on narrow phones, and highlighted `.category-explorer-card.is-active` with a full brand teal gradient fill (with gold accent border in dark mode).
+  - Replaced `overflow-wrap: anywhere` with `overflow-wrap: break-word; word-break: normal` on `.category-explorer-card-info strong` and tuned compact `<= 390px` thumbnail/gap sizing so Arabic category names never split mid-word.
+
 ---
 
 ## 2. Key File Map
@@ -422,7 +428,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`): targeted validation suites passed after Section 1.25 (`menu-web` `cart.test.ts` + `CartDrawer.test.tsx` 26/26 + `tsc -b && vite build`; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
+Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`): `menu-web` production build (`tsc -b && vite build`) passed after Section 1.26, targeted validation suites passed after Section 1.25 (`menu-web` 26/26; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
 
 | App | Tests | Build |
 | --- | --- | --- |

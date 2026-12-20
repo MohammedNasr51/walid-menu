@@ -309,6 +309,7 @@ export function CategorySidebar({
                   <button
                     type="button"
                     className="category-explorer-card-main"
+                    aria-pressed={isParentActive && !activeSubcategoryId}
                     onClick={() => chooseFromExplorer(group.category._id)}
                   >
                     <span className="category-explorer-thumb" aria-hidden="true">
@@ -322,9 +323,6 @@ export function CategorySidebar({
                       <strong>{t(group.category.name)}</strong>
                       <small>{formatCount(group.count)}</small>
                     </span>
-                    {isParentActive && !activeSubcategoryId && (
-                      <span className="category-explorer-check" aria-hidden="true"><Check /></span>
-                    )}
                   </button>
 
                   {group.subcategories.length > 0 && (
