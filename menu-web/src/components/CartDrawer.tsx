@@ -646,12 +646,12 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                         aria-required="true"
                         aria-invalid={showFieldError("name")}
                         className={showFieldError("name") ? "is-invalid" : undefined}
-                        maxLength={100}
+                        maxLength={40}
                         value={customer.name}
                         onChange={(event) => updateCustomer({ name: event.target.value })}
                         onBlur={() => markFieldTouched("name")}
-                        placeholder={ar ? "الاسم *" : "Your name *"}
-                        aria-label={ar ? "الاسم" : "Your name"}
+                        placeholder={ar ? "الاسم بالعربية *" : "Your name (Arabic) *"}
+                        aria-label={ar ? "الاسم بالعربية" : "Your name in Arabic"}
                       />
                       {showFieldError("name") && (
                         <span className="cart-field-error" role="alert">{customerValidation.errors.name}</span>
@@ -690,12 +690,12 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                         aria-required="true"
                         aria-invalid={showFieldError("address")}
                         className={showFieldError("address") ? "is-invalid" : undefined}
-                        maxLength={300}
+                        maxLength={180}
                         value={customer.address}
                         onChange={(event) => updateCustomer({ address: event.target.value })}
                         onBlur={() => markFieldTouched("address")}
-                        placeholder={ar ? "العنوان بالتفصيل *" : "Delivery address *"}
-                        aria-label={ar ? "العنوان بالتفصيل" : "Delivery address"}
+                        placeholder={ar ? "العنوان بالعربية بالتفصيل *" : "Delivery address (Arabic) *"}
+                        aria-label={ar ? "العنوان بالعربية بالتفصيل" : "Delivery address in Arabic"}
                       />
                       {showFieldError("address") && (
                         <span className="cart-field-error" role="alert">{customerValidation.errors.address}</span>

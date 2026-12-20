@@ -45,7 +45,11 @@ const orderItemSchema = z.object({
   offerId: z.string().trim().min(1).optional(),
 });
 
-const VALID_CUSTOMER_NAME = /^[\p{L}\p{M}\s.'’-]+$/u;
+const MAX_CUSTOMER_NAME_LENGTH = 40;
+const MAX_CUSTOMER_ADDRESS_LENGTH = 180;
+const ARABIC_LETTER_GLOBAL = /[\u0621-\u063A\u0641-\u064A\u0671]/g;
+const ARABIC_CUSTOMER_NAME = /^[\u0621-\u063A\u0641-\u064A\u0671\u064B-\u0652\s]+$/;
+const ARABIC_CUSTOMER_ADDRESS = /^[\u0621-\u063A\u0641-\u064A\u0671\u064B-\u06520-9\u0660-\u0669\s]+$/;
 
 function normalizeCustomerPhone(raw: string): string {
   return raw
@@ -73,10 +77,24 @@ function assertValidCustomerInfo(
   if (!customer) return;
   const ar = locale === "ar";
   const name = customer.name.trim();
-  const nameLetters = (name.match(/\p{L}/gu) || []).length;
-  if (!name || nameLetters < 2 || !VALID_CUSTOMER_NAME.test(name)) {
+  const nameArabicLetters = (name.match(ARABIC_LETTER_GLOBAL) || []).length;
+  if (!name) {
     throw new OrderValidationError(
-      ar ? "يرجى إدخال اسم صحيح بالحروف فقط (حرفين على الأقل)" : "Please enter a valid customer name (at least 2 letters)",
+      ar ? "يرجى إدخال الاسم بالعربية" : "Please enter your name in Arabic",
+    );
+  }
+  if (name.length > MAX_CUSTOMER_NAME_LENGTH) {
+    throw new OrderValidationError(
+      ar
+        ? `الاسم طويل جدًا (الحد الأقصى ${MAX_CUSTOMER_NAME_LENGTH} حرفًا)`
+        : `Name is too long (maximum ${MAX_CUSTOMER_NAME_LENGTH} characters)`,
+    );
+  }
+  if (!ARABIC_CUSTOMER_NAME.test(name) || nameArabicLetters < 2) {
+    throw new OrderValidationError(
+      ar
+        ? "يرجى كتابة الاسم بالعربية فقط بدون أرقام أو رموز"
+        : "Please enter your name in Arabic letters only (no numbers or symbols)",
     );
   }
   const phone = customer.phone.trim();
@@ -87,10 +105,29 @@ function assertValidCustomerInfo(
   }
   if (customer.orderType === "delivery") {
     const address = customer.address.trim();
-    const addressLetters = (address.match(/\p{L}/gu) || []).length;
-    if (!address || address.length < 6 || addressLetters < 2) {
+    const addressArabicLetters = (address.match(ARABIC_LETTER_GLOBAL) || []).length;
+    if (!address) {
       throw new OrderValidationError(
-        ar ? "يرجى كتابة عنوان توصيل واضح بالتفصيل" : "Please enter a clear delivery address",
+        ar ? "يرجى إدخال عنوان التوصيل بالعربية" : "Please enter your delivery address in Arabic",
+      );
+    }
+    if (address.length > MAX_CUSTOMER_ADDRESS_LENGTH) {
+      throw new OrderValidationError(
+        ar
+          ? `العنوان طويل جدًا (الحد الأقصى ${MAX_CUSTOMER_ADDRESS_LENGTH} حرفًا)`
+          : `Address is too long (maximum ${MAX_CUSTOMER_ADDRESS_LENGTH} characters)`,
+      );
+    }
+    if (!ARABIC_CUSTOMER_ADDRESS.test(address)) {
+      throw new OrderValidationError(
+        ar
+          ? "يرجى كتابة العنوان بالعربية فقط بدون رموز (الأرقام مسموحة للعمارة والدور)"
+          : "Please enter the address in Arabic only without symbols (numbers allowed for building/floor)",
+      );
+    }
+    if (address.length < 6 || addressArabicLetters < 4) {
+      throw new OrderValidationError(
+        ar ? "يرجى كتابة عنوان واضح بالعربية (الشارع والمعلم القريب)" : "Please enter a clear delivery address in Arabic",
       );
     }
   }

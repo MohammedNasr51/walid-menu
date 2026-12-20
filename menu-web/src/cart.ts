@@ -92,7 +92,12 @@ function normalizeArabicNumerals(value: string): string {
     .replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
 }
 
-const VALID_NAME_PATTERN = /^[\p{L}\p{M}\s.'’-]+$/u;
+export const MAX_CUSTOMER_NAME_LENGTH = 40;
+export const MAX_CUSTOMER_ADDRESS_LENGTH = 180;
+
+const ARABIC_LETTER_GLOBAL = /[\u0621-\u063A\u0641-\u064A\u0671]/g;
+const ARABIC_NAME_PATTERN = /^[\u0621-\u063A\u0641-\u064A\u0671\u064B-\u0652\s]+$/;
+const ARABIC_ADDRESS_PATTERN = /^[\u0621-\u063A\u0641-\u064A\u0671\u064B-\u06520-9\u0660-\u0669\s]+$/;
 
 export function isValidCustomerPhone(rawValue: string): boolean {
   const normalized = normalizeArabicNumerals(rawValue.trim());
@@ -123,16 +128,23 @@ export function validateCustomerInfo(
   const missingFields: CustomerInfoField[] = [];
 
   const trimmedName = customer.name.trim();
-  const nameLetters = (trimmedName.match(/\p{L}/gu) || []).length;
+  const nameArabicLetters = (trimmedName.match(ARABIC_LETTER_GLOBAL) || []).length;
   if (!trimmedName) {
     missingFields.push("name");
-    errors.name = ar ? "يرجى إدخال الاسم" : "Please enter your name";
-  } else if (nameLetters < 2) {
+    errors.name = ar ? "يرجى إدخال الاسم بالعربية" : "Please enter your name in Arabic";
+  } else if (trimmedName.length > MAX_CUSTOMER_NAME_LENGTH) {
     missingFields.push("name");
-    errors.name = ar ? "يجب أن يحتوي الاسم على حرفين على الأقل" : "Name must be at least 2 letters";
-  } else if (!VALID_NAME_PATTERN.test(trimmedName)) {
+    errors.name = ar
+      ? `الاسم طويل جدًا (الحد الأقصى ${MAX_CUSTOMER_NAME_LENGTH} حرفًا)`
+      : `Name is too long (maximum ${MAX_CUSTOMER_NAME_LENGTH} characters)`;
+  } else if (!ARABIC_NAME_PATTERN.test(trimmedName)) {
     missingFields.push("name");
-    errors.name = ar ? "يرجى إدخال اسم صحيح بالحروف فقط" : "Please enter a valid name using letters only";
+    errors.name = ar
+      ? "يرجى كتابة الاسم بالعربية فقط بدون أرقام أو رموز"
+      : "Please enter your name in Arabic letters only (no numbers or symbols)";
+  } else if (nameArabicLetters < 2) {
+    missingFields.push("name");
+    errors.name = ar ? "يجب أن يحتوي الاسم على حرفين عربيين على الأقل" : "Name must be at least 2 Arabic letters";
   }
 
   const trimmedPhone = customer.phone.trim();
@@ -148,15 +160,25 @@ export function validateCustomerInfo(
 
   if (customer.orderType === "delivery") {
     const trimmedAddress = customer.address.trim();
-    const addressLetters = (trimmedAddress.match(/\p{L}/gu) || []).length;
+    const addressArabicLetters = (trimmedAddress.match(ARABIC_LETTER_GLOBAL) || []).length;
     if (!trimmedAddress) {
       missingFields.push("address");
-      errors.address = ar ? "يرجى إدخال عنوان التوصيل بالتفصيل" : "Please enter your delivery address";
-    } else if (trimmedAddress.length < 6 || addressLetters < 2) {
+      errors.address = ar ? "يرجى إدخال عنوان التوصيل بالعربية" : "Please enter your delivery address in Arabic";
+    } else if (trimmedAddress.length > MAX_CUSTOMER_ADDRESS_LENGTH) {
       missingFields.push("address");
       errors.address = ar
-        ? "يرجى كتابة عنوان واضح (الشارع والمعلم القريب)"
-        : "Please enter a clear delivery address (street & landmark)";
+        ? `العنوان طويل جدًا (الحد الأقصى ${MAX_CUSTOMER_ADDRESS_LENGTH} حرفًا)`
+        : `Address is too long (maximum ${MAX_CUSTOMER_ADDRESS_LENGTH} characters)`;
+    } else if (!ARABIC_ADDRESS_PATTERN.test(trimmedAddress)) {
+      missingFields.push("address");
+      errors.address = ar
+        ? "يرجى كتابة العنوان بالعربية فقط بدون رموز (الأرقام مسموحة للعمارة والدور)"
+        : "Please enter the address in Arabic only without symbols (numbers allowed for building/floor)";
+    } else if (trimmedAddress.length < 6 || addressArabicLetters < 4) {
+      missingFields.push("address");
+      errors.address = ar
+        ? "يرجى كتابة عنوان واضح بالعربية (الشارع والمعلم القريب)"
+        : "Please enter a clear delivery address in Arabic (street & landmark)";
     }
   }
 

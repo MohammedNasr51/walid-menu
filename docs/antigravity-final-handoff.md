@@ -395,6 +395,14 @@
 - **Refined Offer Option Radio & Checkbox Pills (`dashboard-web/src/pages/OffersPage.tsx`, `dashboard-web/src/crud.css`):**
   - Replaced raw browser radio/checkbox inputs in the offer item editor with `ProductModal`-style `.offer-choice-pill` cards featuring custom circular radio / rounded-square checkbox check indicators, clean active states, optional `+price` tags, and light/dark theme styling.
 
+### 1.25 Arabic-Only Customer Name & Symbol-Free Delivery Address Validation (2026-12-20)
+
+- **Customer Name & Address Rules (`menu-web/src/cart.ts`, `menu-web/src/components/CartDrawer.tsx`, `api-server/src/routes/public-order.routes.ts`):**
+  - Restricted customer `name` to Arabic letters and spaces only (rejecting Latin letters, digits, and symbols), with a minimum of 2 Arabic letters and maximum of 40 characters (`maxLength={40}` in `CartDrawer.tsx`).
+  - Restricted delivery `address` to Arabic text without symbols (rejecting Latin letters and punctuation/symbols while permitting digits `0–9` / `٠–٩` for building/floor numbers), requiring at least 6 characters / 4 Arabic letters and capping length at 180 characters (`maxLength={180}` in `CartDrawer.tsx`).
+- **Validation Tests (`menu-web/src/cart.test.ts`, `api-server/tests/orders.test.ts`):**
+  - Added unit and API tests covering English names, numeric names, overly long names (`> 40` chars), English addresses, symbol-containing addresses, and valid Arabic names/addresses with building/floor numbers.
+
 ---
 
 ## 2. Key File Map
@@ -414,7 +422,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`):
+Tests and builds were intentionally skipped for this handoff commit. Latest previously observed verification results from earlier in this session (`2026-12-20`): targeted validation suites passed after Section 1.25 (`menu-web` `cart.test.ts` + `CartDrawer.test.tsx` 26/26 + `tsc -b && vite build`; `api-server` `orders.test.ts` 19/19 + `tsc --noEmit`), and full-app suites passed in Section 1.24:
 
 | App | Tests | Build |
 | --- | --- | --- |

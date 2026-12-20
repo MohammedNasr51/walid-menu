@@ -345,33 +345,85 @@ describe("local cart", () => {
     expect(shortPhone.missingFields).toEqual(["phone"]);
     expect(shortPhone.errors.phone).toContain("valid phone");
 
-    // Supports Arabic-Indic numerals in phone input
+    // Supports Arabic-Indic numerals in phone input & Arabic building/floor numbers in address
     const arabicDigitsDelivery = validateCustomerInfo({
       orderType: "delivery",
-      name: "أحمد",
+      name: "أحمد محمد",
       phone: "٠١٠١٢٣٤٥٦٧٨",
-      address: "شارع الجيش، المنصورة",
+      address: "شارع الجيش عمارة 12 الدور 3 المنصورة",
       branch: "",
     }, "ar");
     expect(arabicDigitsDelivery.valid).toBe(true);
     expect(isCustomerInfoComplete({
       orderType: "delivery",
-      name: "أحمد",
+      name: "أحمد محمد",
       phone: "٠١٠١٢٣٤٥٦٧٨",
-      address: "شارع الجيش، المنصورة",
+      address: "شارع الجيش عمارة 12 الدور 3 المنصورة",
       branch: "",
     })).toBe(true);
 
-    // Pickup does not require an address, only name and phone
+    // Pickup does not require an address, only Arabic name and valid phone
     const validPickup = validateCustomerInfo({
       orderType: "pickup",
-      name: "Sara",
+      name: "سارة محمود",
       phone: "+20 100 123 4567",
       address: "",
       branch: "",
     }, "en");
     expect(validPickup.valid).toBe(true);
     expect(validPickup.missingFields).toEqual([]);
+
+    // Rejects English names, names with numbers/symbols, and overly long names (> 40 chars)
+    const englishName = validateCustomerInfo({
+      orderType: "pickup",
+      name: "Mohamed Nasr",
+      phone: "01019267521",
+      address: "",
+      branch: "",
+    }, "ar");
+    expect(englishName.valid).toBe(false);
+    expect(englishName.missingFields).toEqual(["name"]);
+
+    const nameWithNumber = validateCustomerInfo({
+      orderType: "pickup",
+      name: "أحمد 5",
+      phone: "01019267521",
+      address: "",
+      branch: "",
+    }, "ar");
+    expect(nameWithNumber.valid).toBe(false);
+    expect(nameWithNumber.missingFields).toEqual(["name"]);
+
+    const tooLongName = validateCustomerInfo({
+      orderType: "pickup",
+      name: "محمد عبد الرحمن عبد الله أحمد السيد ابراهيم محمود",
+      phone: "01019267521",
+      address: "",
+      branch: "",
+    }, "ar");
+    expect(tooLongName.valid).toBe(false);
+    expect(tooLongName.missingFields).toEqual(["name"]);
+
+    // Rejects English or symbol-containing delivery addresses
+    const englishAddress = validateCustomerInfo({
+      orderType: "delivery",
+      name: "أحمد حسن",
+      phone: "01019267521",
+      address: "El Geish Street Cairo",
+      branch: "",
+    }, "ar");
+    expect(englishAddress.valid).toBe(false);
+    expect(englishAddress.missingFields).toEqual(["address"]);
+
+    const symbolAddress = validateCustomerInfo({
+      orderType: "delivery",
+      name: "أحمد حسن",
+      phone: "01019267521",
+      address: "شارع الجيش @#$!",
+      branch: "",
+    }, "ar");
+    expect(symbolAddress.valid).toBe(false);
+    expect(symbolAddress.missingFields).toEqual(["address"]);
 
     // Rejects numeric/symbol names, invalid Egyptian prefixes, repeated-digit fake numbers, and vague addresses
     const badNameAndPhone = validateCustomerInfo({
@@ -398,7 +450,7 @@ describe("local cart", () => {
       orderType: "delivery",
       name: "أحمد حسن",
       phone: "0502345678",
-      address: "المنزلة - شارع الجيش",
+      address: "المنزلة شارع الجيش",
       branch: "",
     }, "ar");
     expect(landlineDelivery.valid).toBe(true);

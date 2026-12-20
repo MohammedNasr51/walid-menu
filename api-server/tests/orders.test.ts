@@ -910,7 +910,7 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
     expect(outOfRangeGroup.status).toBe(400);
   });
 
-  it("rejects invalid customer name, phone, or short delivery address with 400", async () => {
+  it("rejects non-Arabic, numeric, or overly long customer names, invalid phones, and non-Arabic or symbol addresses with 400", async () => {
     const badNameRes = await request(app)
       .post("/api/public/waleed-eltantawy/orders")
       .send({
@@ -919,12 +919,40 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
         items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
         customer: {
           orderType: "delivery",
-          name: "12345",
+          name: "أحمد 123",
           phone: "01019267521",
           address: "المنزلة شارع الجيش",
         },
       });
     expect(badNameRes.status).toBe(400);
+
+    const englishNameRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-en-name",
+        locale: "en",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "pickup",
+          name: "Mohamed Nasr",
+          phone: "01019267521",
+        },
+      });
+    expect(englishNameRes.status).toBe(400);
+
+    const longNameRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-long-name",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "pickup",
+          name: "محمد عبد الرحمن عبد الله أحمد السيد ابراهيم محمود",
+          phone: "01019267521",
+        },
+      });
+    expect(longNameRes.status).toBe(400);
 
     const badPhoneRes = await request(app)
       .post("/api/public/waleed-eltantawy/orders")
@@ -940,20 +968,35 @@ describe("Task 2: checkout persistence and dashboard order administration", () =
       });
     expect(badPhoneRes.status).toBe(400);
 
-    const badAddressRes = await request(app)
+    const symbolAddressRes = await request(app)
       .post("/api/public/waleed-eltantawy/orders")
       .send({
-        attemptId: "attempt-bad-address",
+        attemptId: "attempt-symbol-address",
+        locale: "ar",
+        items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
+        customer: {
+          orderType: "delivery",
+          name: "محمد نصر",
+          phone: "01019267521",
+          address: "شارع الجيش @#$!",
+        },
+      });
+    expect(symbolAddressRes.status).toBe(400);
+
+    const englishAddressRes = await request(app)
+      .post("/api/public/waleed-eltantawy/orders")
+      .send({
+        attemptId: "attempt-en-address",
         locale: "en",
         items: [{ productId: kgProductId.toString(), quantity: 0.5, choices: [], note: "" }],
         customer: {
           orderType: "delivery",
-          name: "Mohamed Nasr",
+          name: "محمد نصر",
           phone: "01019267521",
-          address: "123",
+          address: "El Geish St Cairo",
         },
       });
-    expect(badAddressRes.status).toBe(400);
+    expect(englishAddressRes.status).toBe(400);
   });
 });
 
