@@ -39,6 +39,8 @@ describe("menu feedback", () => {
     expect(html).toContain("خدمة سريعة وتغليف رائع");
     expect(html).toContain("aria-hidden=\"true\"");
     expect(html).toContain("guest-stories-nav");
+    expect(html).toContain("guest-stories-pause");
+    expect(html).toContain("إيقاف حركة آراء العملاء");
   });
 
   it("shows a read-more button only for long public reviews", () => {

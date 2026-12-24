@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
 import {
@@ -41,6 +42,7 @@ import { ALL_CATEGORY_ID, filterProducts, type ProductSort, type ProductUnitFilt
 import { recordMenuEvent } from "./insights";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
 import { applyDynamicSeo } from "./seo";
+import { useFocusTrap } from "./hooks/useFocusTrap";
 import { evaluateWorkingHours, getClosedCopy, getOpenCopy } from "./workingHours";
 
 const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
@@ -121,29 +123,67 @@ async function fetchMenu(): Promise<MenuData> {
   return data;
 }
 
+const VALID_SORTS = new Set<ProductSort>(["default", "price-asc", "price-desc", "featured", "name-asc"]);
+const VALID_BADGES = new Set<SmartBadgeKey>(["most_ordered", "most_viewed", "new"]);
+
+function readInitialMenuFilters() {
+  if (typeof window === "undefined") {
+    return {
+      cat: "",
+      sub: "",
+      q: "",
+      sort: "default" as ProductSort,
+      avail: false,
+      sale: false,
+      feat: false,
+      fav: false,
+      badge: "all" as SmartBadgeKey | "all",
+      unit: "all" as ProductUnitFilter,
+    };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const rawSort = params.get("sort") as ProductSort | null;
+  const rawBadge = params.get("badge") as SmartBadgeKey | null;
+  const rawUnit = params.get("unit");
+  return {
+    cat: params.get("cat")?.trim() || "",
+    sub: params.get("sub")?.trim() || "",
+    q: params.get("q") || "",
+    sort: rawSort && VALID_SORTS.has(rawSort) ? rawSort : "default",
+    avail: params.get("avail") === "1",
+    sale: params.get("sale") === "1",
+    feat: params.get("feat") === "1",
+    fav: params.get("fav") === "1",
+    badge: (rawBadge && VALID_BADGES.has(rawBadge) ? rawBadge : "all") as SmartBadgeKey | "all",
+    unit: (rawUnit === "kg" ? "kg" : "all") as ProductUnitFilter,
+  };
+}
+
 export function App() {
   const [route, setRoute] = useState<MenuRoute>(() => parseMenuRoute());
+  const initialFilters = useMemo(readInitialMenuFilters, []);
   const slug = getTenantSlug();
   const cachedMenu = useMemo(() => readMenuCache(slug), [slug]);
   const [language, setLanguage] = useState<Language>("ar");
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [viewMode, setViewMode] = useState<"grid" | "list">(getInitialViewMode);
-  const [search, setSearch] = useState("");
-  const [availableOnly, setAvailableOnly] = useState(false);
-  const [discountedOnly, setDiscountedOnly] = useState(false);
-  const [featuredOnly, setFeaturedOnly] = useState(false);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [search, setSearch] = useState(initialFilters.q);
+  const [availableOnly, setAvailableOnly] = useState(initialFilters.avail);
+  const [discountedOnly, setDiscountedOnly] = useState(initialFilters.sale);
+  const [featuredOnly, setFeaturedOnly] = useState(initialFilters.feat);
+  const [favoritesOnly, setFavoritesOnly] = useState(initialFilters.fav);
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => readFavorites(slug));
-  const [smartBadgeFilter, setSmartBadgeFilter] = useState<SmartBadgeKey | "all">("all");
-  const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>("all");
-  const [sortBy, setSortBy] = useState<ProductSort>("default");
-  const [selectedCategoryId, setSelectedCategoryId] = useState("");
-  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState("");
+  const [smartBadgeFilter, setSmartBadgeFilter] = useState<SmartBadgeKey | "all">(initialFilters.badge);
+  const [salesUnitFilter, setSalesUnitFilter] = useState<ProductUnitFilter>(initialFilters.unit);
+  const [sortBy, setSortBy] = useState<ProductSort>(initialFilters.sort);
+  const [selectedCategoryId, setSelectedCategoryId] = useState(initialFilters.cat);
+  const [selectedSubcategoryId, setSelectedSubcategoryId] = useState(initialFilters.sub);
   const [cart, setCart] = useState<CartLine[]>(readCart);
   const [cartMounted, setCartMounted] = useState(() => parseMenuRoute().view === "cart");
   const [cartOpen, setCartOpen] = useState(() => parseMenuRoute().view === "cart");
   const [offerError, setOfferError] = useState("");
   const [offersReady, setOffersReady] = useState(false);
+  const [cartBump, setCartBump] = useState(false);
   const [pwaFreshTimedOut, setPwaFreshTimedOut] = useState(false);
   const [workingHoursTick, setWorkingHoursTick] = useState(0);
   const deferredSearch = useDeferredValue(search);
@@ -152,6 +192,10 @@ export function App() {
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
   const pwaDismissedRef = useRef(false);
+  const notFoundModalRef = useRef<HTMLDivElement>(null);
+  const cartFabRef = useRef<HTMLButtonElement>(null);
+  const prevRouteViewRef = useRef<MenuRoute["view"]>(route.view);
+  const prevCartCountRef = useRef<number | null>(null);
   const markOffersReady = useCallback(() => setOffersReady(true), []);
   const menuQuery = useQuery({
     queryKey: ["public-menu", slug],
@@ -184,6 +228,15 @@ export function App() {
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+
+  // Restore focus to Cart FAB when returning from /cart back to the menu
+  useEffect(() => {
+    const prev = prevRouteViewRef.current;
+    prevRouteViewRef.current = route.view;
+    if (prev === "cart" && route.view === "menu") {
+      cartFabRef.current?.focus({ preventScroll: true });
+    }
+  }, [route.view]);
 
   // Sync smooth slide-in / slide-out drawer state with /cart route
   useEffect(() => {
@@ -559,6 +612,53 @@ export function App() {
       routeView: route.view,
     });
   }, [menuQuery.data, language, selectedCategory, selectedProduct, route.view]);
+
+  // Reflect menu category, search & filters in URL query params (clean URL when defaults)
+  useEffect(() => {
+    if (route.view !== "menu" || !menuQuery.data) return;
+    const params = new URLSearchParams();
+    if (selectedCategoryId && selectedCategoryId !== ALL_CATEGORY_ID) {
+      params.set("cat", selectedCategoryId);
+    }
+    if (effectiveSubcategoryId) {
+      params.set("sub", effectiveSubcategoryId);
+    }
+    if (deferredSearch.trim()) {
+      params.set("q", deferredSearch.trim());
+    }
+    if (availableOnly) params.set("avail", "1");
+    if (discountedOnly) params.set("sale", "1");
+    if (featuredOnly) params.set("feat", "1");
+    if (favoritesOnly) params.set("fav", "1");
+    if (smartBadgeFilter !== "all") params.set("badge", smartBadgeFilter);
+    if (salesUnitFilter !== "all") params.set("unit", salesUnitFilter);
+    if (sortBy !== "default") params.set("sort", sortBy);
+
+    const qs = params.toString();
+    const basePath = buildMenuPath(route.tenantPrefix);
+    const nextUrl = qs ? `${basePath}?${qs}` : basePath;
+    try {
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      }
+    } catch {
+      /* Ignore history errors in restricted environments. */
+    }
+  }, [
+    route.view,
+    route.tenantPrefix,
+    menuQuery.data,
+    selectedCategoryId,
+    effectiveSubcategoryId,
+    deferredSearch,
+    availableOnly,
+    discountedOnly,
+    featuredOnly,
+    favoritesOnly,
+    smartBadgeFilter,
+    salesUnitFilter,
+    sortBy,
+  ]);
   const searching = Boolean(search.trim());
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const activeFavoriteCount = useMemo(
@@ -640,6 +740,15 @@ export function App() {
     () => cartItemCount(cart, menuQuery.data?.products ?? []),
     [cart, menuQuery.data],
   );
+  useEffect(() => {
+    const prev = prevCartCountRef.current;
+    prevCartCountRef.current = totalCartItems;
+    if (prev !== null && totalCartItems > prev) {
+      setCartBump(true);
+      const timer = window.setTimeout(() => setCartBump(false), 400);
+      return () => window.clearTimeout(timer);
+    }
+  }, [totalCartItems]);
   const branding = menuQuery.data?.branding;
   const themeStyles = useMemo(
     () => ({
@@ -647,10 +756,31 @@ export function App() {
       "--gold": branding?.secondaryColor || "#cd914d",
       "--cream": branding?.backgroundColor || "#f7f3ec",
       "--font-ar": branding?.arabicFont || "Cairo",
-      "--font-en": branding?.englishFont || "Inter",
+      "--font-en": branding?.englishFont || "Plus Jakarta Sans",
     } as React.CSSProperties),
     [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor, branding?.arabicFont, branding?.englishFont],
   );
+  // Sync dynamic branding tokens to :root so portaled modals, drawers, and toasts inherit them
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.style.setProperty("--brand", branding?.primaryColor || "#186462");
+    root.style.setProperty("--gold", branding?.secondaryColor || "#cd914d");
+    root.style.setProperty("--cream", branding?.backgroundColor || "#f7f3ec");
+    root.style.setProperty("--font-ar", branding?.arabicFont || "Cairo");
+    root.style.setProperty("--font-en", branding?.englishFont || "Plus Jakarta Sans");
+  }, [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor, branding?.arabicFont, branding?.englishFont]);
+
+  const productNotFoundOpen = Boolean(menuQuery.data && route.view === "product" && !selectedProduct);
+  useFocusTrap(productNotFoundOpen, notFoundModalRef);
+  useEffect(() => {
+    if (!productNotFoundOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") navigateToMenu();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [productNotFoundOpen, navigateToMenu]);
   const resetMenuFilters = () => {
     setAvailableOnly(false);
     setDiscountedOnly(false);
@@ -679,9 +809,20 @@ export function App() {
     );
   }
   if (!menuQuery.data) return (
-    <main className="center" dir={language === "ar" ? "rtl" : "ltr"}>
-      <img src="/logo.png" alt="" /><h1>{text.loadingError}</h1>
-      <button onClick={() => menuQuery.refetch()}>{text.retry}</button>
+    <main className="center" dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme}>
+      <div className="menu-error-card" role="alert">
+        <img src="/logo.png" alt="" width={96} height={96} />
+        <h1>{text.loadingError}</h1>
+        <p>
+          {language === "ar"
+            ? "تعذر الاتصال بالخادم حاليًا. تحقق من اتصال الإنترنت ثم أعد المحاولة."
+            : "We couldn’t reach the menu right now. Check your connection and try again."}
+        </p>
+        <button type="button" onClick={() => menuQuery.refetch()}>
+          <RotateCcw aria-hidden="true" />
+          <span>{text.retry}</span>
+        </button>
+      </div>
     </main>
   );
 
@@ -705,7 +846,10 @@ export function App() {
   };
 
   return (
-    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${hasStatusBar ? " has-closed-bar" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
+    <div className={`menu-app layout-${viewMode} card-style-${data.branding.cardStyle || "soft"}${hasStatusBar ? " has-closed-bar" : ""}${totalCartItems > 0 ? " has-cart-items" : ""}`} dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme} style={themeStyles}>
+      <a className="skip-link" href="#menu-main">
+        {language === "ar" ? "تخطي إلى المنيو" : "Skip to menu"}
+      </a>
       <Header
         branding={data.branding}
         language={language}
@@ -717,7 +861,7 @@ export function App() {
         onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
         onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
       />
-      <main className="shell">
+      <main id="menu-main" className="shell" tabIndex={-1}>
         {(data.offers?.length ?? 0) > 0 && (
           <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
             <ScrollReveal variant="scale" className="offers-reveal">
@@ -825,7 +969,15 @@ export function App() {
             )}
             <div className="search-box">
               <Search aria-hidden="true" /><input aria-label={text.search} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={text.search} />
-              {search && <button onClick={() => setSearch("")} aria-label={text.close}><X /></button>}
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label={language === "ar" ? "مسح البحث" : "Clear search"}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              )}
             </div>
             <div className="menu-controls">
               <div className="menu-filter-chips" role="group" aria-label={language === "ar" ? "تصفية المنتجات" : "Filter products"}>
@@ -929,7 +1081,7 @@ export function App() {
               </label>
             </div>
             {isShowcaseMode ? (
-              <div className="all-showcase">
+              <div className="all-showcase menu-grid-swap" key="showcase">
                 {showcaseSections.map(({ group, preview, total }) => {
                   const remainingCount = Math.max(0, total - preview.length);
                   return (
@@ -1000,7 +1152,7 @@ export function App() {
                 })}
               </div>
             ) : visibleProducts.length ? (
-              <div className="product-grid">{visibleProducts.map((product, index) => (
+              <div className="product-grid menu-grid-swap" key={`${activeCategoryId}:${effectiveSubcategoryId}:${sortBy}`}>{visibleProducts.map((product, index) => (
                 <ProductCard
                   key={product._id}
                   product={product}
@@ -1020,8 +1172,21 @@ export function App() {
               ))}</div>
             ) : (
               <div className="empty-state">
-                <Search />
+                <span className="empty-state-icon" aria-hidden="true"><Search /></span>
                 <h3>{search || hasAnyFilter ? text.noMatches : text.noItems}</h3>
+                <p className="empty-state-hint">
+                  {search.trim()
+                    ? (language === "ar"
+                      ? `لم نعثر على أصناف تطابق «${search.trim()}». جرّب كلمة أخرى أو أعد ضبط الفلاتر.`
+                      : `No items matched “${search.trim()}”. Try another keyword or reset filters.`)
+                    : hasAnyFilter
+                      ? (language === "ar"
+                        ? "لا توجد أصناف تطابق الفلاتر المحددة حاليًا."
+                        : "No items match the currently selected filters.")
+                      : (language === "ar"
+                        ? "جرّب استكشاف قسم آخر من المنيو."
+                        : "Try exploring another category from the menu.")}
+                </p>
                 {(search || hasAnyFilter || sortBy !== "default") && (
                   <button type="button" className="empty-reset-btn" onClick={resetMenuFilters}>
                     <RotateCcw aria-hidden="true" />
@@ -1059,20 +1224,31 @@ export function App() {
           />
         </Suspense>
       )}
-      {route.view === "product" && !selectedProduct && (
-        <div className="overlay" onClick={navigateToMenu}>
-          <div className="modal modal-no-image product-not-found-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-            <div className="cart-page-empty">
-              <Search aria-hidden="true" />
-              <h2>{language === "ar" ? "المنتج غير موجود" : "Product not found"}</h2>
-              <p>{language === "ar" ? "قد يكون هذا الصنف أُزيل أو تغيّر رابطه." : "This item may have been removed or its link changed."}</p>
-              <button type="button" className="order-add" onClick={navigateToMenu}>
-                <span>{language === "ar" ? "العودة إلى المنيو" : "Back to menu"}</span>
-              </button>
+      {route.view === "product" && !selectedProduct && (() => {
+        const notFoundNode = (
+          <div className="overlay" dir={language === "ar" ? "rtl" : "ltr"} onClick={navigateToMenu}>
+            <div
+              ref={notFoundModalRef}
+              tabIndex={-1}
+              className="modal modal-no-image product-not-found-modal"
+              onClick={(event) => event.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="product-not-found-title"
+            >
+              <div className="cart-page-empty">
+                <Search aria-hidden="true" />
+                <h2 id="product-not-found-title">{language === "ar" ? "المنتج غير موجود" : "Product not found"}</h2>
+                <p>{language === "ar" ? "قد يكون هذا الصنف أُزيل أو تغيّر رابطه." : "This item may have been removed or its link changed."}</p>
+                <button type="button" className="order-add" onClick={navigateToMenu}>
+                  <span>{language === "ar" ? "العودة إلى المنيو" : "Back to menu"}</span>
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+        return typeof document !== "undefined" ? createPortal(notFoundNode, document.body) : notFoundNode;
+      })()}
       <Toaster
         position="top-center"
         dir={language === "ar" ? "rtl" : "ltr"}
@@ -1083,7 +1259,9 @@ export function App() {
       />
       {route.view === "menu" && (
         <button
-          className={`cart-fab${totalCartItems > 0 ? " has-items" : ""}`}
+          ref={cartFabRef}
+          type="button"
+          className={`cart-fab${totalCartItems > 0 ? " has-items" : ""}${cartBump ? " is-bumping" : ""}`}
           onClick={openCart}
           aria-label={language === "ar" ? `السلة: ${totalCartItems} أصناف` : `Cart: ${totalCartItems} items`}
         >
@@ -1125,7 +1303,7 @@ export function App() {
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />
-      {route.view === "menu" && <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin /></a>}
+      {route.view === "menu" && <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin aria-hidden="true" /></a>}
     </div>
   );
 }

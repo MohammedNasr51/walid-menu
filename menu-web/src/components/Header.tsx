@@ -44,7 +44,7 @@ export function Header({
           {onBrandClick ? (
             <button type="button" className="brand-group brand-group-link" onClick={onBrandClick}>
               <div className="brand-logo">
-                <img src={navLogo} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+                <img src={navLogo} alt={t(branding.businessName)} width={54} height={54} fetchPriority="high" decoding="async" />
               </div>
               <div className="brand-copy">
                 <h1>{t(branding.businessName)}</h1>
@@ -54,7 +54,7 @@ export function Header({
           ) : (
             <div className="brand-group">
               <div className="brand-logo">
-                <img src={navLogo} alt={t(branding.businessName)} fetchPriority="high" decoding="async" />
+                <img src={navLogo} alt={t(branding.businessName)} width={54} height={54} fetchPriority="high" decoding="async" />
               </div>
               <div className="brand-copy">
                 <h1>{t(branding.businessName)}</h1>
@@ -65,6 +65,7 @@ export function Header({
           {hasStatusPill && <ClosedFloatingBadge closedCopy={closedCopy} openCopy={openCopy} language={language} />}
           <div className="header-actions">
             <button
+              type="button"
               className="icon-button"
               onClick={onToggleTheme}
               aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
@@ -72,7 +73,13 @@ export function Header({
             >
               {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             </button>
-            <button className="language-button" onClick={onToggleLanguage}>
+            <button
+              type="button"
+              className="language-button"
+              onClick={onToggleLanguage}
+              aria-label={language === "ar" ? "Switch language to English" : "التبديل إلى اللغة العربية"}
+              title={language === "ar" ? "Switch to English" : "التبديل إلى العربية"}
+            >
               <Globe2 aria-hidden="true" />
               <span>{language === "ar" ? "English" : "العربية"}</span>
             </button>
@@ -88,7 +95,7 @@ export function Header({
               <p>{heroDescription}</p>
             </div>
             <div className="hero-mark" aria-hidden="true">
-              <img src={heroLogo} alt="" fetchPriority="high" decoding="async" />
+              <img src={heroLogo} alt="" width={204} height={204} fetchPriority="high" decoding="async" />
             </div>
           </div>
         </section>

@@ -36,6 +36,8 @@ describe("public offers banner", () => {
     expect(html).toContain("عرض الصباح");
     expect(html).toContain("عرض المساء");
     expect(html).toContain("1 / 2");
+    expect(html).toContain("offer-autoplay-btn");
+    expect(html).toContain("إيقاف العرض التلقائي");
   });
 
   it("renders an inline quantity stepper when the offer is already in the cart", () => {

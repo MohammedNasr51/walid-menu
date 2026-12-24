@@ -284,9 +284,17 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const displayedError = validationError || (save.isError ? friendlyError(save.error, "تعذر حفظ التغييرات. يرجى مراجعة الحقول والمحاولة مرة أخرى.") : "");
 
   return <div className="overlay" onMouseDown={() => !save.isPending && onClose()}>
-    <form className="dialog resource-dialog" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit} noValidate>
-      <button type="button" className="dialog-x" onClick={onClose} disabled={save.isPending} aria-label="إغلاق"><X /></button>
-      <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2>{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
+    <form
+      className="dialog resource-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="resource-dialog-title"
+      onMouseDown={(event) => event.stopPropagation()}
+      onSubmit={submit}
+      noValidate
+    >
+      <button type="button" className="dialog-x" onClick={onClose} disabled={save.isPending} aria-label="إغلاق"><X aria-hidden="true" /></button>
+      <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2 id="resource-dialog-title">{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
       <div className="two"><label>الاسم بالعربية<input name="ar" defaultValue={displayName?.ar} required /></label><label>English name<input name="en" dir="ltr" defaultValue={displayName?.en} required /></label></div>
       <div className="two"><label>الوصف / العنوان بالعربية<textarea name="detailsAr" defaultValue={details?.ar} /></label><label>English description / address<textarea name="detailsEn" dir="ltr" defaultValue={details?.en} /></label></div>
       {type === "categories" && (

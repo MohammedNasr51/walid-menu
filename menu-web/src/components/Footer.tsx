@@ -38,7 +38,7 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
       <div className="footer-main">
         {showLogo && (
           <div className="footer-logo">
-            <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} />
+            <img src={data.branding.logo || "/logo.png"} alt={t(data.branding.businessName)} width={76} height={76} loading="lazy" decoding="async" />
           </div>
         )}
         <div className="footer-copy">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
 import {
@@ -7,6 +8,7 @@ import {
   LuChevronDown as ChevronDown,
   LuCirclePlus as CirclePlus,
   LuClock as Clock,
+  LuLoaderCircle as LoaderCircle,
   LuMapPin as MapPin,
   LuMessageSquarePlus as MessageSquarePlus,
   LuMinus as Minus,
@@ -49,6 +51,8 @@ import type { DeliverySettings, Language, Offer, Product, Translate } from "../t
 import { formatMoney, getTenantSlug } from "../utils";
 import { getClosedCopy, type WorkingHoursStatus } from "../workingHours";
 import { QuantityStepper } from "./QuantityStepper";
+import { SmartImage } from "./SmartImage";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -70,9 +74,13 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const [customerSubmitted, setCustomerSubmitted] = useState(false);
   const [touchedFields, setTouchedFields] = useState<Partial<Record<CustomerInfoField, boolean>>>({});
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  const confirmDialogRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const phoneInputRef = useRef<HTMLInputElement>(null);
   const addressInputRef = useRef<HTMLInputElement>(null);
+  useFocusTrap(!asPage && open && !confirmClearOpen, drawerRef, ".cart-fab");
+  useFocusTrap(confirmClearOpen, confirmDialogRef);
   const ar = language === "ar";
   const isClosed = Boolean(workingHoursStatus && !workingHoursStatus.isOpen);
   const closedCopy = isClosed && workingHoursStatus ? getClosedCopy(workingHoursStatus, language) : null;
@@ -197,7 +205,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           const offerValid = validLineIds.has(line.id);
           return <article key={line.id} className={`cart-offer-card${offerValid ? "" : " cart-line-unavailable"}`}>
             <div className="cart-line-top">
-              <div className="cart-product-image">{offerImage ? <img src={offerImage} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
+              <div className="cart-product-image">
+                <SmartImage src={offerImage} alt="" width={64} height={64} loading="lazy" decoding="async" fallback={<Sparkles aria-hidden="true" />} />
+              </div>
               <div className="cart-line-info">
                 <div className="cart-line-title">
                   <strong>{offerTitle}</strong>
@@ -262,7 +272,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                     <textarea
                       maxLength={500}
                       value={line.note}
-                      placeholder={ar ? "اكتب ملاحظة للعرض..." : "Add a note for this offer..."}
+                      placeholder={ar ? "اكتب ملاحظة للعرض…" : "Add a note for this offer…"}
                       onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))}
                     />
                   </label>
@@ -340,7 +350,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         return <article key={line.id}>
           <div className="cart-line-top">
             {showProductImages && (
-              <div className="cart-product-image">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <Sparkles aria-hidden="true" />}</div>
+              <div className="cart-product-image">
+                <SmartImage src={product.image} alt="" width={64} height={64} loading="lazy" decoding="async" fallback={<Sparkles aria-hidden="true" />} />
+              </div>
             )}
             <div className="cart-line-info"><div className="cart-line-title">
               {onOpenProduct ? (
@@ -536,7 +548,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
               <textarea
                 maxLength={500}
                 value={line.note}
-                placeholder={ar ? "اكتب ملاحظة التحضير..." : "Add a preparation note..."}
+                placeholder={ar ? "اكتب ملاحظة التحضير…" : "Add a preparation note…"}
                 onChange={(event) => change(lines.map((item) => item.id === line.id ? { ...item, note: event.target.value } : item))}
               />
             </label>
@@ -723,7 +735,10 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           {isClosed && closedCopy ? (
             <><Clock aria-hidden="true" />{closedCopy.ctaLabel}</>
           ) : (
-            <><FaWhatsapp aria-hidden="true" />{pending ? (ar ? "جارٍ حفظ الطلب..." : "Saving order...") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</>
+            <>
+              {pending ? <LoaderCircle className="btn-spinner" aria-hidden="true" /> : <FaWhatsapp aria-hidden="true" />}
+              <span>{pending ? (ar ? "جارٍ حفظ الطلب…" : "Saving order…") : (ar ? "اطلب عبر واتساب" : "Order via WhatsApp")}</span>
+            </>
           )}
         </button>
       </div>
@@ -739,6 +754,8 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
       }}
     >
       <div
+        ref={confirmDialogRef}
+        tabIndex={-1}
         className="cart-confirm-dialog"
         role="alertdialog"
         aria-modal="true"
@@ -838,36 +855,64 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     );
   }
 
-  return <div className={`cart-overlay${open ? " open" : ""}`} aria-hidden={!open} inert={!open} onMouseDown={open ? onClose : undefined}>
-    <aside className="cart-drawer" role="dialog" aria-modal="true" aria-label={ar ? "سلة الطلب" : "Order cart"} onMouseDown={(event) => event.stopPropagation()}>
-      <div className="cart-head">
-        <h2>
-          <ShoppingBag aria-hidden="true" />
-          <span>{ar ? "سلة الطلب" : "Your cart"}</span>
-          {totalCartItems > 0 && <span className="cart-head-count">{totalCartItems}</span>}
-        </h2>
-        <div className="cart-head-actions">
-          {lines.length > 0 && (
-            <button
-              type="button"
-              className="cart-clear-btn"
-              onClick={() => setConfirmClearOpen(true)}
-              aria-label={ar ? "تفريغ السلة" : "Clear cart"}
-            >
-              <Trash2 aria-hidden="true" />
-              <span>{ar ? "تفريغ" : "Clear"}</span>
-            </button>
-          )}
-          <button type="button" className="cart-close-btn" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X /></button>
+  const drawerOverlay = (
+    <div
+      dir={ar ? "rtl" : "ltr"}
+      className={`cart-overlay${open ? " open" : ""}`}
+      aria-hidden={!open}
+      inert={!open}
+      onMouseDown={open ? onClose : undefined}
+    >
+      <aside
+        ref={drawerRef}
+        tabIndex={-1}
+        className="cart-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={ar ? "سلة الطلب" : "Order cart"}
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="cart-head">
+          <h2>
+            <ShoppingBag aria-hidden="true" />
+            <span>{ar ? "سلة الطلب" : "Your cart"}</span>
+            {totalCartItems > 0 && <span className="cart-head-count">{totalCartItems}</span>}
+          </h2>
+          <div className="cart-head-actions">
+            {lines.length > 0 && (
+              <button
+                type="button"
+                className="cart-clear-btn"
+                onClick={() => setConfirmClearOpen(true)}
+                aria-label={ar ? "تفريغ السلة" : "Clear cart"}
+              >
+                <Trash2 aria-hidden="true" />
+                <span>{ar ? "تفريغ" : "Clear"}</span>
+              </button>
+            )}
+            <button type="button" className="cart-close-btn" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X aria-hidden="true" /></button>
+          </div>
         </div>
-      </div>
-      <div className="cart-drawer-scroll">
-        {warningsBlock}
-        {!lines.length && <p className="cart-empty">{ar ? "السلة فارغة. اختر ما يعجبك من المنيو." : "Your cart is empty. Choose something from the menu."}</p>}
-        {linesBlock}
-      </div>
-      {summaryBlock}
-    </aside>
-    {confirmClearModal}
-  </div>;
+        <div className="cart-drawer-scroll">
+          {warningsBlock}
+          {!lines.length && (
+            <div className="cart-empty cart-drawer-empty">
+              <span className="cart-drawer-empty-icon" aria-hidden="true"><ShoppingBag /></span>
+              <h3>{ar ? "السلة فارغة حاليًا" : "Your cart is currently empty"}</h3>
+              <p>{ar ? "اختر ما يعجبك من الحلويات والمشروبات وأضفه إلى السلة." : "Browse our sweets and drinks and add your favorites to the cart."}</p>
+              <button type="button" className="order-add cart-drawer-browse-btn" onClick={onClose}>
+                <BackArrow aria-hidden="true" />
+                <span>{ar ? "تصفح المنيو" : "Browse menu"}</span>
+              </button>
+            </div>
+          )}
+          {linesBlock}
+        </div>
+        {summaryBlock}
+      </aside>
+      {confirmClearModal}
+    </div>
+  );
+
+  return typeof document !== "undefined" ? createPortal(drawerOverlay, document.body) : drawerOverlay;
 }

@@ -135,7 +135,8 @@ describe("Product image toggle & closed floating sign", () => {
       />,
     );
     expect(htmlChoose).toContain("card-choose-pill");
-    expect(htmlChoose).toContain("اختر");
+    expect(htmlChoose).toContain("اختر الحجم");
+    expect(htmlChoose).toContain("يبدأ من");
     expect(htmlChoose).not.toContain("card-quick-add");
   });
 });

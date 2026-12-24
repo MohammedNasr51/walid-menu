@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-21
+- **Last Updated:** 2026-12-24
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -446,6 +446,31 @@
 - **Production Deployment Guide (`docs/production-deployment-guide.md`):**
   - Documented the 1,000–2,000 EGP/year production deployment options, Cloudflare R2 permanent free tier + `media.<yourdomain>` custom domain recommendation, Deno Deploy's ~April 2027 shutdown and Node.js 22 migration path, Vercel Hobby vs. Cloudflare Pages/Workers Static Assets commercial terms, and launch checklist.
 
+### 1.30 UI/UX Audit Elevation, Artisanal Patisserie Design Polish & Navigation/CTA Disambiguation (2026-12-24)
+
+- **Menu Accessibility, Contrast, Typography & Touch Targets (`menu-web/index.html`, `menu-web/src/copy.ts`, `menu-web/src/styles.css`, `menu-web/src/components/Header.tsx`, `MenuSkeleton.tsx`, `Footer.tsx`, `App.tsx`):**
+  - Upgraded Light-mode contrast tokens (`--subtle`, `--muted`, `.brand-copy p`) to clear WCAG AA 4.5:1+, added `font-variant-numeric: tabular-nums` across prices and counts, `text-wrap: balance`/`pretty`, typographic ellipses (`…`), `touch-action: manipulation`, and `@media (pointer: fine)` overscroll handling.
+  - Enlarged mobile touch targets across the header (`42×42px`), grid/list toggles (`38×38px`), filter chips (`38px`), product card actions (`36–38px`), cart drawer actions (`36–40px`), and offer/review controls (`38–40px`), and equalized card heights when inline quantity steppers are active.
+  - Added a skip-to-menu link (`a.skip-link[href="#menu-main"]`), mobile icon-only language `aria-label` in `Header.tsx` and `MenuSkeleton.tsx`, explicit `"مسح البحث"`/`"Clear search"` clear-search label, `aria-hidden="true"` on decorative icons, `:focus-visible` focus rings (replacing bare `:focus { outline: none }`), explicit transition properties (removing `transition: all`), and `overscroll-behavior: contain` on scrollable sheets and modals.
+- **Broken-Image Fallbacks, Edge States, Spinners & Autoplay Controls (`menu-web/src/components/SmartImage.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `CartDrawer.tsx`, `CategorySidebar.tsx`, `OffersBanner.tsx`, `FeedbackSection.tsx`, `App.tsx`):**
+  - Added reusable `SmartImage.tsx` with `onError` graceful fallback and intrinsic `width`/`height` dimensions across cards, modals, cart thumbnails, offers, and category explorer cards so failed external images (e.g. HTTP 403) degrade cleanly to branded placeholders.
+  - Upgraded the Cart drawer empty state (illustrated icon + browse CTA), menu fetch error card (retry CTA + clear next-step copy), and contextual empty-search state quoting the active search term; added tactile `:active` press states and inline loading spinners on Checkout and Feedback submit buttons.
+  - Added accessible Pause/Play toggle buttons to `OffersBanner.tsx` (Swiper autoplay) and `FeedbackSection.tsx` (guest reviews marquee), with unit tests added in `OffersBanner.test.tsx` and `FeedbackSection.test.tsx`.
+- **Floating HUD, Sticky Header, Scroll Cues & URL State Sync (`menu-web/src/App.tsx`, `menu-web/src/styles.css`):**
+  - Anchored Desktop `.cart-fab` and `.scroll-to-top` to the content side (`inset-inline-end`) in both RTL and LTR so they never overlap the sticky sidebar, and turned the expanded mobile Cart FAB into a centered bottom dock with `.location-fab` and `.scroll-to-top` cleanly lifted above it.
+  - Solidified the scrolled sticky header, added RTL/LTR directional edge-fade masks on mobile horizontal strips, and synced category, subcategory, search, filters, and sort state into URL query parameters (`?cat=...&sub=...&q=...&sort=...`) via `replaceState`.
+- **Modal Portals, Focus Trapping & Semantic Product Cards (`menu-web/src/hooks/useFocusTrap.ts`, `ProductModal.tsx`, `CartDrawer.tsx`, `CategorySidebar.tsx`, `FeedbackSection.tsx`, `ProductCard.tsx`, `App.tsx`):**
+  - Portaled `ProductModal`, `CartDrawer`, and the product-not-found dialog to `document.body` (fixing desktop sticky-sidebar overlap during open animations) and synced dynamic tenant CSS variables to `:root`.
+  - Added reusable `useFocusTrap.ts` across modals/sheets with Tab cycling and focus restoration (plus deterministic focus return to `.cart-fab` on closing `CartDrawer`).
+  - Refactored `ProductCard.tsx` to use a stretched semantic `<button className="product-card-trigger">` inside `<h3>`, removing nested buttons inside `<article role="button">`.
+- **Artisanal Patisserie Design Polish & UX Dilemma Resolution (`menu-web/index.html`, `menu-web/src/styles.css`, `CategorySidebar.tsx`, `ProductCard.tsx`, `ProductCard.test.tsx`, `OffersBanner.tsx`, `App.tsx`):**
+  - Paired `Cairo` (`400–900`) with `Fraunces` (English display serif) and `Plus Jakarta Sans` (English UI/body), replaced ALL-CAPS `.sidebar-label` with sentence-case + gold accent bar, elevated the Hero with a subtle geometric diamond lattice and inset gilded frame, added top photo scrims and crafted medallion fallbacks (dimmed behind `"غير متوفر"` sold-out overlays), enabled Swiper `observer` + `observeParents` for clean viewport resizing, added `overflow-wrap: anywhere` on card descriptions, and added action-answering micro-interactions (Cart FAB add-bump, stepper pop, favorite ring burst, option check pop).
+  - Disambiguated the mobile categories bar by converting `الأقسام` into a neutral soft-bordered `12px` rounded-square sheet trigger (`⊞ الأقسام ⌄` / `⊞ Menu ⌄`) separated by a vertical hairline divider (`.category-bar-divider`) so only the active category uses solid brand fill, softened active filter chips (`الكل`, etc.) to a tinted-outline state, and aligned `--nav-h` / `scroll-margin-top` so category headings never clip under the sticky bar.
+  - Resolved `أضف` vs. `اختر` confusion on product cards by styling instant 1-tap add (`+ أضف`) as a solid primary button and customizable items as a distinct outlined secondary button with an explicit option label (`اختر الحجم <` / `Choose size ›` or `اختر الخيارات <`) paired with a `يبدأ من` (`From`) starting-price cue (covered in `ProductCard.test.tsx`).
+- **Admin Dashboard Mobile & Accessibility Polish (`dashboard-web/src/components/DashboardLayout.tsx`, `CreateResourceModal.tsx`, `pages/ResourcesPage.tsx`, `pages/LoginPage.tsx`, `styles.css`, `crud.css`):**
+  - Converted mobile `/products` rows (`<= 600px`) into clean 2-row cards with full-width titles, inline price, and `40×40px` Edit/Duplicate/Delete buttons spaced `8px` apart, plus `aria-label` on the mobile `+` Add button and `aria-hidden="true"` on icons.
+  - Added `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `overscroll-behavior: contain`, and opaque Dark-mode surface (`#132826`) to `CreateResourceModal.tsx`, added a skip-to-content link, `42×42px` mobile header controls, `aria-label` on the mobile storefront link, solid Light/Dark scrolled headers, `:focus-visible` focus rings, `touch-action: manipulation`, and a password show/hide toggle + `spellCheck={false}` on `LoginPage.tsx`.
+
 ---
 
 ## 2. Key File Map
@@ -457,7 +482,7 @@
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `components/CartDrawer.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
@@ -465,14 +490,14 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were not rerun during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-21`, directly after Section 1.29 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.30 code edits, plus `api-server` from `2026-12-21`):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`) | `tsc -p api-server/tsconfig.json --noEmit` passed |
-| `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`) | `tsc -b && vite build` passed |
-| `menu-web` | 15 files / 73 tests passed (`2026-12-20`) | `tsc -b && vite build` passed (`2026-12-21`) |
-| Browser smoke | 4 Playwright runs passed (`npm run test:e2e`): Edge and mobile WebKit (last run in `c2a5169`) | Local mocked API; no live writes |
+| `menu-web` | 15 files / 73 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
+| `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
+| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-21`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-21`) |
+| Browser verification | Live Mobile (`390×844`) & Desktop (`1440×900`) visual/a11y checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

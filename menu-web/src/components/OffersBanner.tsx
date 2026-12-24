@@ -5,6 +5,8 @@ import {
   LuChevronRight as ChevronRight,
   LuMaximize2 as Maximize2,
   LuMinus as Minus,
+  LuPause as Pause,
+  LuPlay as Play,
   LuPlus as Plus,
   LuShoppingBag as ShoppingBag,
   LuSparkles as Sparkles,
@@ -18,6 +20,7 @@ import "swiper/css/pagination";
 import { maxOfferQuantity } from "../cart";
 import type { Language, Offer, Translate } from "../types";
 import { formatMoney } from "../utils";
+import { SmartImage } from "./SmartImage";
 
 type Props = {
   offers: Offer[]; language: Language; t: Translate;
@@ -47,11 +50,24 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
   const swiperRef = useRef<SwiperInstance | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [lightboxOffer, setLightboxOffer] = useState<Offer | null>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [autoplayPaused, setAutoplayPaused] = useState(prefersReducedMotion);
   const ar = language === "ar";
 
   useEffect(() => {
     onReady?.();
   }, [onReady]);
+
+  useEffect(() => {
+    const autoplay = swiperRef.current?.autoplay;
+    if (!autoplay) return;
+    if (autoplayPaused || lightboxOffer) autoplay.stop();
+    else autoplay.start();
+  }, [autoplayPaused, lightboxOffer]);
 
   useEffect(() => {
     if (!lightboxOffer) return;
@@ -65,17 +81,13 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
-      swiperRef.current?.autoplay?.start();
+      if (!autoplayPaused) swiperRef.current?.autoplay?.start();
     };
-  }, [lightboxOffer]);
+  }, [lightboxOffer, autoplayPaused]);
 
   if (!offers.length) return null;
 
   const hasMultiple = offers.length > 1;
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const PrevIcon = ar ? ChevronRight : ChevronLeft;
   const NextIcon = ar ? ChevronLeft : ChevronRight;
@@ -90,6 +102,8 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
         slidesPerView={1}
         spaceBetween={16}
         speed={650}
+        observer
+        observeParents
         loop={offers.length >= 3}
         rewind={offers.length === 2}
         grabCursor={hasMultiple}
@@ -176,15 +190,19 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
                     })()}
                   </div>
                 </div>
-                <div className={`offer-art${offer.image ? " has-photo" : ""}`}>
-                  {offer.image ? (
+                <div className={`offer-art${offer.image && !failedImages[offer._id] ? " has-photo" : ""}`}>
+                  {offer.image && !failedImages[offer._id] ? (
                     <>
-                      <img
+                      <SmartImage
                         src={offer.image}
                         alt={offerTitle}
+                        width={640}
+                        height={420}
                         loading={offerIndex === 0 ? "eager" : "lazy"}
                         decoding="async"
                         onClick={() => setLightboxOffer(offer)}
+                        onError={() => setFailedImages((prev) => ({ ...prev, [offer._id]: true }))}
+                        fallback={<Sparkles aria-hidden="true" />}
                       />
                       <button
                         type="button"
@@ -224,6 +242,24 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
           >
             <NextIcon aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            className={`offer-autoplay-btn${autoplayPaused ? " is-paused" : ""}`}
+            aria-pressed={autoplayPaused}
+            onClick={() => setAutoplayPaused((paused) => !paused)}
+            aria-label={
+              autoplayPaused
+                ? (ar ? "تشغيل العرض التلقائي" : "Resume offers slideshow")
+                : (ar ? "إيقاف العرض التلقائي" : "Pause offers slideshow")
+            }
+            title={
+              autoplayPaused
+                ? (ar ? "تشغيل" : "Play")
+                : (ar ? "إيقاف مؤقت" : "Pause")
+            }
+          >
+            {autoplayPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+          </button>
         </div>
       )}
 
@@ -245,7 +281,7 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
               onClick={() => setLightboxOffer(null)}
               aria-label={ar ? "إغلاق" : "Close"}
             >
-              <X />
+              <X aria-hidden="true" />
             </button>
             <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
               <img src={lightboxOffer.image} alt={t(lightboxOffer.title)} />

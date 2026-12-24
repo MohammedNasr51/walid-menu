@@ -302,6 +302,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   }, [sidebarOpen]);
 
   return <div className="app" dir="rtl">
+    <a className="skip-link" href="#dashboard-main">تخطي إلى المحتوى</a>
     <div
       className={`sidebar-backdrop${sidebarOpen ? " open" : ""}`}
       aria-hidden="true"
@@ -309,7 +310,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
       onClick={() => setSidebarOpen(false)}
     />
     <aside ref={asideRef} className={sidebarOpen ? "open" : ""}>
-      <div className="brand"><img src={sidebarLogo} alt={sidebarBrandName} /><div><b>{sidebarBrandName}</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X /></button></div>
+      <div className="brand"><img src={sidebarLogo} alt={sidebarBrandName} width={53} height={53} /><div><b>{sidebarBrandName}</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X aria-hidden="true" /></button></div>
       <nav aria-label="أقسام لوحة التحكم">
         {navigationGroups.map((group) => {
           const isOpen = openGroups[group.id] ?? true;
@@ -360,11 +361,11 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
           );
         })}
       </nav>
-      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{getDisplayRoleLabel(user)}</small></div><button type="button" onClick={() => setLogoutConfirmOpen(true)} aria-label="تسجيل الخروج"><LogOut /></button></div>
+      <div className="side-user"><span>{initialsFor(user.name)}</span><div><b>{user.name}</b><small>{getDisplayRoleLabel(user)}</small></div><button type="button" onClick={() => setLogoutConfirmOpen(true)} aria-label="تسجيل الخروج"><LogOut aria-hidden="true" /></button></div>
     </aside>
     <div className="content">
       <header>
-        <button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu /></button>
+        <button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu aria-hidden="true" /></button>
         <div><small>{getGreeting()}</small><b>{user.name}</b></div>
         <div className="header-actions">
           <button
@@ -376,7 +377,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
           >
             {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
           </button>
-          <a href={publicMenuUrl} target="_blank" rel="noreferrer">معاينة المنيو <ExternalLink /></a>
+          <a href={publicMenuUrl} target="_blank" rel="noreferrer" aria-label="معاينة المنيو" title="معاينة المنيو">معاينة المنيو <ExternalLink aria-hidden="true" /></a>
         </div>
       </header>
       {inDemo && (
@@ -410,7 +411,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
           </div>
         </div>
       )}
-      <main>{children}</main>
+      <main id="dashboard-main" tabIndex={-1}>{children}</main>
     </div>
     <ScrollToTop label="العودة إلى الأعلى" />
     {logoutConfirmOpen && (

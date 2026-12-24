@@ -22,6 +22,8 @@ import type { Language, LocalizedText, Product, Translate } from "../types";
 import { getChoiceQuantity, MAX_EXTRA_QUANTITY, type CartChoice, type CartLine } from "../cart";
 import { buildProductPath, formatMoney, getProductSlug, parseMenuRoute } from "../utils";
 import { QuantityStepper } from "./QuantityStepper";
+import { SmartImage } from "./SmartImage";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import { isValidQuantity } from "../quantity";
 
 type Props = {
@@ -65,6 +67,7 @@ export function ProductModal({
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
@@ -170,6 +173,8 @@ export function ProductModal({
       document.documentElement.style.overflow = previousHtmlOverflow;
     };
   }, [onClose, lightboxOpen, asPage]);
+
+  useFocusTrap(!asPage && !lightboxOpen, modalRef);
 
   useEffect(() => {
     return () => {
@@ -377,7 +382,8 @@ export function ProductModal({
   };
   const productInquiryUrl = buildProductInquiryUrl();
 
-  const lightboxNode = showImage && lightboxOpen && product.image ? (() => {
+  const hasPhoto = Boolean(product.image && !imageFailed);
+  const lightboxNode = showImage && lightboxOpen && hasPhoto && product.image ? (() => {
     const lightbox = (
       <div
         className="photo-lightbox"
@@ -393,7 +399,7 @@ export function ProductModal({
           onClick={(event) => { event.stopPropagation(); setLightboxOpen(false); }}
           aria-label={text.close}
         >
-          <X />
+          <X aria-hidden="true" />
         </button>
         <figure className="photo-lightbox-frame" onClick={(event) => event.stopPropagation()}>
           <img src={product.image} alt={productTitle} />
@@ -429,19 +435,23 @@ export function ProductModal({
           >
             {sharedCopied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
           </button>
-          <button className="close-button" onClick={onClose} aria-label={text.close}><X /></button>
+          <button type="button" className="close-button" onClick={onClose} aria-label={text.close}><X aria-hidden="true" /></button>
         </div>
       )}
       {showImage && (
-        <div className={`modal-art${product.image ? " has-photo" : ""}`}>
-          {product.image ? (
+        <div className={`modal-art${hasPhoto ? " has-photo" : ""}`}>
+          {hasPhoto && product.image ? (
             <>
-              <img
+              <SmartImage
                 src={product.image}
                 alt={productTitle}
+                width={640}
+                height={480}
                 decoding="async"
                 fetchPriority="high"
                 onClick={() => setLightboxOpen(true)}
+                onError={() => setImageFailed(true)}
+                fallback={<Sparkles aria-hidden="true" />}
               />
               <button
                 type="button"
@@ -724,7 +734,7 @@ export function ProductModal({
               maxLength={500}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder={ar ? "اكتب ملاحظاتك الخاصة بالتحضير..." : "Write your preparation notes..."}
+              placeholder={ar ? "اكتب ملاحظاتك الخاصة بالتحضير…" : "Write your preparation notes…"}
             />
           </label>
         </div>
@@ -823,14 +833,16 @@ export function ProductModal({
     );
   }
 
-  return (
+  const modalOverlay = (
     <div
       ref={overlayRef}
+      dir={ar ? "rtl" : "ltr"}
       className={`overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
       onClick={onClose}
     >
       <div
         ref={modalRef}
+        tabIndex={-1}
         className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
@@ -842,4 +854,6 @@ export function ProductModal({
       {lightboxNode}
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalOverlay, document.body) : modalOverlay;
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { createPortal } from "react-dom";
 import {
   LuCheck as Check,
+  LuChevronDown as ChevronDown,
   LuChevronLeft as ChevronLeft,
   LuChevronRight as ChevronRight,
   LuLayoutGrid as LayoutGrid,
@@ -11,6 +12,8 @@ import {
 import { getCopy } from "../copy";
 import { ALL_CATEGORY_ID } from "../productSearch";
 import type { Category, Language, Translate } from "../types";
+import { SmartImage } from "./SmartImage";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 
 export type CategoryGroupMeta = {
   category: Category;
@@ -50,6 +53,7 @@ export function CategorySidebar({
   const [isDismissing, setIsDismissing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(explorerOpen, sheetRef);
   const dragStateRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -241,6 +245,7 @@ export function CategorySidebar({
     >
       <div
         ref={sheetRef}
+        tabIndex={-1}
         className={`category-explorer-sheet${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
         role="dialog"
         aria-modal="true"
@@ -314,7 +319,7 @@ export function CategorySidebar({
                   >
                     <span className="category-explorer-thumb" aria-hidden="true">
                       {showImages && group.thumbnail ? (
-                        <img src={group.thumbnail} alt="" loading="lazy" decoding="async" />
+                        <SmartImage src={group.thumbnail} alt="" width={48} height={48} loading="lazy" decoding="async" fallback={<Sparkles />} />
                       ) : (
                         <Sparkles />
                       )}
@@ -361,11 +366,14 @@ export function CategorySidebar({
           className="category-explorer-trigger"
           aria-haspopup="dialog"
           aria-expanded={explorerOpen}
+          aria-label={ar ? "عرض جميع الأقسام والفروع" : "Browse all menu categories"}
           onClick={() => setExplorerOpen(true)}
         >
           <LayoutGrid aria-hidden="true" />
-          <span>{ar ? "الأقسام" : "Browse"}</span>
+          <span>{ar ? "الأقسام" : "Menu"}</span>
+          <ChevronDown className="category-explorer-caret" aria-hidden="true" />
         </button>
+        <span className="category-bar-divider" aria-hidden="true" />
 
         <div className="category-list" ref={listRef}>
           {showAllOption && (

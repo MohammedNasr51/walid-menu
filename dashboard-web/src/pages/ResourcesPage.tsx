@@ -130,7 +130,17 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
     <PageTitle
       eyebrow="إدارة المحتوى"
       title={labels[type].title}
-      action={canEdit ? <button className="primary" onClick={() => setFormItem("new")}><Plus /> إضافة {labels[type].singular}</button> : undefined}
+      action={canEdit ? (
+        <button
+          type="button"
+          className="primary"
+          onClick={() => setFormItem("new")}
+          aria-label={`إضافة ${labels[type].singular}`}
+          title={`إضافة ${labels[type].singular}`}
+        >
+          <Plus aria-hidden="true" /> إضافة {labels[type].singular}
+        </button>
+      ) : undefined}
     />
     <div className="toolbar resource-toolbar">
       <div className="resource-search">
@@ -271,9 +281,9 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
           <span className="actions">
             {canEdit ? (
               <>
-                <button onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`}><Edit3 /></button>
-                {type === "products" && <button onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label="نسخ المنتج"><Copy /></button>}
-                <button className="delete-action" onClick={() => setDeleteItem(item)} aria-label="حذف"><Trash2 /></button>
+                <button type="button" onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`} title="تعديل"><Edit3 aria-hidden="true" /></button>
+                {type === "products" && <button type="button" onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label={`نسخ ${item.name?.ar || labels[type].singular}`} title="نسخ"><Copy aria-hidden="true" /></button>}
+                <button type="button" className="delete-action" onClick={() => setDeleteItem(item)} aria-label={`حذف ${item.name?.ar || item.label?.ar || labels[type].singular}`} title="حذف"><Trash2 aria-hidden="true" /></button>
               </>
             ) : (
               <small>عرض فقط</small>

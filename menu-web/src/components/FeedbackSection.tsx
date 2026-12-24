@@ -4,7 +4,10 @@ import {
   LuChevronLeft as ChevronLeft,
   LuChevronRight as ChevronRight,
   LuCircleCheck as CircleCheck,
+  LuLoaderCircle as LoaderCircle,
   LuMinus as Minus,
+  LuPause as Pause,
+  LuPlay as Play,
   LuQuote as Quote,
   LuSend as Send,
   LuThumbsDown as ThumbsDown,
@@ -12,6 +15,7 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import { submitFeedback, type FeedbackRating } from "../insights";
+import { useFocusTrap } from "../hooks/useFocusTrap";
 import type { Language, PublicReview } from "../types";
 
 const options = [
@@ -37,12 +41,17 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
   const [activeReview, setActiveReview] = useState<PublicReview | null>(null);
   const ar = language === "ar";
 
   const marqueeRef = useRef<HTMLDivElement>(null);
+  const reviewModalRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(Boolean(activeReview), reviewModalRef);
   const posRef = useRef(0);
   const pausedRef = useRef(false);
+  const userPausedRef = useRef(false);
+  userPausedRef.current = userPaused;
   const resumeTimerRef = useRef<number | null>(null);
   const autoTickingRef = useRef(false);
   const dragStateRef = useRef<{ active: boolean; startX: number; startScroll: number; pointerId: number }>({
@@ -70,9 +79,10 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
   }, [reviews, canMarquee]);
 
   const scheduleResume = (delayMs = 1300) => {
+    if (userPausedRef.current) return;
     if (resumeTimerRef.current !== null) window.clearTimeout(resumeTimerRef.current);
     resumeTimerRef.current = window.setTimeout(() => {
-      pausedRef.current = false;
+      if (!userPausedRef.current) pausedRef.current = false;
       resumeTimerRef.current = null;
     }, delayMs);
   };
@@ -83,6 +93,16 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
       resumeTimerRef.current = null;
     }
     pausedRef.current = true;
+  };
+
+  const toggleUserPause = () => {
+    setUserPaused((cur) => {
+      const next = !cur;
+      userPausedRef.current = next;
+      if (next) pauseMarquee();
+      else pausedRef.current = false;
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -113,7 +133,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
       const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
       lastTime = now;
 
-      if (!pausedRef.current && !dragStateRef.current.active) {
+      if (!pausedRef.current && !userPausedRef.current && !dragStateRef.current.active) {
         const half = halfWidth();
         if (half > 0) {
           const direction = ar ? -1 : 1;
@@ -274,6 +294,20 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
             <div className="guest-stories-controls" aria-label={ar ? "التنقل بين آراء العملاء" : "Browse guest reviews"}>
               <button
                 type="button"
+                className={`guest-stories-nav guest-stories-pause${userPaused ? " is-paused" : ""}`}
+                aria-pressed={userPaused}
+                onClick={toggleUserPause}
+                aria-label={
+                  userPaused
+                    ? (ar ? "تشغيل حركة آراء العملاء" : "Resume guest reviews motion")
+                    : (ar ? "إيقاف حركة آراء العملاء" : "Pause guest reviews motion")
+                }
+                title={userPaused ? (ar ? "تشغيل" : "Play") : (ar ? "إيقاف مؤقت" : "Pause")}
+              >
+                {userPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
                 className="guest-stories-nav"
                 onClick={() => nudgeMarquee(ar ? 1 : -1)}
                 aria-label={ar ? "الرأي السابق" : "Previous review"}
@@ -362,6 +396,8 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
             onMouseDown={() => setActiveReview(null)}
           >
             <div
+              ref={reviewModalRef}
+              tabIndex={-1}
               className="guest-story-modal"
               role="dialog"
               aria-modal="true"
@@ -420,7 +456,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
           )}</div>
         </fieldset>
         <label className="feedback-comment">{ar ? "تعليق إضافي (اختياري)" : "Additional comment (optional)"}
-          <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "اكتب اقتراحك أو أي مشكلة واجهتك هنا..." : "Write a suggestion or any issue you faced here..."} />
+          <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "اكتب اقتراحك أو أي مشكلة واجهتك هنا…" : "Write a suggestion or any issue you faced here…"} />
         </label>
         <label className="feedback-public-consent">
           <input type="checkbox" checked={allowPublicReview} onChange={(event) => setAllowPublicReview(event.target.checked)} />
@@ -458,7 +494,10 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
           </div>
         </div>
         {error && <p className="feedback-error" role="alert">{error}</p>}
-        <button className="feedback-submit" type="submit" disabled={!rating || pending}><Send aria-hidden="true" />{pending ? (ar ? "جارٍ الإرسال..." : "Sending...") : (ar ? "أرسل رأيك" : "Send feedback")}</button>
+        <button className="feedback-submit" type="submit" disabled={!rating || pending}>
+          {pending ? <LoaderCircle className="btn-spinner" aria-hidden="true" /> : <Send aria-hidden="true" />}
+          <span>{pending ? (ar ? "جارٍ الإرسال…" : "Sending…") : (ar ? "أرسل رأيك" : "Send feedback")}</span>
+        </button>
       </form>}
   </section>
   </>;

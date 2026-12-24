@@ -44,13 +44,13 @@ export function MenuSkeleton({
       data-theme={theme}
       role="status"
       aria-busy="true"
-      aria-label={ar ? "جارٍ تحميل المنيو..." : "Loading menu..."}
+      aria-label={ar ? "جارٍ تحميل المنيو…" : "Loading menu…"}
     >
       <header className="site-header">
         <div className="topbar">
           <div className="brand-group">
             <div className="brand-logo">
-              <img src="/logo.png" alt="" fetchPriority="high" decoding="async" />
+              <img src="/logo.png" alt="" width={54} height={54} fetchPriority="high" decoding="async" />
             </div>
             <div className="skeleton-brand-lines" aria-hidden="true">
               <div className="skeleton skeleton-line skeleton-line-md" />
@@ -67,7 +67,13 @@ export function MenuSkeleton({
             >
               {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
             </button>
-            <button type="button" className="language-button" onClick={onToggleLanguage}>
+            <button
+              type="button"
+              className="language-button"
+              onClick={onToggleLanguage}
+              aria-label={ar ? "Switch language to English" : "التبديل إلى اللغة العربية"}
+              title={ar ? "Switch to English" : "التبديل إلى العربية"}
+            >
               <Globe2 aria-hidden="true" />
               <span>{ar ? "English" : "العربية"}</span>
             </button>
@@ -83,7 +89,7 @@ export function MenuSkeleton({
                 <p>{text.heroText}</p>
               </div>
               <div className="hero-mark" aria-hidden="true">
-                <img src="/logo.png" alt="" fetchPriority="high" decoding="async" />
+                <img src="/logo.png" alt="" width={204} height={204} fetchPriority="high" decoding="async" />
               </div>
             </div>
           </section>
