@@ -503,6 +503,14 @@
   - Upgraded Wide Desktop (`>= 1200px`) `.topbar` to a 3-column symmetric CSS grid (`minmax(0, 1fr) auto minmax(0, 1fr)`) placing the Brand (`48px` logo + single-line cafe title + slogan) at Start, `الرئيسية | المنيو` (`Home | Menu`) dead-center, and the delivery timing pill + divider + Theme/Language controls harmonized at `38–40px` height at End, with `.closed-floating-popover` anchored via `inset-inline-end: 0` so it opens inward without viewport clipping in both RTL and LTR.
   - Balanced Compact Laptop & Tablet (`721px–1199px`) Row 1 (`flex: 1 1 0` on `.brand-group` and `.header-actions` keeping `.header-nav` centered) with the full-width delivery strip cleanly docked underneath on Row 2.
 
+### 1.33 Android Chrome Cart Drawer `100svh` Bottom-Gap Fix & Non-Passive Boundary Scroll Guards (2026-12-24)
+
+- **Android Chrome Collapsed-URL-Bar Viewport Sync (`menu-web/src/components/CartDrawer.tsx`, `styles.css`):**
+  - Removed `height: 100%` from `.cart-overlay` (leaving `top: 0; right: 0; bottom: 0; left: 0; align-items: stretch;`) and removed `body { position: fixed }` (which caused Android Chrome to snap the fixed overlay to `100svh` when the top URL bar was collapsed, exposing a ~56dp strip of the menu beneath the WhatsApp order button).
+  - Added live `window.visualViewport` pixel height & offset synchronization on `.cart-overlay` (`Math.max(window.innerHeight, visualViewport.height)` normally, switching to `visualViewport.height` while editing an `<input>`/`<textarea>` so the CTA stays above the software keyboard) across open, `requestAnimationFrame`, `visualViewport` `resize`/`scroll`, `window.resize`, and `focusin`/`focusout`.
+  - Replaced fixed-body locking with `html`/`body` `overflow: hidden; overscroll-behavior: none;` plus non-passive `wheel` and `touchmove` boundary guards on `.cart-overlay` (`findScrollableAncestor`) so internal cart scrolling stays smooth while boundary/footer swipes never leak into the background page or shift Chrome's URL bar.
+  - Added a `box-shadow: 0 140px 0 0 var(--surface)` bottom safety bleed on `.cart-overlay.open` at `<= 520px` so OS toolbar transition frames never expose underlying page content.
+
 ---
 
 ## 2. Key File Map
@@ -522,14 +530,14 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.32 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.33 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |
 | `menu-web` | 15 files / 74 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
-| Browser verification | Live Mobile (`390×844` cart scroll-lock & bottom coverage), Compact Laptop (`1024×768`) & Desktop (`1440×900` AR/EN 3-zone nav) checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
+| Browser verification | Live Mobile (`390×844` visualViewport cart overlay & wheel boundary guard), Compact Laptop (`1024×768`) & Desktop (`1440×900` AR/EN 3-zone nav) checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

@@ -74,6 +74,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const [customerSubmitted, setCustomerSubmitted] = useState(false);
   const [touchedFields, setTouchedFields] = useState<Partial<Record<CustomerInfoField, boolean>>>({});
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const confirmDialogRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -114,50 +115,127 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     return () => { window.removeEventListener("keydown", onKeyDown); };
   }, [open, onClose, asPage, confirmClearOpen]);
 
-  // Bulletproof iOS/Android/Desktop scroll lock: freezes underlying page at exact scrollY so neither
-  // mobile toolbars nor background content can shift or scroll behind the open Cart Drawer.
+  // Lock background page scroll cleanly without body { position: fixed } (which triggers Android Chrome
+  // 100svh bottom-gap bugs when the URL bar is collapsed), sync overlay height to live visualViewport,
+  // and block wheel/touch scroll-chaining at drawer boundaries.
   useEffect(() => {
     if (asPage || !open || typeof window === "undefined") return;
     const root = document.documentElement;
     const body = document.body;
-    const savedScrollY = window.scrollY;
+    const overlay = overlayRef.current;
     const prevRootOverflow = root.style.overflow;
     const prevRootOverscroll = root.style.overscrollBehavior;
     const prevBodyOverflow = body.style.overflow;
     const prevBodyOverscroll = body.style.overscrollBehavior;
-    const prevBodyPosition = body.style.position;
-    const prevBodyTop = body.style.top;
-    const prevBodyLeft = body.style.left;
-    const prevBodyRight = body.style.right;
-    const prevBodyWidth = body.style.width;
 
     root.style.overflow = "hidden";
     root.style.overscrollBehavior = "none";
     body.style.overflow = "hidden";
     body.style.overscrollBehavior = "none";
-    body.style.position = "fixed";
-    body.style.top = `-${savedScrollY}px`;
-    body.style.left = "0";
-    body.style.right = "0";
-    body.style.width = "100%";
+
+    const syncOverlayViewport = () => {
+      if (!overlay) return;
+      const vv = window.visualViewport;
+      const active = document.activeElement;
+      const isEditing =
+        active instanceof HTMLElement &&
+        (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+      const vvHeight = vv ? vv.height : 0;
+      const height = Math.ceil(
+        isEditing && vvHeight > 0 ? vvHeight : Math.max(window.innerHeight, vvHeight),
+      );
+      const top = Math.max(0, Math.round(vv ? vv.offsetTop : 0));
+      if (height > 0) {
+        overlay.style.top = `${top}px`;
+        overlay.style.height = `${height}px`;
+        overlay.style.bottom = "auto";
+      }
+    };
+
+    syncOverlayViewport();
+    const rafId = window.requestAnimationFrame(syncOverlayViewport);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", syncOverlayViewport);
+    vv?.addEventListener("scroll", syncOverlayViewport);
+    window.addEventListener("resize", syncOverlayViewport);
+    overlay?.addEventListener("focusin", syncOverlayViewport);
+    overlay?.addEventListener("focusout", syncOverlayViewport);
+
+    const findScrollableAncestor = (target: EventTarget | null): HTMLElement | null => {
+      if (!overlay) return null;
+      let node = target instanceof HTMLElement ? target : null;
+      while (node && node !== overlay) {
+        if (
+          node.classList.contains("cart-drawer-scroll") ||
+          node.classList.contains("cart-foot") ||
+          node.tagName === "TEXTAREA"
+        ) {
+          if (node.scrollHeight > node.clientHeight + 1) return node;
+        }
+        node = node.parentElement;
+      }
+      return null;
+    };
+
+    const onWheel = (event: WheelEvent) => {
+      const scroller = findScrollableAncestor(event.target);
+      if (!scroller) {
+        event.preventDefault();
+        return;
+      }
+      const atTop = scroller.scrollTop <= 0;
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+      if ((event.deltaY < 0 && atTop) || (event.deltaY > 0 && atBottom)) {
+        event.preventDefault();
+      }
+    };
+
+    let touchStartY = 0;
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length === 1) {
+        touchStartY = event.touches[0].clientY;
+      }
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const scroller = findScrollableAncestor(event.target);
+      if (!scroller) {
+        event.preventDefault();
+        return;
+      }
+      const currentY = event.touches[0].clientY;
+      const deltaY = touchStartY - currentY;
+      touchStartY = currentY;
+      const atTop = scroller.scrollTop <= 0;
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+      if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+        event.preventDefault();
+      }
+    };
+
+    overlay?.addEventListener("wheel", onWheel, { passive: false });
+    overlay?.addEventListener("touchstart", onTouchStart, { passive: true });
+    overlay?.addEventListener("touchmove", onTouchMove, { passive: false });
 
     return () => {
+      window.cancelAnimationFrame(rafId);
+      vv?.removeEventListener("resize", syncOverlayViewport);
+      vv?.removeEventListener("scroll", syncOverlayViewport);
+      window.removeEventListener("resize", syncOverlayViewport);
+      overlay?.removeEventListener("focusin", syncOverlayViewport);
+      overlay?.removeEventListener("focusout", syncOverlayViewport);
+      overlay?.removeEventListener("wheel", onWheel);
+      overlay?.removeEventListener("touchstart", onTouchStart);
+      overlay?.removeEventListener("touchmove", onTouchMove);
+      if (overlay) {
+        overlay.style.top = "";
+        overlay.style.height = "";
+        overlay.style.bottom = "";
+      }
       root.style.overflow = prevRootOverflow;
       root.style.overscrollBehavior = prevRootOverscroll;
       body.style.overflow = prevBodyOverflow;
       body.style.overscrollBehavior = prevBodyOverscroll;
-      body.style.position = prevBodyPosition;
-      body.style.top = prevBodyTop;
-      body.style.left = prevBodyLeft;
-      body.style.right = prevBodyRight;
-      body.style.width = prevBodyWidth;
-
-      if (savedScrollY > 0 && typeof window.scrollTo === "function") {
-        const prevScrollBehavior = root.style.scrollBehavior;
-        root.style.scrollBehavior = "auto";
-        window.scrollTo(0, savedScrollY);
-        root.style.scrollBehavior = prevScrollBehavior;
-      }
     };
   }, [open, asPage]);
 
@@ -902,6 +980,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
 
   const drawerOverlay = (
     <div
+      ref={overlayRef}
       dir={ar ? "rtl" : "ltr"}
       className={`cart-overlay${open ? " open" : ""}`}
       aria-hidden={!open}
