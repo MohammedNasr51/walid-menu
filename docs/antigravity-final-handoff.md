@@ -492,6 +492,17 @@
   - Updated `QrPage.tsx` with a segmented target toggle (**الصفحة الرئيسية (الواجهة)** default vs **صفحة المنيو المباشر (`/menu`)**) plus an alternate-URL quick-copy box.
   - Updated `BrandingPage.tsx` with a **الرئيسية / المنيو** Live Preview switcher, clearer Landing Hero scope labels, and `Plus Jakarta Sans` & `Fraunces` English font options.
 
+### 1.32 Cart Drawer Full-Height Viewport Fix, Bulletproof Fixed-Body Scroll Lock & 3-Zone Desktop Navbar Alignment (2026-12-24)
+
+- **Cart Drawer Bottom-Gap & Scroll-Lag Fix (`menu-web/src/components/CartDrawer.tsx`, `components/Header.tsx`, `styles.css`):**
+  - Replaced `height: 100dvh; max-height: 100dvh` on `.cart-drawer` (and `max-height: 62dvh` on `.cart-foot`) with `height: 100%; max-height: 100%` (and `max-height: 60%`) inside `.cart-overlay { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }` so mobile browser address-bar height shifts never leave a gap showing the underlying landing/product page below the **"اطلب عبر واتساب"** button.
+  - Added `overscroll-behavior: contain; touch-action: pan-y` on `.cart-drawer`, `.cart-drawer-scroll`, and `.cart-foot`, removed idle `will-change: transform` when the drawer is closed (preventing stale mobile GPU textures), switched slide animation to `translate3d`, and stretched `.cart-drawer` to `width: 100%` at `<= 520px`.
+  - Replaced `body { overflow: hidden }` with a fixed-body scroll lock (`body { position: fixed; top: -savedScrollY }` + `html/body` `overflow: hidden; overscroll-behavior: none`) separated from the `Escape` keydown listener so wheeling/swiping anywhere in the cart cannot scroll the underlying page, restoring exact `window.scrollY` on close while pausing `Header.tsx` scroll updates.
+- **3-Zone Balanced Desktop & Laptop Navbar (`menu-web/src/components/Header.tsx`, `styles.css`):**
+  - Wrapped `.closed-floating` + vertical `.header-end-divider` + `.header-actions` in `.header-end` (`display: contents` below `1200px` so tablet/mobile wrapping rules stay intact).
+  - Upgraded Wide Desktop (`>= 1200px`) `.topbar` to a 3-column symmetric CSS grid (`minmax(0, 1fr) auto minmax(0, 1fr)`) placing the Brand (`48px` logo + single-line cafe title + slogan) at Start, `الرئيسية | المنيو` (`Home | Menu`) dead-center, and the delivery timing pill + divider + Theme/Language controls harmonized at `38–40px` height at End, with `.closed-floating-popover` anchored via `inset-inline-end: 0` so it opens inward without viewport clipping in both RTL and LTR.
+  - Balanced Compact Laptop & Tablet (`721px–1199px`) Row 1 (`flex: 1 1 0` on `.brand-group` and `.header-actions` keeping `.header-nav` centered) with the full-width delivery strip cleanly docked underneath on Row 2.
+
 ---
 
 ## 2. Key File Map
@@ -511,14 +522,14 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.31 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.32 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |
 | `menu-web` | 15 files / 74 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
-| Browser verification | Live Mobile (`390×844`), Tablet (`768×1024`) & Desktop (`1440×900`) visual, scroll-hide & a11y checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
+| Browser verification | Live Mobile (`390×844` cart scroll-lock & bottom coverage), Compact Laptop (`1024×768`) & Desktop (`1440×900` AR/EN 3-zone nav) checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

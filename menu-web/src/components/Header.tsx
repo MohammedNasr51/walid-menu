@@ -146,7 +146,12 @@ export function Header({
       const headerH = Math.ceil(el.offsetHeight || el.getBoundingClientRect().height || 100);
       const y = Math.max(0, window.scrollY);
 
-      if (document.body.style.overflow === "hidden" || el.querySelector(".closed-floating.open")) {
+      // Pause header updates while a modal/cart drawer locks page scroll
+      if (document.body.style.overflow === "hidden" || document.body.style.position === "fixed") {
+        return;
+      }
+
+      if (el.querySelector(".closed-floating.open")) {
         applyShown(y, headerH);
         lastY = y;
         anchorY = y;
@@ -309,28 +314,31 @@ export function Header({
             </nav>
           )}
 
-          {hasStatusPill && <ClosedFloatingBadge closedCopy={closedCopy} openCopy={openCopy} language={language} />}
+          <div className="header-end">
+            {hasStatusPill && <ClosedFloatingBadge closedCopy={closedCopy} openCopy={openCopy} language={language} />}
+            {hasStatusPill && <span className="header-end-divider" aria-hidden="true" />}
 
-          <div className="header-actions">
-            <button
-              type="button"
-              className="icon-button"
-              onClick={onToggleTheme}
-              aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
-              title={theme === "dark" ? text.lightTheme : text.darkTheme}
-            >
-              {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-            </button>
-            <button
-              type="button"
-              className="language-button"
-              onClick={onToggleLanguage}
-              aria-label={ar ? "Switch language to English" : "التبديل إلى اللغة العربية"}
-              title={ar ? "Switch to English" : "التبديل إلى العربية"}
-            >
-              <Globe2 aria-hidden="true" />
-              <span>{ar ? "English" : "العربية"}</span>
-            </button>
+            <div className="header-actions">
+              <button
+                type="button"
+                className="icon-button"
+                onClick={onToggleTheme}
+                aria-label={theme === "dark" ? text.lightTheme : text.darkTheme}
+                title={theme === "dark" ? text.lightTheme : text.darkTheme}
+              >
+                {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+              </button>
+              <button
+                type="button"
+                className="language-button"
+                onClick={onToggleLanguage}
+                aria-label={ar ? "Switch language to English" : "التبديل إلى اللغة العربية"}
+                title={ar ? "Switch to English" : "التبديل إلى العربية"}
+              >
+                <Globe2 aria-hidden="true" />
+                <span>{ar ? "English" : "العربية"}</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>

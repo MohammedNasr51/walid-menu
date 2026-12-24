@@ -110,11 +110,56 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
       if (confirmClearOpen) setConfirmClearOpen(false);
       else onClose();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
-    return () => { document.body.style.overflow = previousOverflow; window.removeEventListener("keydown", onKeyDown); };
+    return () => { window.removeEventListener("keydown", onKeyDown); };
   }, [open, onClose, asPage, confirmClearOpen]);
+
+  // Bulletproof iOS/Android/Desktop scroll lock: freezes underlying page at exact scrollY so neither
+  // mobile toolbars nor background content can shift or scroll behind the open Cart Drawer.
+  useEffect(() => {
+    if (asPage || !open || typeof window === "undefined") return;
+    const root = document.documentElement;
+    const body = document.body;
+    const savedScrollY = window.scrollY;
+    const prevRootOverflow = root.style.overflow;
+    const prevRootOverscroll = root.style.overscrollBehavior;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+
+    root.style.overflow = "hidden";
+    root.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    body.style.position = "fixed";
+    body.style.top = `-${savedScrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+
+    return () => {
+      root.style.overflow = prevRootOverflow;
+      root.style.overscrollBehavior = prevRootOverscroll;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+
+      if (savedScrollY > 0 && typeof window.scrollTo === "function") {
+        const prevScrollBehavior = root.style.scrollBehavior;
+        root.style.scrollBehavior = "auto";
+        window.scrollTo(0, savedScrollY);
+        root.style.scrollBehavior = prevScrollBehavior;
+      }
+    };
+  }, [open, asPage]);
 
   useEffect(() => {
     if (!open || !lines.length) setConfirmClearOpen(false);
