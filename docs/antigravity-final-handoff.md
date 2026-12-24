@@ -511,6 +511,17 @@
   - Replaced fixed-body locking with `html`/`body` `overflow: hidden; overscroll-behavior: none;` plus non-passive `wheel` and `touchmove` boundary guards on `.cart-overlay` (`findScrollableAncestor`) so internal cart scrolling stays smooth while boundary/footer swipes never leak into the background page or shift Chrome's URL bar.
   - Added a `box-shadow: 0 140px 0 0 var(--surface)` bottom safety bleed on `.cart-overlay.open` at `<= 520px` so OS toolbar transition frames never expose underlying page content.
 
+### 1.34 Route-Aware Website & Single-Product Skeletons, Centered Card-Free Empty Cart, Slug-Only URLs & Product Photo Hover Fix (2026-12-24)
+
+- **Route-Aware Website Skeletons & Dedicated Single-Product Skeleton (`menu-web/src/components/MenuSkeleton.tsx`, `ProductSkeleton.tsx`, `MenuSkeleton.test.tsx`, `ProductModal.tsx`, `SmartImage.tsx`, `App.tsx`, `styles.css`):**
+  - Rebuilt `MenuSkeleton.tsx` to match the post-split storefront across every route: 3-zone Desktop / 2-row Tablet & Mobile Header (with neutral delivery-pill placeholder and live `الرئيسية | المنيو` tabs), Landing (`/`, Hero + CTA, split Offers banner with mobile photo-on-top, visual `أقسام المنيو` category grid, 6-card `مختاراتنا لك` grid with unified `عرض` pill shape), Menu (`/menu`, no Hero, sticky category sidebar/strip with `الأقسام` trigger, top Search + `تصفية` Filter command bar, grid/list product cards), and cold-load Product (`/product/:slug`).
+  - Created `ProductSkeleton.tsx` supporting Desktop full product page (`asPage={true}` with 4-column related products grid) and Mobile bottom-sheet modal (`asPage={false}` with drag handle and 3-item related rail), wired into both `App.tsx` `<Suspense>` fallbacks when clicking product cards and `MenuSkeleton.tsx` on cold `/product/:slug` loads; added unit tests in `MenuSkeleton.test.tsx`.
+  - Added in-place HD photo shimmer inside `ProductModal.tsx` (`SmartImage.tsx` `onLoaded` cached-image check) and preserved the `transform .55s cubic-bezier(.16, 1, .3, 1)` hover zoom transition on `.modal-art > img.is-loaded`.
+- **Centered Card-Free Empty Cart State (`menu-web/src/components/CartDrawer.tsx`, `styles.css`):**
+  - Removed the dashed border/card background from `.cart-drawer-empty`, omitted empty `.cart-lines`, and centered the empty state both horizontally and vertically inside `.cart-drawer-scroll` via `.cart-drawer-scroll.is-empty` / `:has(.cart-drawer-empty)` + `margin: auto`.
+- **Slug-Only URLs & Query Parameters (`menu-web/src/utils.ts`, `App.tsx`, `components/LandingPage.tsx`, `app.test.ts`):**
+  - Added `getCategorySlug` and `findCategoryByParam` in `utils.ts` (covered in `app.test.ts`) and updated `LandingPage.tsx` and `App.tsx` so `?cat=` and `?sub=` query parameters always write readable deduplicated slugs (e.g. `/menu?cat=oriental-sweets&sub=kunafa`) rather than raw MongoDB `_id`s, while still resolving any legacy bookmarked ID links and auto-normalizing them to slugs.
+
 ---
 
 ## 2. Key File Map
@@ -522,22 +533,22 @@
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly after Section 1.33 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly before the final `.modal-art > img.is-loaded` 1-line transition fix):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | 15 files / 74 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
+| `menu-web` | 16 files / 79 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
-| Browser verification | Live Mobile (`390×844` visualViewport cart overlay & wheel boundary guard), Compact Laptop (`1024×768`) & Desktop (`1440×900` AR/EN 3-zone nav) checks on `5173` & `5174` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
+| Browser verification | Live Mobile (`390×844`) & Desktop (`1440×900`) empty cart centering & single-product skeleton checks on `5173` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

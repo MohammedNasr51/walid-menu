@@ -1,4 +1,4 @@
-import type { Language, LocalizedText, Product } from "./types";
+import type { Category, Language, LocalizedText, Product } from "./types";
 
 export const DEFAULT_TENANT_SLUG = "waleed-eltantawy";
 
@@ -144,6 +144,39 @@ export function findProductByParam(param: string, products: ReadonlyArray<Produc
   return (
     products.find((p) => getProductSlug(p, products).toLowerCase() === lower) ||
     products.find((p) => p._id === target)
+  );
+}
+
+export function getCategorySlug(
+  category: Pick<Category, "_id" | "name">,
+  allCategories: ReadonlyArray<Pick<Category, "_id" | "name">> = [],
+): string {
+  const base = slugifyProductName(category.name) || "category";
+  if (!allCategories.length) return base;
+
+  let occurrence = 0;
+  for (const candidate of allCategories) {
+    const candidateBase = slugifyProductName(candidate.name) || "category";
+    if (candidateBase === base) {
+      occurrence += 1;
+      if (candidate._id === category._id) {
+        return occurrence === 1 ? base : `${base}-${occurrence}`;
+      }
+    }
+  }
+  return base;
+}
+
+export function findCategoryByParam(
+  param: string,
+  categories: ReadonlyArray<Category>,
+): Category | undefined {
+  const target = param.trim();
+  if (!target) return undefined;
+  const lower = target.toLowerCase();
+  return (
+    categories.find((c) => getCategorySlug(c, categories).toLowerCase() === lower) ||
+    categories.find((c) => c._id === target)
   );
 }
 

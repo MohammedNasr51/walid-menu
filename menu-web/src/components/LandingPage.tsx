@@ -11,6 +11,7 @@ import { ProductCard } from "./ProductCard";
 import { ScrollReveal } from "./ScrollReveal";
 import { SmartImage } from "./SmartImage";
 import type { Language, MenuData, Offer, Product, Translate } from "../types";
+import { getCategorySlug } from "../utils";
 
 const FeedbackSection = lazy(() => import("./FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
 const OffersBanner = lazy(() => import("./OffersBanner").then((m) => ({ default: m.OffersBanner })));
@@ -139,7 +140,7 @@ export function LandingPage({
           </div>
           <div className="landing-category-grid">
             {categoryGroups.map((group) => {
-              const catHref = `${menuHref}?cat=${encodeURIComponent(group.category._id)}`;
+              const catHref = `${menuHref}?cat=${encodeURIComponent(getCategorySlug(group.category, data.categories))}`;
               return (
                 <a
                   key={group.category._id}

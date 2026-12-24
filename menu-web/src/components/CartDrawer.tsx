@@ -1017,9 +1017,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
             <button type="button" className="cart-close-btn" onClick={onClose} aria-label={ar ? "إغلاق" : "Close"}><X aria-hidden="true" /></button>
           </div>
         </div>
-        <div className="cart-drawer-scroll">
+        <div className={`cart-drawer-scroll${!lines.length && !warningsBlock ? " is-empty" : ""}`}>
           {warningsBlock}
-          {!lines.length && (
+          {!lines.length ? (
             <div className="cart-empty cart-drawer-empty">
               <span className="cart-drawer-empty-icon" aria-hidden="true"><ShoppingBag /></span>
               <h3>{ar ? "السلة فارغة حاليًا" : "Your cart is currently empty"}</h3>
@@ -1029,8 +1029,9 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                 <span>{ar ? "تصفح المنيو" : "Browse menu"}</span>
               </button>
             </div>
+          ) : (
+            linesBlock
           )}
-          {linesBlock}
         </div>
         {summaryBlock}
       </aside>

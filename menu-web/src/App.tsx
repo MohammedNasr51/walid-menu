@@ -22,6 +22,7 @@ import { Header } from "./components/Header";
 import { LandingPage } from "./components/LandingPage";
 import { MenuSkeleton } from "./components/MenuSkeleton";
 import { ProductCard } from "./components/ProductCard";
+import { ProductSkeleton } from "./components/ProductSkeleton";
 import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
@@ -31,8 +32,10 @@ import {
   buildLandingPath,
   buildMenuPath,
   buildProductPath,
+  findCategoryByParam,
   findProductByParam,
   formatMoney,
+  getCategorySlug,
   getProductSlug,
   getTenantSlug,
   localize,
@@ -219,6 +222,8 @@ export function App() {
   tenantPrefixRef.current = route.tenantPrefix;
   const productsRef = useRef<Product[]>([]);
   productsRef.current = menuQuery.data?.products ?? [];
+  const categoriesRef = useRef<MenuData["categories"]>([]);
+  categoriesRef.current = menuQuery.data?.categories ?? [];
   const languageRef = useRef<Language>(language);
   languageRef.current = language;
   const routeViewRef = useRef(route.view);
@@ -444,8 +449,15 @@ export function App() {
     const prefix = tenantPrefixRef.current;
     const basePath = buildMenuPath(prefix);
     const params = new URLSearchParams();
-    if (categoryId && categoryId !== ALL_CATEGORY_ID) params.set("cat", categoryId);
-    if (subcategoryId) params.set("sub", subcategoryId);
+    const allCats = categoriesRef.current;
+    if (categoryId && categoryId !== ALL_CATEGORY_ID) {
+      const matchedCat = findCategoryByParam(categoryId, allCats);
+      if (matchedCat) params.set("cat", getCategorySlug(matchedCat, allCats));
+    }
+    if (subcategoryId) {
+      const matchedSub = findCategoryByParam(subcategoryId, allCats);
+      if (matchedSub) params.set("sub", getCategorySlug(matchedSub, allCats));
+    }
     const nextPath = params.toString() ? `${basePath}?${params.toString()}` : basePath;
     pushRoute({ view: "menu", tenantPrefix: prefix }, nextPath);
     if (typeof window !== "undefined") {
@@ -635,8 +647,15 @@ export function App() {
     });
   }, [menuQuery.data]);
 
+  const resolvedCategoryId = useMemo(() => {
+    if (!selectedCategoryId) return "";
+    if (selectedCategoryId === ALL_CATEGORY_ID) return ALL_CATEGORY_ID;
+    const cats = menuQuery.data?.categories ?? [];
+    if (!cats.length) return selectedCategoryId;
+    return findCategoryByParam(selectedCategoryId, cats)?._id || "";
+  }, [selectedCategoryId, menuQuery.data]);
   const activeCategoryId =
-    selectedCategoryId ||
+    resolvedCategoryId ||
     (categoryGroups.length > 1
       ? ALL_CATEGORY_ID
       : categoryGroups[0]?.category._id || menuQuery.data?.categories[0]?._id || "");
@@ -646,9 +665,12 @@ export function App() {
   );
   const effectiveSubcategoryId = useMemo(() => {
     if (!selectedSubcategoryId || !activeGroup) return "";
-    return activeGroup.subcategories.some((s) => s.category._id === selectedSubcategoryId)
-      ? selectedSubcategoryId
-      : "";
+    return (
+      findCategoryByParam(
+        selectedSubcategoryId,
+        activeGroup.subcategories.map((s) => s.category),
+      )?._id || ""
+    );
   }, [selectedSubcategoryId, activeGroup]);
   const allowedCategoryIds = useMemo(() => {
     if (activeCategoryId === ALL_CATEGORY_ID) return undefined;
@@ -674,15 +696,18 @@ export function App() {
     });
   }, [menuQuery.data, language, selectedCategory, selectedProduct, route.view]);
 
-  // Reflect menu category, search & filters in URL query params (clean URL when defaults)
+  // Reflect menu category, search & filters in URL query params using readable slugs (never raw IDs)
   useEffect(() => {
     if (route.view !== "menu" || !menuQuery.data) return;
     const params = new URLSearchParams();
-    if (selectedCategoryId && selectedCategoryId !== ALL_CATEGORY_ID) {
-      params.set("cat", selectedCategoryId);
+    const allCats = menuQuery.data.categories;
+    if (resolvedCategoryId && resolvedCategoryId !== ALL_CATEGORY_ID) {
+      const cat = categoriesById.get(resolvedCategoryId);
+      if (cat) params.set("cat", getCategorySlug(cat, allCats));
     }
     if (effectiveSubcategoryId) {
-      params.set("sub", effectiveSubcategoryId);
+      const sub = categoriesById.get(effectiveSubcategoryId);
+      if (sub) params.set("sub", getCategorySlug(sub, allCats));
     }
     if (deferredSearch.trim()) {
       params.set("q", deferredSearch.trim());
@@ -709,7 +734,8 @@ export function App() {
     route.view,
     route.tenantPrefix,
     menuQuery.data,
-    selectedCategoryId,
+    categoriesById,
+    resolvedCategoryId,
     effectiveSubcategoryId,
     deferredSearch,
     availableOnly,
@@ -882,6 +908,7 @@ export function App() {
         onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
         onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
         onChangeViewMode={setViewMode}
+        onGoLanding={navigateToLanding}
         onGoMenu={navigateToMenu}
         onOpenCart={openCart}
       />
@@ -1022,7 +1049,16 @@ export function App() {
       />
       <main id="menu-main" className={`shell${showDesktopProductPage ? " menu-subpage-shell" : ""}`} tabIndex={-1}>
         {showDesktopProductPage && selectedProduct ? (
-          <Suspense fallback={<div className="subpage-loading-box skeleton" aria-hidden="true" />}>
+          <Suspense
+            fallback={
+              <ProductSkeleton
+                asPage
+                language={language}
+                showImage={data.branding.showProductImages}
+                onClose={goBack}
+              />
+            }
+          >
             <ProductModal
               key={selectedProduct._id}
               asPage
@@ -1368,7 +1404,16 @@ export function App() {
         onClose={() => setFilterModalOpen(false)}
       />
       {showMobileProductModal && selectedProduct && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <ProductSkeleton
+              asPage={false}
+              language={language}
+              showImage={data.branding.showProductImages}
+              onClose={goBack}
+            />
+          }
+        >
           <ProductModal
             key={selectedProduct._id}
             product={selectedProduct}

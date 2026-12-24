@@ -6,7 +6,9 @@ import {
   buildMenuPath,
   buildProductPath,
   DEFAULT_TENANT_SLUG,
+  findCategoryByParam,
   findProductByParam,
+  getCategorySlug,
   getProductSlug,
   getTenantSlug,
   parseMenuRoute,
@@ -82,6 +84,18 @@ describe("public menu", () => {
     expect(buildMenuPath("/other-shop")).toBe("/other-shop/menu");
     expect(buildCartPath("")).toBe("/cart");
     expect(buildProductPath("mango-kunafa", "/other-shop")).toBe("/other-shop/product/mango-kunafa");
+  });
+
+  it("generates readable deduplicated category slugs and resolves categories by slug or legacy id", () => {
+    const c1 = { _id: "65f000000000000000000001", name: { ar: "حلويات شرقية", en: "Oriental Sweets" }, description: { ar: "", en: "" } };
+    const c2 = { _id: "65f000000000000000000002", name: { ar: "حلويات شرقية", en: "Oriental Sweets" }, description: { ar: "", en: "" } };
+    const c3 = { _id: "65f000000000000000000003", name: { ar: "التورت والكيك", en: "" }, description: { ar: "", en: "" } };
+    const cats = [c1, c2, c3];
+    expect(getCategorySlug(c1, cats)).toBe("oriental-sweets");
+    expect(getCategorySlug(c2, cats)).toBe("oriental-sweets-2");
+    expect(getCategorySlug(c3, cats)).toBe("التورت-والكيك");
+    expect(findCategoryByParam("oriental-sweets-2", cats)?._id).toBe(c2._id);
+    expect(findCategoryByParam(c1._id, cats)?._id).toBe(c1._id);
   });
 
   it("recommends available products prioritizing same category then cross-category bestsellers", () => {

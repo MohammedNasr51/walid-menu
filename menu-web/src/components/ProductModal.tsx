@@ -87,7 +87,12 @@ export function ProductModal({
   const [note, setNote] = useState("");
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  const [photoLoaded, setPhotoLoaded] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
+  useEffect(() => {
+    setImageFailed(false);
+    setPhotoLoaded(false);
+  }, [product._id, product.image]);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -461,6 +466,7 @@ export function ProductModal({
         <div className={`modal-art${hasPhoto ? " has-photo" : ""}`}>
           {hasPhoto && product.image ? (
             <>
+              {!photoLoaded && <span className="skeleton modal-art-skeleton" aria-hidden="true" />}
               <SmartImage
                 src={product.image}
                 alt={productTitle}
@@ -468,6 +474,8 @@ export function ProductModal({
                 height={480}
                 decoding="async"
                 fetchPriority="high"
+                className={photoLoaded ? "is-loaded" : "is-loading"}
+                onLoaded={() => setPhotoLoaded(true)}
                 onClick={() => setLightboxOpen(true)}
                 onError={() => setImageFailed(true)}
                 fallback={<Sparkles aria-hidden="true" />}
