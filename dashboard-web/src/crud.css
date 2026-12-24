@@ -3214,6 +3214,125 @@ html[data-theme="dark"] .login-password-toggle:hover {
   background: #1a3735 !important;
   color: #eac28f !important;
 }
+
+/* QR page Home vs Direct Menu target switcher */
+.qr-target-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 5px;
+  border-radius: 15px;
+  background: #fff;
+  border: 1px solid #e2eae7;
+}
+.qr-target-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #546a66;
+  font-size: 13px;
+  font-weight: 800;
+  transition: background-color .16s ease, color .16s ease;
+}
+.qr-target-btn svg { width: 16px; height: 16px; }
+.qr-target-btn:hover { background: #f2f7f5; color: #18302f; }
+.qr-target-btn.active { background: #186462; color: #fff; }
+.qr-alt-link {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px dashed #d7e2df;
+  display: grid;
+  gap: 8px;
+}
+.qr-alt-link small {
+  color: #637571;
+  font-size: 12px;
+  font-weight: 700;
+}
+.qr-alt-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.qr-alt-row code {
+  flex: 1;
+  min-width: 180px;
+  margin: 0 !important;
+  padding: 9px 12px !important;
+  font-size: 12px;
+}
+html[data-theme="dark"] .qr-target-bar {
+  background: #112423;
+  border-color: #21403e;
+}
+html[data-theme="dark"] .qr-target-btn { color: #9ab5b0; }
+html[data-theme="dark"] .qr-target-btn:hover { background: #183230; color: #eef6f4; }
+html[data-theme="dark"] .qr-target-btn.active { background: #cd914d; color: #102423; }
+html[data-theme="dark"] .qr-alt-link { border-top-color: #254845; }
+html[data-theme="dark"] .qr-alt-link small { color: #9bb5b0; }
+
+/* Branding preview Landing / Menu switcher */
+.preview-switches-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.identity-nav-preview-pill {
+  margin-inline-start: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.identity-hero-preview-cta {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #0f2c2b;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.identity-menu-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.identity-menu-preview-search {
+  flex: 1;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid #d9e3e0;
+  background: #fff;
+  color: #7c8d89;
+  font-size: 11px;
+  text-align: start;
+}
+.identity-menu-preview-filter {
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid #186462;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.identity-preview.preview-dark .identity-menu-preview-search,
+.identity-preview.preview-dark .identity-menu-preview-filter {
+  background: #152826;
+  border-color: #2c4a47;
+  color: #b4c8c4;
+}
 .theme-toggle-btn svg {
   width: 18px;
   height: 18px;

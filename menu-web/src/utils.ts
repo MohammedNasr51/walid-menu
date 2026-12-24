@@ -2,9 +2,10 @@ import type { Language, LocalizedText, Product } from "./types";
 
 export const DEFAULT_TENANT_SLUG = "waleed-eltantawy";
 
-const RESERVED_ROUTE_SEGMENTS = new Set(["product", "cart"]);
+const RESERVED_ROUTE_SEGMENTS = new Set(["menu", "product", "cart"]);
 
 export type MenuRoute =
+  | { view: "landing"; tenantPrefix: string }
   | { view: "menu"; tenantPrefix: string }
   | { view: "cart"; tenantPrefix: string }
   | { view: "product"; productParam: string; tenantPrefix: string };
@@ -41,6 +42,9 @@ export function parseMenuRoute(pathname?: string, search?: string): MenuRoute {
   }
 
   const sub = rest[0]?.toLowerCase() || "";
+  if (sub === "menu") {
+    return { view: "menu", tenantPrefix };
+  }
   if (sub === "cart") {
     return { view: "cart", tenantPrefix };
   }
@@ -48,16 +52,37 @@ export function parseMenuRoute(pathname?: string, search?: string): MenuRoute {
     return { view: "product", productParam: safeDecode(rest[1]), tenantPrefix };
   }
 
-  const legacyProduct = new URLSearchParams(rawSearch).get("product")?.trim();
+  const params = new URLSearchParams(rawSearch);
+  const legacyProduct = params.get("product")?.trim();
   if (legacyProduct) {
     return { view: "product", productParam: legacyProduct, tenantPrefix };
   }
 
-  return { view: "menu", tenantPrefix };
+  const hasLegacyMenuFilter = [
+    "cat",
+    "sub",
+    "q",
+    "sort",
+    "avail",
+    "sale",
+    "feat",
+    "fav",
+    "badge",
+    "unit",
+  ].some((key) => params.has(key));
+  if (hasLegacyMenuFilter) {
+    return { view: "menu", tenantPrefix };
+  }
+
+  return { view: "landing", tenantPrefix };
+}
+
+export function buildLandingPath(tenantPrefix = ""): string {
+  return tenantPrefix || "/";
 }
 
 export function buildMenuPath(tenantPrefix = ""): string {
-  return tenantPrefix || "/";
+  return `${tenantPrefix}/menu`;
 }
 
 export function buildCartPath(tenantPrefix = ""): string {

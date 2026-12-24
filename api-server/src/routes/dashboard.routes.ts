@@ -527,10 +527,17 @@ dashboardRouter.post("/publication/publish", requirePermission("overview", "edit
   response.json(publication);
 }));
 
-dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (_request, response) => {
+dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (request, response) => {
+  const target = request.query.target === "menu" ? "menu" : "home";
+  const homeUrl = env.publicMenuUrl.replace(/\/+$/, "");
+  const menuUrl = homeUrl.endsWith("/menu") ? homeUrl : `${homeUrl}/menu`;
+  const url = target === "menu" ? menuUrl : homeUrl;
   response.json({
-    url: env.publicMenuUrl,
-    svg: await QRCode.toString(env.publicMenuUrl, { type: "svg", color: { dark: "#103f3e", light: "#ffffff" } }),
-    png: await QRCode.toDataURL(env.publicMenuUrl, { width: 640 }),
+    url,
+    homeUrl,
+    menuUrl,
+    target,
+    svg: await QRCode.toString(url, { type: "svg", color: { dark: "#103f3e", light: "#ffffff" } }),
+    png: await QRCode.toDataURL(url, { width: 640 }),
   });
 }));

@@ -80,39 +80,22 @@ describe("Product image toggle & closed floating sign", () => {
     expect(html).toContain("التوصيل متوقف حاليًا");
   });
 
-  it("renders favorite heart button and quick-add / inline stepper for simple available items", () => {
+  it("renders favorite heart button and a unified View (عرض) action pill across all products", () => {
     const simpleProduct: Product = { ...sampleProduct, available: true };
-    const htmlAdd = renderToStaticMarkup(
+    const htmlSimple = renderToStaticMarkup(
       <ProductCard
         product={simpleProduct}
         language="ar"
         t={(v) => v?.ar || ""}
         isFavorite
         onToggleFavorite={() => {}}
-        cartQuantity={0}
-        onQuickAdd={() => {}}
-        onQuickChangeQty={() => {}}
         onOpen={() => {}}
       />,
     );
-    expect(htmlAdd).toContain("product-fav-btn active");
-    expect(htmlAdd).toContain("card-quick-add");
+    expect(htmlSimple).toContain("product-fav-btn active");
+    expect(htmlSimple).toContain("card-view-pill");
+    expect(htmlSimple).toContain("عرض");
 
-    const htmlStepper = renderToStaticMarkup(
-      <ProductCard
-        product={simpleProduct}
-        language="ar"
-        t={(v) => v?.ar || ""}
-        cartQuantity={2}
-        onQuickAdd={() => {}}
-        onQuickChangeQty={() => {}}
-        onOpen={() => {}}
-      />,
-    );
-    expect(htmlStepper).toContain("card-qty-stepper");
-    expect(htmlStepper).toContain(">2<");
-
-    // Products with required variants show a clear "اختر / Select" pill instead of a cryptic arrow
     const sizedProduct: Product = {
       ...sampleProduct,
       available: true,
@@ -125,18 +108,27 @@ describe("Product image toggle & closed floating sign", () => {
         },
       ],
     };
-    const htmlChoose = renderToStaticMarkup(
+    const htmlSized = renderToStaticMarkup(
       <ProductCard
         product={sizedProduct}
         language="ar"
         t={(v) => v?.ar || ""}
-        onQuickAdd={() => {}}
         onOpen={() => {}}
       />,
     );
-    expect(htmlChoose).toContain("card-choose-pill");
-    expect(htmlChoose).toContain("اختر الحجم");
-    expect(htmlChoose).toContain("يبدأ من");
-    expect(htmlChoose).not.toContain("card-quick-add");
+    expect(htmlSized).toContain("card-view-pill");
+    expect(htmlSized).toContain("عرض");
+    expect(htmlSized).toContain("يبدأ من");
+
+    const htmlUnavailable = renderToStaticMarkup(
+      <ProductCard
+        product={sampleProduct}
+        language="en"
+        t={(v) => v?.en || ""}
+        onOpen={() => {}}
+      />,
+    );
+    expect(htmlUnavailable).toContain("card-view-pill is-unavailable");
+    expect(htmlUnavailable).toContain("View");
   });
 });

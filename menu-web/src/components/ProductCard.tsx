@@ -6,8 +6,6 @@ import {
   LuEye as Eye,
   LuFlame as Flame,
   LuHeart as Heart,
-  LuMinus as Minus,
-  LuPlus as Plus,
   LuSparkles as Sparkles,
 } from "react-icons/lu";
 import { getCopy } from "../copy";
@@ -76,9 +74,6 @@ export const ProductCard = memo(function ProductCard({
   showSmartBadges = true,
   isFavorite = false,
   onToggleFavorite,
-  cartQuantity = 0,
-  onQuickAdd,
-  onQuickChangeQty,
   index = 0,
   onOpen,
 }: Props) {
@@ -87,26 +82,13 @@ export const ProductCard = memo(function ProductCard({
   const cardRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(() => !shouldAnimateOnScroll());
   const ar = language === "ar";
-  const unit = product.salesUnit === "kg" ? "kg" : "piece";
-  const step = unit === "kg" ? 0.5 : 1;
-  const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
   const requiredGroups = [
     ...(product.variantGroups || []).filter((g) => g.required),
     ...(product.extraGroups || []).filter((g) => g.required),
   ];
   const hasRequiredOptions = requiredGroups.length > 0;
   const hasPriceVariants = requiredGroups.some((g) => g.choices.some((c) => (c.priceDelta || 0) > 0));
-  const chooseLabel = (() => {
-    if (requiredGroups.length === 1) {
-      const groupTitle = t(requiredGroups[0].name).trim();
-      if (groupTitle && groupTitle.length <= 12) {
-        return ar ? `اختر ${groupTitle}` : `Choose ${groupTitle.toLowerCase()}`;
-      }
-    }
-    return ar ? "اختر الخيارات" : "Choose options";
-  })();
-  const ChooseArrow = ar ? ChevronLeft : ChevronRight;
-  const canQuickAdd = Boolean(product.available && !hasRequiredOptions && onQuickAdd);
+  const ViewArrow = ar ? ChevronLeft : ChevronRight;
 
   useEffect(() => {
     if (inView || !shouldAnimateOnScroll()) return;
@@ -229,48 +211,10 @@ export const ProductCard = memo(function ProductCard({
             </span>
             {product.oldPrice && <del>{formatMoney(product.oldPrice, language)}</del>}
           </div>
-          {canQuickAdd && cartQuantity > 0 && onQuickChangeQty ? (
-            <div className="card-qty-stepper" onPointerDown={(event) => event.stopPropagation()} onMouseDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()}>
-              <button
-                type="button"
-                aria-label={ar ? "تقليل الكمية" : "Decrease quantity"}
-                onClick={() => {
-                  const next = round2(cartQuantity - step);
-                  onQuickChangeQty(next > 0 ? next : 0, product);
-                }}
-              >
-                <Minus aria-hidden="true" />
-              </button>
-              <span aria-live="polite">{cartQuantity}</span>
-              <button
-                type="button"
-                aria-label={ar ? "زيادة الكمية" : "Increase quantity"}
-                onClick={() => onQuickChangeQty(Math.min(1000, round2(cartQuantity + step)), product)}
-              >
-                <Plus aria-hidden="true" />
-              </button>
-            </div>
-          ) : canQuickAdd ? (
-            <button
-              type="button"
-              className="card-quick-add"
-              aria-label={ar ? `إضافة ${t(product.name)} إلى السلة` : `Add ${t(product.name)} to cart`}
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                onQuickAdd?.(product);
-              }}
-            >
-              <Plus aria-hidden="true" />
-              <span>{ar ? "أضف" : "Add"}</span>
-            </button>
-          ) : product.available ? (
-            <span className="card-choose-pill" aria-hidden="true">
-              <span>{chooseLabel}</span>
-              <ChooseArrow aria-hidden="true" />
-            </span>
-          ) : null}
+          <span className={`card-view-pill${!product.available ? " is-unavailable" : ""}`} aria-hidden="true">
+            <span>{ar ? "عرض" : "View"}</span>
+            <ViewArrow aria-hidden="true" />
+          </span>
         </div>
       </div>
     </article>

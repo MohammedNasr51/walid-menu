@@ -197,10 +197,10 @@ export function applyDynamicSeo(params: {
   language: Language;
   selectedCategory?: Category;
   selectedProduct?: Product | null;
-  routeView?: "menu" | "product" | "cart";
+  routeView?: "landing" | "menu" | "product" | "cart";
 }) {
   if (typeof document === "undefined" || typeof window === "undefined") return;
-  const { data, language, selectedCategory, selectedProduct, routeView = "menu" } = params;
+  const { data, language, selectedCategory, selectedProduct, routeView = "landing" } = params;
   const t = (v?: { ar: string; en: string }) => localize(v, language);
 
   const origin = window.location.origin;
@@ -213,9 +213,13 @@ export function applyDynamicSeo(params: {
       : `${businessName} digital menu — fresh pastries, sweets, bakery treats & cafe drinks. Order directly via WhatsApp.`;
 
   let title =
-    language === "ar"
-      ? `${businessName} | المنيو الرقمية`
-      : `${businessName} | Digital Menu`;
+    routeView === "landing"
+      ? (language === "ar"
+        ? `${businessName} | حلويات ومخبوزات وكافيه`
+        : `${businessName} | Patisserie, Bakery & Cafe`)
+      : (language === "ar"
+        ? `المنيو | ${businessName}`
+        : `Menu | ${businessName}`);
   let description = defaultDesc;
   let image = toAbsoluteUrl(data.branding.logo || "/products/seasonal-offers.jpg", origin);
   let canonicalUrl = `${origin}${pathname}`;

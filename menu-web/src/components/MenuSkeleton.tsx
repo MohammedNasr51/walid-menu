@@ -15,7 +15,7 @@ type Props = {
   theme?: Theme;
   language?: Language;
   viewMode?: "grid" | "list";
-  routeView?: "menu" | "product" | "cart";
+  routeView?: "landing" | "menu" | "product" | "cart";
   cartCount?: number;
   onToggleTheme?: () => void;
   onToggleLanguage?: () => void;

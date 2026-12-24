@@ -1364,10 +1364,17 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
 
   // QR
   if (pathname === "/dashboard/qr" && method === "GET") {
+    const target = params.get("target") === "menu" ? "menu" : "home";
+    const homeUrl = (import.meta.env.VITE_PUBLIC_MENU_URL || "https://walid-menu.vercel.app/waleed-eltantawy").replace(/\/+$/, "");
+    const menuUrl = homeUrl.endsWith("/menu") ? homeUrl : `${homeUrl}/menu`;
+    const url = target === "menu" ? menuUrl : homeUrl;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#fff"/><rect x="10" y="10" width="32" height="32" fill="none" stroke="#103f3e" stroke-width="6"/><rect x="20" y="20" width="12" height="12" fill="#103f3e"/><rect x="78" y="10" width="32" height="32" fill="none" stroke="#103f3e" stroke-width="6"/><rect x="88" y="20" width="12" height="12" fill="#103f3e"/><rect x="10" y="78" width="32" height="32" fill="none" stroke="#103f3e" stroke-width="6"/><rect x="20" y="88" width="12" height="12" fill="#103f3e"/><path d="M52 14h16v16H52zm0 28h16v16H52zm-38 14h24v12H14zm64 0h32v14H78zM52 72h16v38H52zm28 16h24v22H80z" fill="#103f3e"/></svg>`;
     const encoded = typeof btoa === "function" ? btoa(svg) : "";
     return {
-      url: import.meta.env.VITE_PUBLIC_MENU_URL || "https://walid-menu.vercel.app/waleed-eltantawy",
+      url,
+      homeUrl,
+      menuUrl,
+      target,
       svg,
       png: encoded ? `data:image/svg+xml;base64,${encoded}` : "/logo.png",
     } as T;

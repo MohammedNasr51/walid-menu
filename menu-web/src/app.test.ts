@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Product } from "./types";
 import {
   buildCartPath,
+  buildLandingPath,
   buildMenuPath,
   buildProductPath,
   DEFAULT_TENANT_SLUG,
@@ -11,6 +12,7 @@ import {
   parseMenuRoute,
   slugifyProductName,
 } from "./utils";
+import { getRecommendedProducts } from "./recommendations";
 
 const sampleProduct = (overrides: Partial<Product> = {}): Product => ({
   _id: "6a56dcf0bedb1109ecb022d6",
@@ -46,12 +48,17 @@ describe("public menu", () => {
     expect(findProductByParam("id-1", list)?._id).toBe("id-1");
   });
 
-  it("parses menu, product, and cart routes without treating reserved segments as tenant slugs", () => {
+  it("parses landing, menu, product, and cart routes without treating reserved segments as tenant slugs", () => {
+    expect(getTenantSlug("/menu")).toBe(DEFAULT_TENANT_SLUG);
     expect(getTenantSlug("/cart")).toBe(DEFAULT_TENANT_SLUG);
     expect(getTenantSlug("/product/mango-kunafa")).toBe(DEFAULT_TENANT_SLUG);
+    expect(getTenantSlug("/other-shop/menu")).toBe("other-shop");
     expect(getTenantSlug("/other-shop/cart")).toBe("other-shop");
 
-    expect(parseMenuRoute("/", "")).toEqual({ view: "menu", tenantPrefix: "" });
+    expect(parseMenuRoute("/", "")).toEqual({ view: "landing", tenantPrefix: "" });
+    expect(parseMenuRoute("/menu", "")).toEqual({ view: "menu", tenantPrefix: "" });
+    expect(parseMenuRoute("/other-shop/menu", "")).toEqual({ view: "menu", tenantPrefix: "/other-shop" });
+    expect(parseMenuRoute("/", "?cat=cat-1")).toEqual({ view: "menu", tenantPrefix: "" });
     expect(parseMenuRoute("/cart", "")).toEqual({ view: "cart", tenantPrefix: "" });
     expect(parseMenuRoute("/product/mango-kunafa", "")).toEqual({
       view: "product",
@@ -69,8 +76,24 @@ describe("public menu", () => {
       tenantPrefix: "",
     });
 
-    expect(buildMenuPath("")).toBe("/");
+    expect(buildLandingPath("")).toBe("/");
+    expect(buildLandingPath("/other-shop")).toBe("/other-shop");
+    expect(buildMenuPath("")).toBe("/menu");
+    expect(buildMenuPath("/other-shop")).toBe("/other-shop/menu");
     expect(buildCartPath("")).toBe("/cart");
     expect(buildProductPath("mango-kunafa", "/other-shop")).toBe("/other-shop/product/mango-kunafa");
+  });
+
+  it("recommends available products prioritizing same category then cross-category bestsellers", () => {
+    const categories = [
+      { _id: "cat-1", name: { ar: "شرقي", en: "Oriental" }, description: { ar: "", en: "" } },
+      { _id: "cat-2", name: { ar: "مشروبات", en: "Drinks" }, description: { ar: "", en: "" } },
+    ];
+    const current = sampleProduct({ _id: "p0", categoryId: "cat-1" });
+    const sameCatFeatured = sampleProduct({ _id: "p1", categoryId: "cat-1", featured: true });
+    const sameCatUnavailable = sampleProduct({ _id: "p2", categoryId: "cat-1", available: false, featured: true });
+    const otherCatBest = sampleProduct({ _id: "p3", categoryId: "cat-2", featured: true });
+    const recs = getRecommendedProducts(current, [current, sameCatUnavailable, otherCatBest, sameCatFeatured], categories, 4);
+    expect(recs.map((p) => p._id)).toEqual(["p1", "p3"]);
   });
 });

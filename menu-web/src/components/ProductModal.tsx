@@ -18,9 +18,10 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import { getCopy } from "../copy";
-import type { Language, LocalizedText, Product, Translate } from "../types";
+import type { Category, Language, LocalizedText, Product, Translate } from "../types";
 import { getChoiceQuantity, MAX_EXTRA_QUANTITY, type CartChoice, type CartLine } from "../cart";
 import { buildProductPath, formatMoney, getProductSlug, parseMenuRoute } from "../utils";
+import { ProductCard } from "./ProductCard";
 import { QuantityStepper } from "./QuantityStepper";
 import { SmartImage } from "./SmartImage";
 import { useFocusTrap } from "../hooks/useFocusTrap";
@@ -35,6 +36,15 @@ type Props = {
   orderingWhatsapp?: string;
   isFavorite?: boolean;
   onToggleFavorite?: () => void;
+  recommendedProducts?: Product[];
+  categoriesById?: Map<string, Category>;
+  showSmartBadges?: boolean;
+  favoriteSet?: Set<string>;
+  onToggleFavoriteId?: (productId: string) => void;
+  cartQtyByProduct?: Map<string, number>;
+  onQuickAddProduct?: (product: Product) => void;
+  onQuickChangeProductQty?: (nextQty: number, product: Product) => void;
+  onSelectProduct?: (product: Product) => void;
   language: Language;
   t: Translate;
   onClose: () => void;
@@ -50,6 +60,15 @@ export function ProductModal({
   orderingWhatsapp,
   isFavorite = false,
   onToggleFavorite,
+  recommendedProducts = [],
+  categoriesById,
+  showSmartBadges = true,
+  favoriteSet,
+  onToggleFavoriteId,
+  cartQtyByProduct,
+  onQuickAddProduct,
+  onQuickChangeProductQty,
+  onSelectProduct,
   language,
   t,
   onClose,
@@ -755,6 +774,41 @@ export function ProductModal({
             </a>
           </div>
         )}
+        {!asPage && recommendedProducts.length > 0 && onSelectProduct && (
+          <section className="modal-related-section" aria-labelledby="modal-related-title">
+            <div className="modal-related-head">
+              <h3 id="modal-related-title">{ar ? "قد يعجبك أيضًا" : "You may also like"}</h3>
+            </div>
+            <div className="modal-related-rail">
+              {recommendedProducts.map((item) => (
+                <button
+                  key={item._id}
+                  type="button"
+                  className="modal-related-card"
+                  onClick={() => onSelectProduct(item)}
+                >
+                  {showImage && (
+                    <span className="modal-related-thumb" aria-hidden="true">
+                      <SmartImage
+                        src={item.image}
+                        alt=""
+                        width={112}
+                        height={84}
+                        loading="lazy"
+                        decoding="async"
+                        fallback={<Sparkles aria-hidden="true" />}
+                      />
+                    </span>
+                  )}
+                  <span className="modal-related-info">
+                    <strong>{t(item.name)}</strong>
+                    <small>{formatMoney(item.basePrice, language)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <div className="product-action-bar">
           <div className="modal-total">
             <span>{ar ? "الإجمالي" : "Total"}</span>
@@ -828,6 +882,34 @@ export function ProductModal({
         <article className={`product-page-card${!showImage ? " modal-no-image" : ""}`}>
           {productCardInner}
         </article>
+        {recommendedProducts.length > 0 && onSelectProduct && (
+          <section className="related-products" aria-labelledby="related-products-title">
+            <div className="related-products-head">
+              <span>{ar ? "اختيارات قريبة من ذوقك" : "Picked to match your taste"}</span>
+              <h2 id="related-products-title">{ar ? "منتجات قد تعجبك" : "Products you may like"}</h2>
+            </div>
+            <div className="product-grid related-products-grid">
+              {recommendedProducts.map((item, idx) => (
+                <ProductCard
+                  key={item._id}
+                  product={item}
+                  index={idx}
+                  language={language}
+                  t={t}
+                  categoryName={categoriesById?.get(item.categoryId)?.name}
+                  showImage={showImage}
+                  showSmartBadges={showSmartBadges}
+                  isFavorite={favoriteSet?.has(item._id) ?? false}
+                  onToggleFavorite={onToggleFavoriteId}
+                  cartQuantity={cartQtyByProduct?.get(item._id) ?? 0}
+                  onQuickAdd={onQuickAddProduct}
+                  onQuickChangeQty={onQuickChangeProductQty}
+                  onOpen={onSelectProduct}
+                />
+              ))}
+            </div>
+          </section>
+        )}
         {lightboxNode}
       </section>
     );

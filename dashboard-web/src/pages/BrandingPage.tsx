@@ -135,6 +135,7 @@ export function BrandingPage({ user }: { user?: User }) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
   const [previewMode, setPreviewMode] = useState<"auto" | "light" | "dark">("auto");
+  const [previewPage, setPreviewPage] = useState<"landing" | "menu">("landing");
   const [dashboardIsDark, setDashboardIsDark] = useState(
     () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark",
   );
@@ -324,7 +325,11 @@ export function BrandingPage({ user }: { user?: User }) {
             hint="يظهر في الشريط العلوي وأيقونة المتصفح والتذييل (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
           />
 
-          <h3>الترويسة الرئيسية (Header Banner)</h3>
+          <h3>واجهة الصفحة الرئيسية (Landing Hero)</h3>
+          <div className="identity-footer-note">
+            <Info aria-hidden="true" />
+            <span>تظهر هذه الترويسة في الصفحة الرئيسية (/) مع زر تصفح المنيو، بينما تنطبق الشعارات والألوان والبطاقات والتذييل على الصفحة الرئيسية وصفحة المنيو (/menu) معًا.</span>
+          </div>
           <ImageUploadField
             label="شعار الترويسة الرئيسية (اختياري)"
             folder="branding"
@@ -413,7 +418,7 @@ export function BrandingPage({ user }: { user?: User }) {
           <label>شكل البطاقات<select value={branding.cardStyle} onChange={(event) => update("cardStyle", event.target.value as Branding["cardStyle"])}><option value="soft">ناعم</option><option value="rounded">دائري</option><option value="minimal">بسيط</option></select></label>
           <div className="two">
             <label>الخط العربي<select value={branding.arabicFont} onChange={(event) => update("arabicFont", event.target.value)}><option value="Cairo">Cairo</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select></label>
-            <label>English font<select value={branding.englishFont} onChange={(event) => update("englishFont", event.target.value)}><option value="Inter">Inter</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option></select></label>
+            <label>English font<select value={branding.englishFont} onChange={(event) => update("englishFont", event.target.value)}><option value="Plus Jakarta Sans">Plus Jakarta Sans</option><option value="Fraunces">Fraunces</option><option value="Inter">Inter</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option></select></label>
           </div>
           <label className="check-field identity-check"><input type="checkbox" checked={branding.showProductImages} onChange={(event) => update("showProductImages", event.target.checked)} /> عرض صور المنتجات</label>
           <label className="check-field identity-check">
@@ -533,23 +538,43 @@ export function BrandingPage({ user }: { user?: User }) {
       <div className="preview">
         <div className="preview-head">
           <span>معاينة حية</span>
-          <div className="preview-mode-switch" role="group" aria-label="وضع المعاينة">
-            <button
-              type="button"
-              className={!previewDark ? "active" : ""}
-              aria-pressed={!previewDark}
-              onClick={() => setPreviewMode("light")}
-            >
-              <Sun aria-hidden="true" /> فاتح
-            </button>
-            <button
-              type="button"
-              className={previewDark ? "active" : ""}
-              aria-pressed={previewDark}
-              onClick={() => setPreviewMode("dark")}
-            >
-              <Moon aria-hidden="true" /> داكن
-            </button>
+          <div className="preview-switches-row">
+            <div className="preview-mode-switch" role="group" aria-label="الصفحة المعروضة في المعاينة">
+              <button
+                type="button"
+                className={previewPage === "landing" ? "active" : ""}
+                aria-pressed={previewPage === "landing"}
+                onClick={() => setPreviewPage("landing")}
+              >
+                الرئيسية
+              </button>
+              <button
+                type="button"
+                className={previewPage === "menu" ? "active" : ""}
+                aria-pressed={previewPage === "menu"}
+                onClick={() => setPreviewPage("menu")}
+              >
+                المنيو
+              </button>
+            </div>
+            <div className="preview-mode-switch" role="group" aria-label="وضع المعاينة">
+              <button
+                type="button"
+                className={!previewDark ? "active" : ""}
+                aria-pressed={!previewDark}
+                onClick={() => setPreviewMode("light")}
+              >
+                <Sun aria-hidden="true" /> فاتح
+              </button>
+              <button
+                type="button"
+                className={previewDark ? "active" : ""}
+                aria-pressed={previewDark}
+                onClick={() => setPreviewMode("dark")}
+              >
+                <Moon aria-hidden="true" /> داكن
+              </button>
+            </div>
           </div>
         </div>
         <div
@@ -565,20 +590,29 @@ export function BrandingPage({ user }: { user?: User }) {
               <strong>{branding.businessName.ar || "اسم النشاط"}</strong>
               {branding.slogan.ar && <small>{branding.slogan.ar}</small>}
             </div>
+            <span className="identity-nav-preview-pill">{previewPage === "landing" ? "الرئيسية" : "المنيو"}</span>
           </div>
-          <div
-            className="identity-hero-preview"
-            style={{
-              background: `linear-gradient(135deg, ${branding.primaryColor}, #0d2b2a)`,
-            }}
-          >
-            <div className="identity-hero-preview-copy">
-              <span style={{ color: branding.secondaryColor }}>{branding.hero.eyebrow.ar || "حلو كل يوم"}</span>
-              <h4>{branding.hero.title.ar || "اختار حلو يومك"}</h4>
-              <p>{branding.hero.description.ar || "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة."}</p>
+          {previewPage === "landing" ? (
+            <div
+              className="identity-hero-preview"
+              style={{
+                background: `linear-gradient(135deg, ${branding.primaryColor}, #0d2b2a)`,
+              }}
+            >
+              <div className="identity-hero-preview-copy">
+                <span style={{ color: branding.secondaryColor }}>{branding.hero.eyebrow.ar || "حلو كل يوم"}</span>
+                <h4>{branding.hero.title.ar || "اختار حلو يومك"}</h4>
+                <p>{branding.hero.description.ar || "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة."}</p>
+                <b className="identity-hero-preview-cta" style={{ background: branding.secondaryColor }}>تصفح المنيو</b>
+              </div>
+              <img src={previewHeroLogo} alt="" />
             </div>
-            <img src={previewHeroLogo} alt="" />
-          </div>
+          ) : (
+            <div className="identity-menu-preview-bar">
+              <span className="identity-menu-preview-search">ابحث في كل المنتجات…</span>
+              <span className="identity-menu-preview-filter" style={{ borderColor: branding.primaryColor, color: previewDark ? branding.secondaryColor : branding.primaryColor }}>تصفية</span>
+            </div>
+          )}
           <article>
             {branding.showProductImages && <div style={{ background: branding.secondaryColor }}><Sparkles aria-hidden="true" /></div>}
             <b>بقلاوة مشكلة</b>
