@@ -604,6 +604,15 @@
 - **Consistent Product Discount Badge (`menu-web/src/components/ProductModal.tsx`):**
   - Aligned `ProductModal` discount badges with `ProductCard` so fixed discounts show `-X ج.م.` and percentage discounts show `-X%` consistently across card and detail views.
 
+### 1.44 Bottom-Sheet Drag Polish, Full-Body Drag-to-Dismiss & Dashboard Textarea Styling (2026-12-25)
+
+- **No Open-Animation Replay on Cancelled Drag (`menu-web/src/components/ProductModal.tsx`, `CategorySidebar.tsx`, `styles.css`):**
+  - Added `.has-dragged { animation: none; }` once a sheet's drag handle is touched during an open session so dragging down and back up smoothly settles to `translateY(0)` without replaying `modal-reveal` / `overlay-reveal`.
+- **Full-Body Drag-to-Dismiss on Product Modal (`menu-web/src/components/ProductModal.tsx`, `styles.css`):**
+  - Enabled scroll-aware downward drag-to-dismiss from anywhere on the `ProductModal` body when scrolled to the top (`scrollTop <= 1`, `8px` slop, ignoring inputs/textareas/selects), matching the drag handle's live physics.
+- **Dashboard Textarea Polish & Thin Colored Scrollbars (`dashboard-web/src/crud.css`):**
+  - Upgraded all dashboard `<textarea>` elements with refined rounded shape (`14px`), comfortable height (`92–220px`), smooth focus ring, and sleek `5px` custom colored scrollbars (brand teal in light mode, warm gold in dark mode) with transparent tracks while keeping modal container scrollbars hidden.
+
 ---
 
 ## 2. Key File Map
@@ -623,7 +632,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, with `menu-web` build verified after Section 1.43 modal/cart edits and prior to the 1-line discount badge alignment):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Section 1.44 edits):
 
 | App | Tests | Build |
 | --- | --- | --- |

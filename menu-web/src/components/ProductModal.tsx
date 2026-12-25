@@ -91,17 +91,21 @@ export function ProductModal({
     setPhotoLoaded(false);
   }, [product._id, product.image]);
   const [isDragging, setIsDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<{
     active: boolean;
+    engaged: boolean;
+    fromHandle: boolean;
     pointerId: number | null;
+    startX: number;
     startY: number;
     startTime: number;
     deltaY: number;
-  }>({ active: false, pointerId: null, startY: 0, startTime: 0, deltaY: 0 });
+  }>({ active: false, engaged: false, fromHandle: false, pointerId: null, startX: 0, startY: 0, startTime: 0, deltaY: 0 });
   const dragTimerRef = useRef<number | null>(null);
   const requestClose = useCallback(() => {
     if (asPage) {
@@ -239,8 +243,42 @@ export function ProductModal({
     };
   }, []);
 
+  const isModalAtTop = () => {
+    const modal = modalRef.current;
+    if (!modal) return true;
+    if (modal.scrollTop > 1) return false;
+    const body = modal.querySelector<HTMLElement>(".modal-body");
+    if (body && body.scrollTop > 1) return false;
+    return true;
+  };
+
+  const engageDragVisuals = () => {
+    setIsDragging(true);
+    setHasDragged(true);
+    if (modalRef.current) {
+      modalRef.current.style.transition = "none";
+      modalRef.current.style.transform = "translateY(0px)";
+    }
+    if (overlayRef.current) {
+      overlayRef.current.style.transition = "none";
+    }
+  };
+
+  const applyDragDelta = (deltaY: number) => {
+    const modal = modalRef.current;
+    if (modal) {
+      modal.style.transform = `translateY(${deltaY}px)`;
+    }
+    const overlay = overlayRef.current;
+    if (overlay) {
+      const modalHeight = modal?.offsetHeight || 400;
+      const progress = Math.min(1, deltaY / modalHeight);
+      overlay.style.opacity = String(Math.max(0.2, 1 - progress * 0.75));
+    }
+  };
+
   const handleDragStart = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (asPage || isDismissing) return;
+    if (asPage || isDismissing || isClosing) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     event.stopPropagation();
     if (dragTimerRef.current !== null) {
@@ -254,36 +292,89 @@ export function ProductModal({
     }
     dragStateRef.current = {
       active: true,
+      engaged: true,
+      fromHandle: true,
       pointerId: event.pointerId,
+      startX: event.clientX,
       startY: event.clientY,
       startTime: performance.now(),
       deltaY: 0,
     };
-    setIsDragging(true);
-    if (modalRef.current) {
-      modalRef.current.style.transition = "none";
-      modalRef.current.style.transform = "translateY(0px)";
-    }
-    if (overlayRef.current) {
-      overlayRef.current.style.transition = "none";
-    }
+    engageDragVisuals();
   };
 
   const handleDragMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     const drag = dragStateRef.current;
-    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    if (!drag.active || !drag.engaged || drag.pointerId !== event.pointerId) return;
     const deltaY = Math.max(0, event.clientY - drag.startY);
     drag.deltaY = deltaY;
-    const modal = modalRef.current;
-    if (modal) {
-      modal.style.transform = `translateY(${deltaY}px)`;
+    applyDragDelta(deltaY);
+  };
+
+  const handleBodyPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (asPage || isDismissing || isClosing) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, option, .modal-drag-handle")) return;
+    if (!isModalAtTop()) return;
+    if (dragTimerRef.current !== null) {
+      window.clearTimeout(dragTimerRef.current);
+      dragTimerRef.current = null;
     }
-    const overlay = overlayRef.current;
-    if (overlay) {
-      const modalHeight = modal?.offsetHeight || 400;
-      const progress = Math.min(1, deltaY / modalHeight);
-      overlay.style.opacity = String(Math.max(0.2, 1 - progress * 0.75));
+    dragStateRef.current = {
+      active: true,
+      engaged: false,
+      fromHandle: false,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startTime: performance.now(),
+      deltaY: 0,
+    };
+  };
+
+  const handleBodyPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.fromHandle || drag.pointerId !== event.pointerId) return;
+    const rawY = event.clientY - drag.startY;
+    const rawX = event.clientX - drag.startX;
+    if (!drag.engaged) {
+      if (rawY < -6 || Math.abs(rawX) > 12) {
+        drag.active = false;
+        drag.pointerId = null;
+        return;
+      }
+      if (rawY < 8) return;
+      if (!isModalAtTop()) {
+        drag.active = false;
+        drag.pointerId = null;
+        return;
+      }
+      drag.engaged = true;
+      drag.startY = event.clientY;
+      drag.startTime = performance.now();
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {
+        /* Ignore pointer capture errors. */
+      }
+      engageDragVisuals();
+      return;
     }
+    const deltaY = Math.max(0, event.clientY - drag.startY);
+    drag.deltaY = deltaY;
+    applyDragDelta(deltaY);
+  };
+
+  const handleBodyPointerEnd = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const drag = dragStateRef.current;
+    if (!drag.active || drag.fromHandle || drag.pointerId !== event.pointerId) return;
+    if (!drag.engaged) {
+      drag.active = false;
+      drag.pointerId = null;
+      return;
+    }
+    finishDrag(event, cancelled);
   };
 
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>, cancelled: boolean) => {
@@ -295,6 +386,8 @@ export function ProductModal({
       /* Ignore release errors. */
     }
     drag.active = false;
+    drag.engaged = false;
+    drag.fromHandle = false;
     drag.pointerId = null;
 
     const modal = modalRef.current;
@@ -959,14 +1052,18 @@ export function ProductModal({
     <div
       ref={overlayRef}
       dir={ar ? "rtl" : "ltr"}
-      className={`overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+      className={`overlay${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
       onClick={requestClose}
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
         onClick={(event) => event.stopPropagation()}
+        onPointerDown={handleBodyPointerDown}
+        onPointerMove={handleBodyPointerMove}
+        onPointerUp={(event) => handleBodyPointerEnd(event, false)}
+        onPointerCancel={(event) => handleBodyPointerEnd(event, true)}
         role="dialog"
         aria-modal="true"
         aria-labelledby={loading ? undefined : "product-title"}

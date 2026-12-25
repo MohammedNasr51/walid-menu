@@ -49,6 +49,7 @@ export function CategorySidebar({
   const previousSelectedIdRef = useRef<string>(selectedId);
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -110,6 +111,7 @@ export function CategorySidebar({
   useEffect(() => {
     if (!explorerOpen) {
       setIsDragging(false);
+      setHasDragged(false);
       setIsDismissing(false);
       setIsClosing(false);
       return;
@@ -155,6 +157,7 @@ export function CategorySidebar({
       deltaY: 0,
     };
     setIsDragging(true);
+    setHasDragged(true);
     if (sheetRef.current) {
       sheetRef.current.style.transition = "none";
       sheetRef.current.style.transform = "translateY(0px)";
@@ -262,14 +265,14 @@ export function CategorySidebar({
   const explorerSheet = explorerOpen ? (
     <div
       ref={overlayRef}
-      className={`category-explorer-overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+      className={`category-explorer-overlay${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
       dir={ar ? "rtl" : "ltr"}
       onMouseDown={() => !isDismissing && !isClosing && closeExplorer()}
     >
       <div
         ref={sheetRef}
         tabIndex={-1}
-        className={`category-explorer-sheet${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+        className={`category-explorer-sheet${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-explorer-title"

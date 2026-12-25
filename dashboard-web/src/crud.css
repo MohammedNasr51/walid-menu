@@ -429,23 +429,91 @@
 }
 
 .dialog,
-.dialog *,
+.dialog *:not(textarea),
 [role="dialog"],
-[role="dialog"] *,
+[role="dialog"] *:not(textarea),
 [role="alertdialog"],
-[role="alertdialog"] * {
+[role="alertdialog"] *:not(textarea) {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 .dialog::-webkit-scrollbar,
-.dialog *::-webkit-scrollbar,
+.dialog *:not(textarea)::-webkit-scrollbar,
 [role="dialog"]::-webkit-scrollbar,
-[role="dialog"] *::-webkit-scrollbar,
+[role="dialog"] *:not(textarea)::-webkit-scrollbar,
 [role="alertdialog"]::-webkit-scrollbar,
-[role="alertdialog"] *::-webkit-scrollbar {
+[role="alertdialog"] *:not(textarea)::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
+}
+
+textarea {
+  width: 100%;
+  min-height: 92px;
+  max-height: 220px;
+  padding: 12px 14px;
+  border: 1.5px solid #d5e2de;
+  border-radius: 14px;
+  background: #f9fbfa;
+  color: #162e2d;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  resize: vertical;
+  overflow-y: auto;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(24, 100, 98, 0.45) transparent;
+}
+textarea:hover {
+  border-color: #aac5be;
+}
+textarea:focus,
+textarea:focus-visible {
+  outline: none;
+  border-color: #186462;
+  background: #ffffff;
+  box-shadow: 0 0 0 3.5px rgba(24, 100, 98, 0.14);
+}
+textarea::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+textarea::-webkit-scrollbar-track {
+  background: transparent;
+  margin: 8px 0;
+}
+textarea::-webkit-scrollbar-thumb {
+  background: rgba(24, 100, 98, 0.42);
+  border-radius: 999px;
+}
+textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 100, 98, 0.72);
+}
+textarea::-webkit-resizer {
+  background: transparent;
+}
+html[data-theme="dark"] textarea {
+  border-color: #254845;
+  background: #0e2120;
+  color: #e6f2ef;
+  scrollbar-color: rgba(234, 194, 143, 0.48) transparent;
+}
+html[data-theme="dark"] textarea:hover {
+  border-color: #366661;
+}
+html[data-theme="dark"] textarea:focus,
+html[data-theme="dark"] textarea:focus-visible {
+  border-color: #eac28f;
+  background: #112726;
+  box-shadow: 0 0 0 3.5px rgba(234, 194, 143, 0.16);
+}
+html[data-theme="dark"] textarea::-webkit-scrollbar-thumb {
+  background: rgba(234, 194, 143, 0.44);
+}
+html[data-theme="dark"] textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(234, 194, 143, 0.75);
 }
 .detail-head {
   display: grid;
