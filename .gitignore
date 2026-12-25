@@ -12,3 +12,5 @@ coverage/
 *.log
 playwright-report/
 test-results/
+loadtest/results/
+loadtest/fixtures.json

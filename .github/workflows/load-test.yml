@@ -1,0 +1,268 @@
+name: API Cloud Load Test (1 GiB vs 2 GiB VPS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      db_mode:
+        description: "Database target: 'atlas' (requires LOADTEST_MONGODB_URI secret) or 'ephemeral_mongo' (local runner container for dry-run only)"
+        required: true
+        default: "atlas"
+        type: choice
+        options:
+          - atlas
+          - ephemeral_mongo
+      db_region_label:
+        description: "Label for DB region/tier recorded in report metadata (e.g. atlas-m0-eu-central-1)"
+        required: false
+        default: "unspecified"
+        type: string
+      cpu_limit:
+        description: "Docker CPU limit per API container (e.g. 1.0 or 2.0)"
+        required: false
+        default: "1.0"
+        type: string
+      vu_stages:
+        description: "Comma-separated VU stages"
+        required: false
+        default: "25,50,100,200"
+        type: string
+      warmup_seconds:
+        description: "Warm-up duration per stage (seconds)"
+        required: false
+        default: "60"
+        type: string
+      steady_seconds:
+        description: "Steady-state duration per stage (seconds)"
+        required: false
+        default: "120"
+        type: string
+      repeats:
+        description: "Number of comparable repeats per stage"
+        required: false
+        default: "2"
+        type: string
+      include_cold_cache:
+        description: "Include cold-cache (cache-invalidating dashboard writes) runs at 50 VUs"
+        required: false
+        default: true
+        type: boolean
+      include_burst:
+        description: "Include short 200 VU burst test"
+        required: false
+        default: true
+        type: boolean
+      include_sustained:
+        description: "Include 10-minute sustained 100 VU endurance test (uses more runner minutes)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-load-test
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Benchmark 1 GiB vs 2 GiB VPS Profiles
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: api-server/package-lock.json
+
+      - name: Validate database configuration
+        env:
+          LOADTEST_MONGODB_URI: ${{ secrets.LOADTEST_MONGODB_URI }}
+        run: |
+          if [ "${{ inputs.db_mode }}" = "atlas" ]; then
+            if [ -z "$LOADTEST_MONGODB_URI" ]; then
+              echo "::error::LOADTEST_MONGODB_URI secret is required when db_mode=atlas. Never use production credentials."
+              exit 1
+            fi
+          fi
+
+      - name: Install k6 on runner (outside API container)
+        run: |
+          K6_VERSION="0.54.0"
+          curl -fsSL "https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-amd64.tar.gz" -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo mv "/tmp/k6-v${K6_VERSION}-linux-amd64/k6" /usr/local/bin/k6
+          k6 version
+
+      - name: Start optional ephemeral MongoDB 8 (dry-run mode only)
+        if: inputs.db_mode == 'ephemeral_mongo'
+        run: |
+          docker network create loadtest-net
+          docker run -d \
+            --name loadtest-mongo \
+            --network loadtest-net \
+            -p 127.0.0.1:27017:27017 \
+            mongo:8 >/dev/null
+          for _ in $(seq 1 30); do
+            if docker exec loadtest-mongo mongosh --quiet --eval "db.adminCommand('ping').ok" | grep -q 1; then
+              echo "Ephemeral MongoDB 8 is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::Ephemeral MongoDB failed to start"
+          exit 1
+
+      - name: Build API server (for seed/cleanup scripts) and production Linux Docker image
+        run: |
+          npm --prefix api-server ci
+          npm --prefix api-server run build
+          docker build -t waleed-api-loadtest:local ./api-server
+
+      - name: Record runner, container, and environment metadata
+        run: |
+          mkdir -p loadtest/results
+          CONTAINER_NODE_VER=$(docker run --rm --entrypoint node waleed-api-loadtest:local -v)
+          K6_VER=$(k6 version)
+          CPU_COUNT=$(nproc)
+          CPU_MODEL=$(lscpu | awk -F: '/Model name/ {gsub(/^[ \t]+/, "", $2); print $2; exit}')
+          MEM_TOTAL_MIB=$(awk '/MemTotal:/ {printf "%.0f", $2/1024}' /proc/meminfo)
+          KERNEL=$(uname -sr)
+          cat > loadtest/results/env-metadata.json <<EOF
+          {
+            "timestampUtc": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "repository": "${{ github.repository }}",
+            "ref": "${{ github.ref_name }}",
+            "commitSha": "${{ github.sha }}",
+            "workflowRunId": "${{ github.run_id }}",
+            "workflowRunUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "runnerOs": "${{ runner.os }}",
+            "kernel": "${KERNEL}",
+            "runnerCpuCount": ${CPU_COUNT},
+            "runnerCpuModel": "${CPU_MODEL}",
+            "runnerMemTotalMiB": ${MEM_TOTAL_MIB},
+            "containerNodeVersion": "${CONTAINER_NODE_VER}",
+            "k6Version": "${K6_VER}",
+            "dbMode": "${{ inputs.db_mode }}",
+            "dbRegionLabel": "${{ inputs.db_region_label }}",
+            "cpuLimitPerContainer": "${{ inputs.cpu_limit }}",
+            "osProxyOverheadAssumptionMiB": 256,
+            "profiles": [
+              { "id": "vps1g", "totalVpsRamMiB": 1024, "apiContainerLimitMiB": 768, "v8MaxOldSpaceMiB": 576 },
+              { "id": "vps2g", "totalVpsRamMiB": 2048, "apiContainerLimitMiB": 1792, "v8MaxOldSpaceMiB": 1408 }
+            ],
+            "uploadsTested": "excluded (production R2 untouched)"
+          }
+          EOF
+          cat loadtest/results/env-metadata.json
+
+      - name: Generate ephemeral per-run secrets & seed synthetic fixtures
+        id: prep
+        env:
+          SECRET_MONGO_URI: ${{ secrets.LOADTEST_MONGODB_URI }}
+        run: |
+          JWT_SECRET=$(openssl rand -hex 32)
+          OWNER_PASSWORD="Lt$(openssl rand -hex 12)!9"
+          echo "::add-mask::${JWT_SECRET}"
+          echo "::add-mask::${OWNER_PASSWORD}"
+          echo "jwt_secret=${JWT_SECRET}" >> "$GITHUB_OUTPUT"
+          echo "owner_password=${OWNER_PASSWORD}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ inputs.db_mode }}" = "atlas" ]; then
+            HOST_URI="$SECRET_MONGO_URI"
+            CONTAINER_URI="$SECRET_MONGO_URI"
+            NET_ARG=""
+          else
+            # Use container hostname 'loadtest-mongo' inside docker network so validateProductionEnvironment passes
+            HOST_URI="mongodb://127.0.0.1:27017/waleed_menu_loadtest"
+            CONTAINER_URI="mongodb://loadtest-mongo:27017/waleed_menu_loadtest"
+            NET_ARG="--network loadtest-net"
+          fi
+
+          echo "::add-mask::${HOST_URI}"
+          echo "::add-mask::${CONTAINER_URI}"
+          echo "host_uri=${HOST_URI}" >> "$GITHUB_OUTPUT"
+          echo "container_uri=${CONTAINER_URI}" >> "$GITHUB_OUTPUT"
+          echo "docker_network_arg=${NET_ARG}" >> "$GITHUB_OUTPUT"
+
+          MONGODB_URI="$HOST_URI" \
+          LOADTEST_ALLOW_SEED="true" \
+          LOADTEST_OWNER_PASSWORD="$OWNER_PASSWORD" \
+          node loadtest/scripts/seed.mjs
+
+      - name: Run Profile A — 1 GiB VPS model (768 MiB API container)
+        env:
+          HOST_MONGODB_URI: ${{ steps.prep.outputs.host_uri }}
+          CONTAINER_MONGODB_URI: ${{ steps.prep.outputs.container_uri }}
+          LOADTEST_JWT_SECRET: ${{ steps.prep.outputs.jwt_secret }}
+          LOADTEST_OWNER_PASSWORD: ${{ steps.prep.outputs.owner_password }}
+          DOCKER_NETWORK_ARG: ${{ steps.prep.outputs.docker_network_arg }}
+          CPU_LIMIT: ${{ inputs.cpu_limit }}
+          VU_STAGES: ${{ inputs.vu_stages }}
+          WARMUP_SECONDS: ${{ inputs.warmup_seconds }}
+          STEADY_SECONDS: ${{ inputs.steady_seconds }}
+          REPEATS: ${{ inputs.repeats }}
+          INCLUDE_COLD_CACHE: ${{ inputs.include_cold_cache }}
+          INCLUDE_BURST: ${{ inputs.include_burst }}
+          INCLUDE_SUSTAINED: ${{ inputs.include_sustained }}
+        run: |
+          chmod +x loadtest/scripts/run-profile.sh loadtest/scripts/sample-resources.sh
+          bash loadtest/scripts/run-profile.sh "vps1g" "1 GiB VPS (768 MiB API)" 768 576
+
+      - name: Run Profile B — 2 GiB VPS model (1792 MiB API container)
+        env:
+          HOST_MONGODB_URI: ${{ steps.prep.outputs.host_uri }}
+          CONTAINER_MONGODB_URI: ${{ steps.prep.outputs.container_uri }}
+          LOADTEST_JWT_SECRET: ${{ steps.prep.outputs.jwt_secret }}
+          LOADTEST_OWNER_PASSWORD: ${{ steps.prep.outputs.owner_password }}
+          DOCKER_NETWORK_ARG: ${{ steps.prep.outputs.docker_network_arg }}
+          CPU_LIMIT: ${{ inputs.cpu_limit }}
+          VU_STAGES: ${{ inputs.vu_stages }}
+          WARMUP_SECONDS: ${{ inputs.warmup_seconds }}
+          STEADY_SECONDS: ${{ inputs.steady_seconds }}
+          REPEATS: ${{ inputs.repeats }}
+          INCLUDE_COLD_CACHE: ${{ inputs.include_cold_cache }}
+          INCLUDE_BURST: ${{ inputs.include_burst }}
+          INCLUDE_SUSTAINED: ${{ inputs.include_sustained }}
+        run: |
+          bash loadtest/scripts/run-profile.sh "vps2g" "2 GiB VPS (1792 MiB API)" 1792 1408
+
+      - name: Aggregate results and append to Job Summary
+        if: always()
+        run: |
+          if [ -d loadtest/results ]; then
+            node loadtest/scripts/aggregate-results.mjs loadtest/results
+            {
+              echo "## API Cloud Load Test Summary"
+              echo ""
+              cat loadtest/results/summary-table.md
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Clean up synthetic test resources
+        if: always()
+        env:
+          HOST_MONGODB_URI: ${{ steps.prep.outputs.host_uri }}
+        run: |
+          if [ -n "$HOST_MONGODB_URI" ]; then
+            MONGODB_URI="$HOST_MONGODB_URI" node loadtest/scripts/cleanup.mjs || true
+          fi
+          docker rm -f waleed-api-vps1g waleed-api-vps2g loadtest-mongo >/dev/null 2>&1 || true
+          docker network rm loadtest-net >/dev/null 2>&1 || true
+
+      - name: Upload benchmark artifacts (no secrets)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: loadtest-results-${{ github.run_id }}
+          path: |
+            loadtest/results/**
+            loadtest/fixtures.json
+          retention-days: 14
+          if-no-files-found: warn
