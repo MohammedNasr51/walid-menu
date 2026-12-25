@@ -22,6 +22,7 @@ import type { Category, Language, LocalizedText, Product, Translate } from "../t
 import { getChoiceQuantity, MAX_EXTRA_QUANTITY, type CartChoice, type CartLine } from "../cart";
 import { buildProductPath, formatMoney, getProductSlug, parseMenuRoute } from "../utils";
 import { ProductCard } from "./ProductCard";
+import { ProductSkeletonInner } from "./ProductSkeleton";
 import { QuantityStepper } from "./QuantityStepper";
 import { SmartImage } from "./SmartImage";
 import { useFocusTrap } from "../hooks/useFocusTrap";
@@ -29,6 +30,7 @@ import { isValidQuantity } from "../quantity";
 
 type Props = {
   product: Product;
+  loading?: boolean;
   productSlug?: string;
   showImage?: boolean;
   asPage?: boolean;
@@ -50,6 +52,7 @@ type Props = {
 
 export function ProductModal({
   product,
+  loading = false,
   productSlug,
   showImage = true,
   asPage = false,
@@ -882,7 +885,11 @@ export function ProductModal({
           </div>
         </div>
         <article className={`product-page-card${!showImage ? " modal-no-image" : ""}`}>
-          {productCardInner}
+          {loading ? (
+            <ProductSkeletonInner asPage language={language} showImage={showImage} onClose={onClose} />
+          ) : (
+            productCardInner
+          )}
         </article>
         {recommendedProducts.length > 0 && onSelectProduct && (
           <section className="related-products" aria-labelledby="related-products-title">
@@ -928,9 +935,14 @@ export function ProductModal({
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="product-title"
+        aria-labelledby={loading ? undefined : "product-title"}
+        aria-busy={loading || undefined}
       >
-        {productCardInner}
+        {loading ? (
+          <ProductSkeletonInner asPage={false} language={language} showImage={showImage} onClose={onClose} />
+        ) : (
+          productCardInner
+        )}
       </div>
       {lightboxNode}
     </div>

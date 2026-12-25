@@ -532,6 +532,12 @@
 - **React Performance Optimizations (`menu-web/src/App.tsx`, `ProductCard.tsx`, `LandingPage.tsx`, `ProductModal.tsx`, `CartDrawer.tsx`):**
   - Removed unused legacy cart props (`cartQuantity`, `onQuickAdd`, `onQuickChangeQty`, `simpleCartQtyByProduct`) so `React.memo(ProductCard)` no longer re-renders the grid on cart updates, hoisted `DRINK_NAME_RE`, skipped `reconcileCart` while `CartDrawer` is closed, added intent-based chunk preloading (`preloadProductModal` & `preloadCartDrawer`), wrapped category/subcategory/filter/view-mode updates in `startTransition`, conditionally mounted `FilterModal` only when open, and shared `categoriesById` with `LandingPage`.
 
+### 1.36 In-Place Conditional Skeleton Inside `ProductModal` (Zero Double Mount/Unmount) (2026-12-25)
+
+- **Single-Mount Product Modal & Page Shell (`menu-web/src/components/ProductSkeleton.tsx`, `ProductModal.tsx`, `App.tsx`):**
+  - Extracted `ProductSkeletonInner` in `ProductSkeleton.tsx` and added a `loading?: boolean` prop to `ProductModal.tsx` so the outer `.overlay > .modal` (Mobile) and `.product-page-card` (Desktop) stay mounted once and conditionally swap between `<ProductSkeletonInner />` and real product content without unmounting/remounting the overlay.
+  - Imported `ProductModal` directly in `App.tsx` (removing the `<Suspense>` fallback swap on tap), eliminating the mobile double open/close animation flash when opening a product card while keeping in-place HD photo shimmer inside `.modal-art` and `ProductSkeleton` for cold `/product/:slug` loads.
+
 ---
 
 ## 2. Key File Map
@@ -551,7 +557,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly before the final `خيارات الفلترة` & empty-category filter edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.36 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |

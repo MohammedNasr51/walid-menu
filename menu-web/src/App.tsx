@@ -22,7 +22,7 @@ import { Header } from "./components/Header";
 import { LandingPage } from "./components/LandingPage";
 import { MenuSkeleton } from "./components/MenuSkeleton";
 import { ProductCard } from "./components/ProductCard";
-import { ProductSkeleton } from "./components/ProductSkeleton";
+import { ProductModal } from "./components/ProductModal";
 import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
@@ -51,22 +51,13 @@ import { useFocusTrap } from "./hooks/useFocusTrap";
 import { evaluateWorkingHours, getClosedCopy, getOpenCopy } from "./workingHours";
 
 const loadCartDrawer = () => import("./components/CartDrawer");
-const loadProductModal = () => import("./components/ProductModal");
 const CartDrawer = lazy(() => loadCartDrawer().then((m) => ({ default: m.CartDrawer })));
-const ProductModal = lazy(() => loadProductModal().then((m) => ({ default: m.ProductModal })));
 
 let cartPreloaded = false;
 const preloadCartDrawer = () => {
   if (cartPreloaded) return;
   cartPreloaded = true;
   void loadCartDrawer();
-};
-
-let productModalPreloaded = false;
-const preloadProductModal = () => {
-  if (productModalPreloaded) return;
-  productModalPreloaded = true;
-  void loadProductModal();
 };
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
@@ -1036,38 +1027,27 @@ export function App() {
       />
       <main id="menu-main" className={`shell${showDesktopProductPage ? " menu-subpage-shell" : ""}`} tabIndex={-1}>
         {showDesktopProductPage && selectedProduct ? (
-          <Suspense
-            fallback={
-              <ProductSkeleton
-                asPage
-                language={language}
-                showImage={data.branding.showProductImages}
-                onClose={goBack}
-              />
-            }
-          >
-            <ProductModal
-              key={selectedProduct._id}
-              asPage
-              product={selectedProduct}
-              productSlug={getProductSlug(selectedProduct, data.products)}
-              showImage={data.branding.showProductImages}
-              categoryName={categoriesById.get(selectedProduct.categoryId)?.name}
-              orderingWhatsapp={data.tenant.orderingWhatsapp}
-              isFavorite={favoriteSet.has(selectedProduct._id)}
-              onToggleFavorite={() => toggleFavorite(selectedProduct._id)}
-              recommendedProducts={recommendedProducts}
-              categoriesById={categoriesById}
-              showSmartBadges={showSmartBadges}
-              favoriteSet={favoriteSet}
-              onToggleFavoriteId={toggleFavorite}
-              onSelectProduct={openProduct}
-              language={language}
-              t={t}
-              onClose={goBack}
-              onAdd={addToCart}
-            />
-          </Suspense>
+          <ProductModal
+            key={selectedProduct._id}
+            asPage
+            product={selectedProduct}
+            productSlug={getProductSlug(selectedProduct, data.products)}
+            showImage={data.branding.showProductImages}
+            categoryName={categoriesById.get(selectedProduct.categoryId)?.name}
+            orderingWhatsapp={data.tenant.orderingWhatsapp}
+            isFavorite={favoriteSet.has(selectedProduct._id)}
+            onToggleFavorite={() => toggleFavorite(selectedProduct._id)}
+            recommendedProducts={recommendedProducts}
+            categoriesById={categoriesById}
+            showSmartBadges={showSmartBadges}
+            favoriteSet={favoriteSet}
+            onToggleFavoriteId={toggleFavorite}
+            onSelectProduct={openProduct}
+            language={language}
+            t={t}
+            onClose={goBack}
+            onAdd={addToCart}
+          />
         ) : isLandingSurface ? (
           <LandingPage
             data={data}
@@ -1085,7 +1065,6 @@ export function App() {
             onChangeOfferQty={changeOfferQty}
             onGoMenu={navigateToMenu}
             onToggleFavorite={toggleFavorite}
-            onProductIntent={preloadProductModal}
             onOpenProduct={openProduct}
           />
         ) : (
@@ -1285,7 +1264,6 @@ export function App() {
                               showSmartBadges={showSmartBadges}
                               isFavorite={favoriteSet.has(product._id)}
                               onToggleFavorite={toggleFavorite}
-                              onIntent={preloadProductModal}
                               onOpen={openProduct}
                             />
                           ))}
@@ -1321,7 +1299,6 @@ export function App() {
                     showSmartBadges={showSmartBadges}
                     isFavorite={favoriteSet.has(product._id)}
                     onToggleFavorite={toggleFavorite}
-                    onIntent={preloadProductModal}
                     onOpen={openProduct}
                   />
                 ))}</div>
@@ -1385,33 +1362,22 @@ export function App() {
         />
       )}
       {showMobileProductModal && selectedProduct && (
-        <Suspense
-          fallback={
-            <ProductSkeleton
-              asPage={false}
-              language={language}
-              showImage={data.branding.showProductImages}
-              onClose={goBack}
-            />
-          }
-        >
-          <ProductModal
-            key={selectedProduct._id}
-            product={selectedProduct}
-            productSlug={getProductSlug(selectedProduct, data.products)}
-            showImage={data.branding.showProductImages}
-            categoryName={categoriesById.get(selectedProduct.categoryId)?.name}
-            orderingWhatsapp={data.tenant.orderingWhatsapp}
-            isFavorite={favoriteSet.has(selectedProduct._id)}
-            onToggleFavorite={() => toggleFavorite(selectedProduct._id)}
-            recommendedProducts={recommendedProducts}
-            onSelectProduct={replaceProductInModal}
-            language={language}
-            t={t}
-            onClose={goBack}
-            onAdd={addToCart}
-          />
-        </Suspense>
+        <ProductModal
+          key={selectedProduct._id}
+          product={selectedProduct}
+          productSlug={getProductSlug(selectedProduct, data.products)}
+          showImage={data.branding.showProductImages}
+          categoryName={categoriesById.get(selectedProduct.categoryId)?.name}
+          orderingWhatsapp={data.tenant.orderingWhatsapp}
+          isFavorite={favoriteSet.has(selectedProduct._id)}
+          onToggleFavorite={() => toggleFavorite(selectedProduct._id)}
+          recommendedProducts={recommendedProducts}
+          onSelectProduct={replaceProductInModal}
+          language={language}
+          t={t}
+          onClose={goBack}
+          onAdd={addToCart}
+        />
       )}
       {route.view === "product" && !selectedProduct && (() => {
         const notFoundNode = (

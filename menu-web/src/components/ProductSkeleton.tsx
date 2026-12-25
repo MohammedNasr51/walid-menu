@@ -13,17 +13,14 @@ type Props = {
   onClose?: () => void;
 };
 
-export function ProductSkeleton({
+export function ProductSkeletonInner({
   asPage = false,
   language = "ar",
   showImage = true,
   onClose,
 }: Props) {
   const ar = language === "ar";
-  const BackArrow = ar ? ArrowRight : ArrowLeft;
-  const label = ar ? "جارٍ تحميل تفاصيل الصنف…" : "Loading product details…";
-
-  const cardInner = (
+  return (
     <>
       {!asPage && (
         <div className="modal-drag-handle" aria-hidden="true">
@@ -111,6 +108,20 @@ export function ProductSkeleton({
         </div>
       </div>
     </>
+  );
+}
+
+export function ProductSkeleton({
+  asPage = false,
+  language = "ar",
+  showImage = true,
+  onClose,
+}: Props) {
+  const ar = language === "ar";
+  const BackArrow = ar ? ArrowRight : ArrowLeft;
+  const label = ar ? "جارٍ تحميل تفاصيل الصنف…" : "Loading product details…";
+  const cardInner = (
+    <ProductSkeletonInner asPage={asPage} language={language} showImage={showImage} onClose={onClose} />
   );
 
   if (asPage) {
