@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LuArrowLeft as ArrowLeft,
   LuArrowRight as ArrowRight,
+  LuChevronDown as ChevronDown,
   LuGlobe as Globe2,
   LuHouse as House,
   LuMoon as Moon,
@@ -49,10 +50,12 @@ export function Header({
   onBrandClick,
 }: Props) {
   const headerRef = useRef<HTMLElement>(null);
+  const [mobileExtrasOpen, setMobileExtrasOpen] = useState(false);
   const text = getCopy(language);
   const ar = language === "ar";
   const hasStatusPill = Boolean(closedCopy || openCopy);
   const hasPrimaryNav = Boolean(onGoLanding && onGoMenu);
+  const isMenuCompact = (activeView === "menu" || activeView === "product") && (hasPrimaryNav || hasStatusPill);
   const navLogo = branding.logo?.trim() || "/logo.png";
   const heroEyebrow = t(branding.hero?.eyebrow) || text.eyebrow;
   const heroTitle = t(branding.hero?.title) || text.heroTitle;
@@ -77,7 +80,29 @@ export function Header({
     const observer = new ResizeObserver(syncHeight);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasStatusPill, hasPrimaryNav, language]);
+  }, [hasStatusPill, hasPrimaryNav, language, isMenuCompact, mobileExtrasOpen]);
+
+  useEffect(() => {
+    setMobileExtrasOpen(false);
+  }, [activeView]);
+
+  useEffect(() => {
+    if (!mobileExtrasOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
+        setMobileExtrasOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileExtrasOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileExtrasOpen]);
 
   // On mobile (<= 720px), hide the main navbar when scrolling down so the sticky category bar docks at top: 0,
   // and smoothly reveal it again when scrolling back up.
@@ -255,6 +280,7 @@ export function Header({
     if (!handler) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
+    setMobileExtrasOpen(false);
     handler();
   };
 
@@ -262,7 +288,7 @@ export function Header({
     <>
       <header
         ref={headerRef}
-        className={`site-header${hasStatusPill ? " has-closed-status" : ""}${openCopy && !closedCopy ? " is-open-status" : ""}${hasPrimaryNav ? " has-primary-nav" : ""}`}
+        className={`site-header${hasStatusPill ? " has-closed-status" : ""}${openCopy && !closedCopy ? " is-open-status" : ""}${hasPrimaryNav ? " has-primary-nav" : ""}${isMenuCompact ? " is-menu-compact" : ""}${mobileExtrasOpen ? " is-mobile-expanded" : ""}`}
       >
         <div className="topbar">
           {onBrandClick || onGoLanding ? (
@@ -319,6 +345,23 @@ export function Header({
             {hasStatusPill && <span className="header-end-divider" aria-hidden="true" />}
 
             <div className="header-actions">
+              {isMenuCompact && (
+                <button
+                  type="button"
+                  className={`header-expand-toggle${mobileExtrasOpen ? " is-open" : ""}${closedCopy ? " is-closed-dot" : openCopy ? " is-open-dot" : ""}`}
+                  aria-expanded={mobileExtrasOpen}
+                  aria-label={
+                    mobileExtrasOpen
+                      ? (ar ? "إخفاء التنقل ومواعيد التوصيل" : "Hide navigation and delivery hours")
+                      : (ar ? "عرض التنقل ومواعيد التوصيل" : "Show navigation and delivery hours")
+                  }
+                  title={ar ? "التنقل ومواعيد التوصيل" : "Navigation & delivery hours"}
+                  onClick={() => setMobileExtrasOpen((cur) => !cur)}
+                >
+                  {hasStatusPill && <span className="header-expand-dot" aria-hidden="true" />}
+                  <ChevronDown className="header-expand-caret" aria-hidden="true" />
+                </button>
+              )}
               <button
                 type="button"
                 className="icon-button"

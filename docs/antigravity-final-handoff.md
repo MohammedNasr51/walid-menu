@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-24
+- **Last Updated:** 2026-12-25
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -522,6 +522,16 @@
 - **Slug-Only URLs & Query Parameters (`menu-web/src/utils.ts`, `App.tsx`, `components/LandingPage.tsx`, `app.test.ts`):**
   - Added `getCategorySlug` and `findCategoryByParam` in `utils.ts` (covered in `app.test.ts`) and updated `LandingPage.tsx` and `App.tsx` so `?cat=` and `?sub=` query parameters always write readable deduplicated slugs (e.g. `/menu?cat=oriental-sweets&sub=kunafa`) rather than raw MongoDB `_id`s, while still resolving any legacy bookmarked ID links and auto-normalizing them to slugs.
 
+### 1.35 Collapsible Mobile `/menu` Header, Multi-Skill UI/UX & React Perf Polish, «فلترة» Copy & Empty Category Filtering (2026-12-25)
+
+- **Collapsible Mobile `/menu` Header (`menu-web/src/components/Header.tsx`, `MenuSkeleton.tsx`, `styles.css`):**
+  - Collapsed Row 2 (`الرئيسية | المنيو`) and Row 3 (delivery status bar) by default on Mobile `/menu` (`<= 720px`) behind a compact live-status-dot + chevron toggle (`.header-expand-toggle`) in Row 1, shrinking `.site-header` from `143px` to `57px` (~100px more product area above the fold) with outside-click / `Escape` / route-change auto-collapse and live `ResizeObserver` `--nav-h` sync.
+  - Locked Row 1 to a single non-wrapping line down to `360px` width (`flex-wrap: nowrap` when compact, `flex: 1 1 0; min-width: 0` on `.brand-group`, and compact `38px` controls below `520px`) in both collapsed and expanded states.
+- **Visual & UX Polish (`menu-web/src/styles.css`, `FilterModal.tsx`, `MenuSkeleton.tsx`, `App.tsx`):**
+  - Fixed `.modal-total` gap (`gap: 4px 12px`), stretched Desktop Product Page `.product-page-card .modal-art.has-photo > img` to fill 100% height (zero black bottom band), locked Landing `مختاراتنا لك` to a 3-col desktop / 2-col mobile grid regardless of `/menu` List view, upgraded Desktop List view (`>= 1100px`) to 2-column horizontal cards, fixed mobile List discounted price spacing, upgraded dark-mode no-photo `ProductModal` placeholder contrast, hid `.filter-modal-body` scrollbars with `28px` bottom breathing room, standardized all Arabic filter labels to **«فلترة»** / **«خيارات الفلترة»**, and filtered out zero-product categories and subcategories from `categoryGroups` in `App.tsx` so empty `0 أصناف` cards never appear on the public menu or Category Explorer.
+- **React Performance Optimizations (`menu-web/src/App.tsx`, `ProductCard.tsx`, `LandingPage.tsx`, `ProductModal.tsx`, `CartDrawer.tsx`):**
+  - Removed unused legacy cart props (`cartQuantity`, `onQuickAdd`, `onQuickChangeQty`, `simpleCartQtyByProduct`) so `React.memo(ProductCard)` no longer re-renders the grid on cart updates, hoisted `DRINK_NAME_RE`, skipped `reconcileCart` while `CartDrawer` is closed, added intent-based chunk preloading (`preloadProductModal` & `preloadCartDrawer`), wrapped category/subcategory/filter/view-mode updates in `startTransition`, conditionally mounted `FilterModal` only when open, and shared `categoriesById` with `LandingPage`.
+
 ---
 
 ## 2. Key File Map
@@ -541,14 +551,14 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-24`, directly before the final `.modal-art > img.is-loaded` 1-line transition fix):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly before the final `خيارات الفلترة` & empty-category filter edits):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | 16 files / 79 tests passed (`npm test --prefix menu-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
+| `menu-web` | 16 files / 79 tests passed (`npm test --prefix menu-web`, `2026-12-25`) | `tsc -b && vite build` passed (`2026-12-25`) |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
-| Browser verification | Live Mobile (`390×844`) & Desktop (`1440×900`) empty cart centering & single-product skeleton checks on `5173` (`2026-12-24`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
+| Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 

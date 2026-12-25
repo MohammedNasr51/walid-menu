@@ -41,9 +41,6 @@ type Props = {
   showSmartBadges?: boolean;
   favoriteSet?: Set<string>;
   onToggleFavoriteId?: (productId: string) => void;
-  cartQtyByProduct?: Map<string, number>;
-  onQuickAddProduct?: (product: Product) => void;
-  onQuickChangeProductQty?: (nextQty: number, product: Product) => void;
   onSelectProduct?: (product: Product) => void;
   language: Language;
   t: Translate;
@@ -65,9 +62,6 @@ export function ProductModal({
   showSmartBadges = true,
   favoriteSet,
   onToggleFavoriteId,
-  cartQtyByProduct,
-  onQuickAddProduct,
-  onQuickChangeProductQty,
   onSelectProduct,
   language,
   t,
@@ -909,9 +903,6 @@ export function ProductModal({
                   showSmartBadges={showSmartBadges}
                   isFavorite={favoriteSet?.has(item._id) ?? false}
                   onToggleFavorite={onToggleFavoriteId}
-                  cartQuantity={cartQtyByProduct?.get(item._id) ?? 0}
-                  onQuickAdd={onQuickAddProduct}
-                  onQuickChangeQty={onQuickChangeProductQty}
                   onOpen={onSelectProduct}
                 />
               ))}

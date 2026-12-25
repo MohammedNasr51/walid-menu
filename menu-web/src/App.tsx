@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Toaster, toast } from "sonner";
@@ -50,8 +50,24 @@ import { applyDynamicSeo } from "./seo";
 import { useFocusTrap } from "./hooks/useFocusTrap";
 import { evaluateWorkingHours, getClosedCopy, getOpenCopy } from "./workingHours";
 
-const CartDrawer = lazy(() => import("./components/CartDrawer").then((m) => ({ default: m.CartDrawer })));
-const ProductModal = lazy(() => import("./components/ProductModal").then((m) => ({ default: m.ProductModal })));
+const loadCartDrawer = () => import("./components/CartDrawer");
+const loadProductModal = () => import("./components/ProductModal");
+const CartDrawer = lazy(() => loadCartDrawer().then((m) => ({ default: m.CartDrawer })));
+const ProductModal = lazy(() => loadProductModal().then((m) => ({ default: m.ProductModal })));
+
+let cartPreloaded = false;
+const preloadCartDrawer = () => {
+  if (cartPreloaded) return;
+  cartPreloaded = true;
+  void loadCartDrawer();
+};
+
+let productModalPreloaded = false;
+const preloadProductModal = () => {
+  if (productModalPreloaded) return;
+  productModalPreloaded = true;
+  void loadProductModal();
+};
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 const MENU_CACHE_PREFIX = "waleed-menu-cache-v1:";
@@ -539,33 +555,6 @@ export function App() {
     }
   }, [openCart]);
 
-  const quickAddProduct = useCallback((product: Product) => {
-    addToCart({
-      id: crypto.randomUUID(),
-      productId: product._id,
-      productName: { ar: product.name.ar || "", en: product.name.en || "" },
-      quantity: 1,
-      choices: [],
-      note: "",
-    });
-  }, [addToCart]);
-
-  const quickChangeProductQty = useCallback((nextQty: number, product: Product) => {
-    setCart((current) => {
-      const target = current.find(
-        (line) =>
-          !line.offerId &&
-          !line.offerItems &&
-          line.productId === product._id &&
-          line.choices.length === 0 &&
-          !line.note.trim(),
-      );
-      if (!target) return current;
-      if (nextQty <= 0) return removeCartLine(current, target.id);
-      return current.map((line) => (line.id === target.id ? { ...line, quantity: nextQty } : line));
-    });
-  }, []);
-
   const chooseOffer = useCallback((offer: Offer) => {
     const curLang = languageRef.current;
     try {
@@ -628,23 +617,27 @@ export function App() {
         topLevel.push(cat);
       }
     }
-    return topLevel.map((parent) => {
-      const subs = (childrenByParent.get(parent._id) ?? []).map((sub) => ({
-        category: sub,
-        count: countByCat.get(sub._id) ?? 0,
-      }));
-      const totalCount =
-        (countByCat.get(parent._id) ?? 0) + subs.reduce((sum, s) => sum + s.count, 0);
-      const thumbnail =
-        thumbByCat.get(parent._id) ||
-        subs.map((s) => thumbByCat.get(s.category._id)).find(Boolean);
-      return {
-        category: parent,
-        subcategories: subs,
-        count: totalCount,
-        thumbnail,
-      };
-    });
+    return topLevel
+      .map((parent) => {
+        const subs = (childrenByParent.get(parent._id) ?? [])
+          .map((sub) => ({
+            category: sub,
+            count: countByCat.get(sub._id) ?? 0,
+          }))
+          .filter((sub) => sub.count > 0);
+        const totalCount =
+          (countByCat.get(parent._id) ?? 0) + subs.reduce((sum, s) => sum + s.count, 0);
+        const thumbnail =
+          thumbByCat.get(parent._id) ||
+          subs.map((s) => thumbByCat.get(s.category._id)).find(Boolean);
+        return {
+          category: parent,
+          subcategories: subs,
+          count: totalCount,
+          thumbnail,
+        };
+      })
+      .filter((group) => group.count > 0);
   }, [menuQuery.data]);
 
   const resolvedCategoryId = useMemo(() => {
@@ -752,14 +745,6 @@ export function App() {
     () => (menuQuery.data?.products ?? []).filter((p) => favoriteSet.has(p._id)).length,
     [menuQuery.data, favoriteSet],
   );
-  const simpleCartQtyByProduct = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const line of cart) {
-      if (line.offerId || line.offerItems || line.choices.length > 0 || line.note.trim()) continue;
-      map.set(line.productId, line.quantity);
-    }
-    return map;
-  }, [cart]);
   const offerCartQtyById = useMemo(() => {
     const map = new Map<string, number>();
     for (const line of cart) {
@@ -957,9 +942,11 @@ export function App() {
   const showFloatingCartFab = route.view !== "cart" && !showMobileProductModal;
 
   const chooseCategory = (id: string, subcategoryId?: string) => {
-    setSelectedCategoryId(id);
-    setSelectedSubcategoryId(subcategoryId || "");
-    setSearch("");
+    startTransition(() => {
+      setSelectedCategoryId(id);
+      setSelectedSubcategoryId(subcategoryId || "");
+      setSearch("");
+    });
     document.querySelector(".menu-content")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -1074,9 +1061,6 @@ export function App() {
               showSmartBadges={showSmartBadges}
               favoriteSet={favoriteSet}
               onToggleFavoriteId={toggleFavorite}
-              cartQtyByProduct={simpleCartQtyByProduct}
-              onQuickAddProduct={quickAddProduct}
-              onQuickChangeProductQty={quickChangeProductQty}
               onSelectProduct={openProduct}
               language={language}
               t={t}
@@ -1088,12 +1072,12 @@ export function App() {
           <LandingPage
             data={data}
             categoryGroups={categoryGroups}
+            categoriesById={categoriesById}
             language={language}
             t={t}
             menuHref={menuHref}
             showSmartBadges={showSmartBadges}
             favoriteSet={favoriteSet}
-            simpleCartQtyByProduct={simpleCartQtyByProduct}
             offerCartQtyById={offerCartQtyById}
             offerError={offerError}
             onOffersReady={markOffersReady}
@@ -1101,8 +1085,7 @@ export function App() {
             onChangeOfferQty={changeOfferQty}
             onGoMenu={navigateToMenu}
             onToggleFavorite={toggleFavorite}
-            onQuickAdd={quickAddProduct}
-            onQuickChangeQty={quickChangeProductQty}
+            onProductIntent={preloadProductModal}
             onOpenProduct={openProduct}
           />
         ) : (
@@ -1144,13 +1127,13 @@ export function App() {
                   aria-expanded={filterModalOpen}
                   aria-label={
                     activeFilterCount > 0
-                      ? (language === "ar" ? `تصفية وترتيب (${activeFilterCount} مفعّل)` : `Filter & sort (${activeFilterCount} active)`)
-                      : (language === "ar" ? "تصفية وترتيب المنتجات" : "Filter & sort products")
+                      ? (language === "ar" ? `فلترة وترتيب (${activeFilterCount} مفعّل)` : `Filter & sort (${activeFilterCount} active)`)
+                      : (language === "ar" ? "فلترة وترتيب المنتجات" : "Filter & sort products")
                   }
                   onClick={() => setFilterModalOpen(true)}
                 >
                   <SlidersHorizontal aria-hidden="true" />
-                  <span>{language === "ar" ? "تصفية" : "Filter"}</span>
+                  <span>{language === "ar" ? "فلترة" : "Filter"}</span>
                   {activeFilterCount > 0 && <b className="menu-filter-badge">{activeFilterCount}</b>}
                 </button>
               </div>
@@ -1202,7 +1185,7 @@ export function App() {
                       aria-pressed={viewMode === "grid"}
                       aria-label={language === "ar" ? "عرض شبكي" : "Grid view"}
                       title={language === "ar" ? "عرض شبكي" : "Grid view"}
-                      onClick={() => setViewMode("grid")}
+                      onClick={() => startTransition(() => setViewMode("grid"))}
                     >
                       <Grip aria-hidden="true" />
                     </button>
@@ -1212,7 +1195,7 @@ export function App() {
                       aria-pressed={viewMode === "list"}
                       aria-label={language === "ar" ? "عرض قائمة" : "List view"}
                       title={language === "ar" ? "عرض قائمة" : "List view"}
-                      onClick={() => setViewMode("list")}
+                      onClick={() => startTransition(() => setViewMode("list"))}
                     >
                       <ListIcon aria-hidden="true" />
                     </button>
@@ -1232,7 +1215,7 @@ export function App() {
                     role="tab"
                     aria-selected={!effectiveSubcategoryId}
                     className={!effectiveSubcategoryId ? "active" : ""}
-                    onClick={() => setSelectedSubcategoryId("")}
+                    onClick={() => startTransition(() => setSelectedSubcategoryId(""))}
                   >
                     <span>{language === "ar" ? "الكل" : "All"}</span>
                     <small>{activeGroup.count}</small>
@@ -1246,7 +1229,7 @@ export function App() {
                         aria-selected={subActive}
                         key={sub.category._id}
                         className={subActive ? "active" : ""}
-                        onClick={() => setSelectedSubcategoryId(sub.category._id)}
+                        onClick={() => startTransition(() => setSelectedSubcategoryId(sub.category._id))}
                       >
                         <span>{t(sub.category.name)}</span>
                         <small>{sub.count}</small>
@@ -1302,9 +1285,7 @@ export function App() {
                               showSmartBadges={showSmartBadges}
                               isFavorite={favoriteSet.has(product._id)}
                               onToggleFavorite={toggleFavorite}
-                              cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
-                              onQuickAdd={quickAddProduct}
-                              onQuickChangeQty={quickChangeProductQty}
+                              onIntent={preloadProductModal}
                               onOpen={openProduct}
                             />
                           ))}
@@ -1340,9 +1321,7 @@ export function App() {
                     showSmartBadges={showSmartBadges}
                     isFavorite={favoriteSet.has(product._id)}
                     onToggleFavorite={toggleFavorite}
-                    cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
-                    onQuickAdd={quickAddProduct}
-                    onQuickChangeQty={quickChangeProductQty}
+                    onIntent={preloadProductModal}
                     onOpen={openProduct}
                   />
                 ))}</div>
@@ -1378,31 +1357,33 @@ export function App() {
       <ScrollReveal variant="fade">
         <Footer data={data} language={language} t={t} />
       </ScrollReveal>
-      <FilterModal
-        open={filterModalOpen}
-        language={language}
-        resultCount={visibleProducts.length}
-        activeFilterCount={activeFilterCount}
-        availableOnly={availableOnly}
-        discountedOnly={discountedOnly}
-        featuredOnly={featuredOnly}
-        favoritesOnly={favoritesOnly}
-        activeFavoriteCount={activeFavoriteCount}
-        smartBadgeFilter={smartBadgeFilter}
-        availableSmartBadges={availableSmartBadges}
-        salesUnitFilter={salesUnitFilter}
-        hasKgProducts={hasKgProducts}
-        sortBy={sortBy}
-        onToggleAvailable={() => setAvailableOnly((cur) => !cur)}
-        onToggleDiscounted={() => setDiscountedOnly((cur) => !cur)}
-        onToggleFeatured={() => setFeaturedOnly((cur) => !cur)}
-        onToggleFavorites={() => setFavoritesOnly((cur) => !cur)}
-        onChangeSmartBadge={setSmartBadgeFilter}
-        onChangeSalesUnit={setSalesUnitFilter}
-        onChangeSort={setSortBy}
-        onReset={resetPopupFilters}
-        onClose={() => setFilterModalOpen(false)}
-      />
+      {filterModalOpen && (
+        <FilterModal
+          open={filterModalOpen}
+          language={language}
+          resultCount={visibleProducts.length}
+          activeFilterCount={activeFilterCount}
+          availableOnly={availableOnly}
+          discountedOnly={discountedOnly}
+          featuredOnly={featuredOnly}
+          favoritesOnly={favoritesOnly}
+          activeFavoriteCount={activeFavoriteCount}
+          smartBadgeFilter={smartBadgeFilter}
+          availableSmartBadges={availableSmartBadges}
+          salesUnitFilter={salesUnitFilter}
+          hasKgProducts={hasKgProducts}
+          sortBy={sortBy}
+          onToggleAvailable={() => startTransition(() => setAvailableOnly((cur) => !cur))}
+          onToggleDiscounted={() => startTransition(() => setDiscountedOnly((cur) => !cur))}
+          onToggleFeatured={() => startTransition(() => setFeaturedOnly((cur) => !cur))}
+          onToggleFavorites={() => startTransition(() => setFavoritesOnly((cur) => !cur))}
+          onChangeSmartBadge={(next) => startTransition(() => setSmartBadgeFilter(next))}
+          onChangeSalesUnit={(next) => startTransition(() => setSalesUnitFilter(next))}
+          onChangeSort={(next) => startTransition(() => setSortBy(next))}
+          onReset={() => startTransition(resetPopupFilters)}
+          onClose={() => setFilterModalOpen(false)}
+        />
+      )}
       {showMobileProductModal && selectedProduct && (
         <Suspense
           fallback={
@@ -1470,6 +1451,8 @@ export function App() {
           ref={cartFabRef}
           type="button"
           className={`cart-fab${totalCartItems > 0 ? " has-items" : ""}${cartBump ? " is-bumping" : ""}`}
+          onPointerEnter={preloadCartDrawer}
+          onTouchStart={preloadCartDrawer}
           onClick={openCart}
           aria-label={language === "ar" ? `السلة: ${totalCartItems} أصناف` : `Cart: ${totalCartItems} items`}
         >

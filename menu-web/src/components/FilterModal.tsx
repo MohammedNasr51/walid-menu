@@ -117,7 +117,7 @@ export function FilterModal({
               <SlidersHorizontal />
             </span>
             <div>
-              <h2 id="filter-modal-title">{ar ? "تصفية وترتيب المنيو" : "Filter & Sort Menu"}</h2>
+              <h2 id="filter-modal-title">{ar ? "فلترة وترتيب المنيو" : "Filter & Sort Menu"}</h2>
               <small>
                 {ar
                   ? `${resultCount} صنف مطابق حاليًا`
@@ -162,7 +162,7 @@ export function FilterModal({
           </section>
 
           <section className="filter-group" aria-labelledby="filter-toggles-heading">
-            <h3 id="filter-toggles-heading">{ar ? "خيارات التصفية" : "Filter options"}</h3>
+            <h3 id="filter-toggles-heading">{ar ? "خيارات الفلترة" : "Filter options"}</h3>
             <div className="filter-toggle-wrap">
               <button
                 type="button"

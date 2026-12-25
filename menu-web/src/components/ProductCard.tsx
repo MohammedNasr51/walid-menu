@@ -22,12 +22,12 @@ type Props = {
   showSmartBadges?: boolean;
   isFavorite?: boolean;
   onToggleFavorite?: (productId: string) => void;
-  cartQuantity?: number;
-  onQuickAdd?: (product: Product) => void;
-  onQuickChangeQty?: (nextQty: number, product: Product) => void;
+  onIntent?: () => void;
   index?: number;
   onOpen: (product: Product) => void;
 };
+
+const DRINK_NAME_RE = /drink|latte|coffee|shake|matcha/i;
 
 const SMART_BADGE_META: Record<SmartBadgeKey, { ar: string; en: string; className: string }> = {
   most_ordered: { ar: "الأكثر طلبًا", en: "Most ordered", className: "smart-badge smart-badge-ordered" },
@@ -74,10 +74,11 @@ export const ProductCard = memo(function ProductCard({
   showSmartBadges = true,
   isFavorite = false,
   onToggleFavorite,
+  onIntent,
   index = 0,
   onOpen,
 }: Props) {
-  const isDrink = /drink|latte|coffee|shake|matcha/i.test(product.name.en);
+  const isDrink = DRINK_NAME_RE.test(product.name.en);
   const discount = product.discount;
   const cardRef = useRef<HTMLElement>(null);
   const [inView, setInView] = useState(() => !shouldAnimateOnScroll());
@@ -132,6 +133,8 @@ export const ProductCard = memo(function ProductCard({
       ref={cardRef}
       className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
       style={{ "--item-index": index % 3 } as React.CSSProperties}
+      onPointerEnter={onIntent}
+      onTouchStart={onIntent}
     >
       {showImage && (
         <div className="product-art">

@@ -100,7 +100,8 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   const customerValidation = validateCustomerInfo(customer, language);
   const showFieldError = (field: CustomerInfoField) =>
     Boolean((customerSubmitted || touchedFields[field]) && customerValidation.errors[field]);
-  const { lines: validLines, issues } = reconcileCart(lines, products, offers, language);
+  const { lines: validLines, issues } =
+    open || asPage ? reconcileCart(lines, products, offers, language) : { lines, issues: [] as string[] };
   const validLineIds = new Set(validLines.map((line) => line.id));
   const totalCartItems = cartItemCount(lines, products);
 

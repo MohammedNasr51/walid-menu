@@ -84,7 +84,7 @@ export function MenuSkeleton({
       aria-busy="true"
       aria-label={ar ? "جارٍ تحميل المنيو…" : "Loading menu…"}
     >
-      <header className="site-header has-primary-nav has-closed-status">
+      <header className={`site-header has-primary-nav has-closed-status${!isLanding ? " is-menu-compact" : ""}`}>
         <div className="topbar">
           <div className="brand-group">
             <div className="brand-logo">
@@ -279,7 +279,7 @@ export function MenuSkeleton({
                   aria-hidden="true"
                 >
                   <SlidersHorizontal aria-hidden="true" />
-                  <span>{ar ? "تصفية" : "Filter"}</span>
+                  <span>{ar ? "فلترة" : "Filter"}</span>
                 </button>
               </div>
 

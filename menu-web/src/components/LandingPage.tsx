@@ -10,7 +10,7 @@ import { Locations } from "./Locations";
 import { ProductCard } from "./ProductCard";
 import { ScrollReveal } from "./ScrollReveal";
 import { SmartImage } from "./SmartImage";
-import type { Language, MenuData, Offer, Product, Translate } from "../types";
+import type { Category, Language, MenuData, Offer, Product, Translate } from "../types";
 import { getCategorySlug } from "../utils";
 
 const FeedbackSection = lazy(() => import("./FeedbackSection").then((m) => ({ default: m.FeedbackSection })));
@@ -19,12 +19,12 @@ const OffersBanner = lazy(() => import("./OffersBanner").then((m) => ({ default:
 type Props = {
   data: MenuData;
   categoryGroups: CategoryGroupMeta[];
+  categoriesById: Map<string, Category>;
   language: Language;
   t: Translate;
   menuHref: string;
   showSmartBadges: boolean;
   favoriteSet: Set<string>;
-  simpleCartQtyByProduct: Map<string, number>;
   offerCartQtyById: Map<string, number>;
   offerError: string;
   onOffersReady: () => void;
@@ -32,20 +32,19 @@ type Props = {
   onChangeOfferQty: (offer: Offer, nextQty: number) => void;
   onGoMenu: (categoryId?: string, subcategoryId?: string) => void;
   onToggleFavorite: (productId: string) => void;
-  onQuickAdd: (product: Product) => void;
-  onQuickChangeQty: (nextQty: number, product: Product) => void;
+  onProductIntent?: () => void;
   onOpenProduct: (product: Product) => void;
 };
 
 export function LandingPage({
   data,
   categoryGroups,
+  categoriesById,
   language,
   t,
   menuHref,
   showSmartBadges,
   favoriteSet,
-  simpleCartQtyByProduct,
   offerCartQtyById,
   offerError,
   onOffersReady,
@@ -53,17 +52,11 @@ export function LandingPage({
   onChangeOfferQty,
   onGoMenu,
   onToggleFavorite,
-  onQuickAdd,
-  onQuickChangeQty,
+  onProductIntent,
   onOpenProduct,
 }: Props) {
   const ar = language === "ar";
   const ExploreArrow = ar ? ArrowLeft : ArrowRight;
-
-  const categoriesById = useMemo(
-    () => new Map(data.categories.map((cat) => [cat._id, cat])),
-    [data.categories],
-  );
 
   const signaturePicks = useMemo(() => {
     const ranked = [...data.products]
@@ -204,9 +197,7 @@ export function LandingPage({
                 showSmartBadges={showSmartBadges}
                 isFavorite={favoriteSet.has(product._id)}
                 onToggleFavorite={onToggleFavorite}
-                cartQuantity={simpleCartQtyByProduct.get(product._id) ?? 0}
-                onQuickAdd={onQuickAdd}
-                onQuickChangeQty={onQuickChangeQty}
+                onIntent={onProductIntent}
                 onOpen={onOpenProduct}
               />
             ))}
