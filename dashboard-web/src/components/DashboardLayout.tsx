@@ -162,6 +162,17 @@ type Props = { user: User; page: PageId; onNavigate: (page: PageId) => void; chi
 export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px)").matches,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 900px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
   const [theme, setTheme] = useState<"light" | "dark">(readDashboardTheme);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -309,7 +320,12 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
       onPointerDown={(event) => { event.preventDefault(); setSidebarOpen(false); }}
       onClick={() => setSidebarOpen(false)}
     />
-    <aside ref={asideRef} className={sidebarOpen ? "open" : ""}>
+    <aside
+      ref={asideRef}
+      className={sidebarOpen ? "open" : ""}
+      aria-hidden={isMobileViewport && !sidebarOpen ? "true" : undefined}
+      inert={isMobileViewport && !sidebarOpen ? true : undefined}
+    >
       <div className="brand"><img src={sidebarLogo} alt={sidebarBrandName} width={53} height={53} /><div><b>{sidebarBrandName}</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X aria-hidden="true" /></button></div>
       <nav aria-label="أقسام لوحة التحكم">
         {navigationGroups.map((group) => {

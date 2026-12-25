@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
+import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLoaderCircle as LoaderCircle, LuLogOut as LogOut } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { PageTitle } from "../components/PageTitle";
@@ -76,6 +76,7 @@ export function AccountPage({ user }: { user: User }) {
 
       <form className="ordering-settings-card" onSubmit={submitPassword} noValidate>
         <h3><KeyRound /> تغيير كلمة المرور</h3>
+        <fieldset className="form-fieldset" disabled={pending}>
         <label>كلمة المرور الحالية
           <input type="password" value={currentPassword} onChange={(e) => { setError(""); setCurrentPassword(e.target.value); }} required />
         </label>
@@ -85,6 +86,7 @@ export function AccountPage({ user }: { user: User }) {
         <label>تأكيد كلمة المرور الجديدة
           <input type="password" value={confirmPassword} onChange={(e) => { setError(""); setConfirmPassword(e.target.value); }} required minLength={8} />
         </label>
+        </fieldset>
         {error && (
           <div className="status-message error" role="alert">
             <AlertCircle aria-hidden="true" />
@@ -92,7 +94,7 @@ export function AccountPage({ user }: { user: User }) {
           </div>
         )}
         <button className="primary" disabled={pending}>
-          {pending ? "جارٍ التحديث..." : "تحديث كلمة المرور"}
+          {pending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ التحديث…</> : "تحديث كلمة المرور"}
         </button>
       </form>
     </div>

@@ -613,6 +613,19 @@
 - **Dashboard Textarea Polish & Thin Colored Scrollbars (`dashboard-web/src/crud.css`):**
   - Upgraded all dashboard `<textarea>` elements with refined rounded shape (`14px`), comfortable height (`92–220px`), smooth focus ring, and sleek `5px` custom colored scrollbars (brand teal in light mode, warm gold in dark mode) with transparent tracks while keeping modal container scrollbars hidden.
 
+### 1.45 Final Pre-Launch Audit Fixes Across Dashboard & Public Menu (2026-12-25)
+
+- **Dashboard Modals, Drawer A11y & Form Polish (`dashboard-web/src/components/CreateResourceModal.tsx`, `ResourceDetailModal.tsx`, `DashboardLayout.tsx`, `pages/OffersPage.tsx`, `AccountPage.tsx`, `ChangePasswordPage.tsx`, `OrderingSettingsPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `crud.css`):**
+  - Portal-mounted `CreateResourceModal`, `ResourceDetailModal`, and `OffersPage`'s Offer Detail modal into `document.body` with `.overlay { z-index: 120 }` and deepened dark-mode overlay (`rgba(4, 14, 14, 0.88)`) and `.detail-dialog` surface (`#132826`) so the scroll-to-top FAB never overlaps modals.
+  - Added `onError` image guard and explicit `width`/`height` on Offer Detail and Resource Detail preview images; added `aria-hidden="true"` and `inert` on the closed mobile sidebar drawer.
+  - Fixed Product modal description labels (`الوصف بالعربية` / `English description`, reserving "address" for Locations), bumped mobile table action buttons to `44×44px`, fixed `RolesPage` builtin card spacing & concise placeholders, and standardized `<fieldset disabled>`, `<LoaderCircle>` spinners, and Unicode `…` across Account, ChangePassword, OrderingSettings, and Staff forms.
+- **Public Menu Cart Validation, Footer Clearance & Grid Polish (`menu-web/src/components/CartDrawer.tsx`, `App.tsx`, `styles.css`):**
+  - Removed redundant top toast and bottom alert banner on client-side cart customer validation so inline field errors appear once and focus/scroll cleanly without overlapping the cart header.
+  - Increased mobile `footer.site-footer` bottom padding to `148px` so footer social icons and buttons clear the floating Cart bar and Back-to-Top FAB.
+  - Increased `كل الأصناف` showcase section preview from 4 to 6 items for balanced 3-column desktop / 2-column mobile rows (no orphan 4th card) and centered `.modal-art:not(.has-photo)` fallback icons vertically.
+- **Reference-Counted Page Scroll Lock (`menu-web/src/scrollLock.ts`, `scrollLock.test.ts`, `CartDrawer.tsx`, `ProductModal.tsx`, `FilterModal.tsx`, `CategorySidebar.tsx`, `OffersBanner.tsx`):**
+  - Added `lockPageScroll()` so overlapping modals/drawers restore `html`/`body` overflow and overscroll styles safely only when the final active lock releases.
+
 ---
 
 ## 2. Key File Map
@@ -624,15 +637,15 @@
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Section 1.44 edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, directly after Section 1.45 builds & live browser re-verification on `5173` and `5174` with 0 console errors):
 
 | App | Tests | Build |
 | --- | --- | --- |

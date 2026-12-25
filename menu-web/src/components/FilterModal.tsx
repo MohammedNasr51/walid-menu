@@ -9,6 +9,7 @@ import {
   LuX as X,
 } from "react-icons/lu";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { lockPageScroll } from "../scrollLock";
 import type { ProductSort, ProductUnitFilter } from "../productSearch";
 import type { Language, SmartBadgeKey } from "../types";
 
@@ -99,11 +100,10 @@ export function FilterModal({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, onClose]);

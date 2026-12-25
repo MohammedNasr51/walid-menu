@@ -20,6 +20,7 @@ import "swiper/css/pagination";
 import { maxOfferQuantity } from "../cart";
 import type { Language, Offer, Translate } from "../types";
 import { formatMoney } from "../utils";
+import { lockPageScroll } from "../scrollLock";
 import { SmartImage } from "./SmartImage";
 
 type Props = {
@@ -75,11 +76,10 @@ export function OffersBanner({ offers, language, t, onChoose, error, offerQuanti
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setLightboxOffer(null);
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", onKeyDown);
       if (!autoplayPaused) swiperRef.current?.autoplay?.start();
     };

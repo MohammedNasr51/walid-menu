@@ -27,6 +27,7 @@ import { QuantityStepper } from "./QuantityStepper";
 import { SmartImage } from "./SmartImage";
 import { useFocusTrap } from "../hooks/useFocusTrap";
 import { isValidQuantity } from "../quantity";
+import { lockPageScroll } from "../scrollLock";
 
 type Props = {
   product: Product;
@@ -208,12 +209,11 @@ export function ProductModal({
       const closeOnEscape = (event: KeyboardEvent) => {
         if (event.key === "Escape") setLightboxOpen(false);
       };
-      const previousBodyOverflow = document.body.style.overflow;
+      const unlockScroll = lockPageScroll();
       document.addEventListener("keydown", closeOnEscape);
-      document.body.style.overflow = "hidden";
       return () => {
         document.removeEventListener("keydown", closeOnEscape);
-        document.body.style.overflow = previousBodyOverflow;
+        unlockScroll();
       };
     }
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -221,15 +221,11 @@ export function ProductModal({
       if (lightboxOpen) setLightboxOpen(false);
       else requestClose();
     };
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const unlockScroll = lockPageScroll({ lockRoot: true });
     document.addEventListener("keydown", closeOnEscape);
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", closeOnEscape);
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousHtmlOverflow;
+      unlockScroll();
     };
   }, [requestClose, lightboxOpen, asPage]);
 

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLogOut as LogOut } from "react-icons/lu";
+import { LuCircleAlert as AlertCircle, LuKeyRound as KeyRound, LuLoaderCircle as LoaderCircle, LuLogOut as LogOut } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import type { User } from "../types";
@@ -55,11 +55,12 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
   return (
     <div className="login" dir="rtl">
       <section>
-        <img src="/logo.png" alt="وليد الطنطاوي" />
+        <img src="/logo.png" alt="وليد الطنطاوي" width={64} height={64} />
         <span>تأمين الحساب</span>
         <h1>تغيير كلمة المرور المؤقتة</h1>
         <p>مرحباً {user.name}، يُرجى تعيين كلمة مرور جديدة قبل الدخول إلى لوحة التحكم.</p>
         <form onSubmit={submit} noValidate>
+          <fieldset className="form-fieldset" disabled={pending}>
           <label>
             كلمة المرور المؤقتة الحالية
             <input type="password" value={currentPassword} onChange={(e) => { setError(""); setCurrentPassword(e.target.value); }} required />
@@ -72,9 +73,10 @@ export function ChangePasswordPage({ user, onSuccess }: Props) {
             تأكيد كلمة المرور الجديدة
             <input type="password" value={confirmPassword} onChange={(e) => { setError(""); setConfirmPassword(e.target.value); }} required minLength={8} />
           </label>
+          </fieldset>
           {error && <div className="form-error" role="alert"><AlertCircle aria-hidden="true" /><span>{error}</span></div>}
           <button disabled={pending}>
-            <KeyRound /> {pending ? "جارٍ الحفظ..." : "حفظ كلمة المرور والدخول"}
+            {pending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : <><KeyRound aria-hidden="true" /> حفظ كلمة المرور والدخول</>}
           </button>
         </form>
         <button type="button" className="secondary" style={{ marginTop: 14, width: "100%", justifyContent: "center" }} onClick={logout}>

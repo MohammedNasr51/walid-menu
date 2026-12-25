@@ -1121,7 +1121,7 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
   .empty-state { min-height: 240px; }
   .location-grid { grid-template-columns: 1fr; }
   .section-title { margin-top: 42px; }
-  footer.site-footer { text-align: center; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  footer.site-footer { text-align: center; padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
   .footer-main { flex-direction: column; justify-content: center; }
   .footer-logo { margin: 0 auto 4px; }
   .footer-socials { margin-inline-start: 0; justify-content: center; }
@@ -1572,6 +1572,7 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
 .modal-inline-badges .inline-discount-badge { padding: 4px 10px; border-radius: 999px; background: #b63b35; color: #fff; font-size: 12px; font-weight: 800; }
 .modal-inline-badges .inline-unavailable-badge { padding: 4px 10px; border-radius: 999px; background: #173b39e8; color: #fff; font-size: 12px; font-weight: 700; }
 .modal-art { position: relative; height: 100%; min-height: 0; align-items: stretch; overflow: hidden; }
+.modal-art:not(.has-photo) { place-items: center; align-items: center; }
 .modal-art.has-photo { background: #0f1e1d; cursor: zoom-in; }
 .modal-art.has-photo::after {
   content: "";

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -333,7 +334,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const hasConflict = save.isError && isConflictError(save.error);
   const displayedError = validationError || (save.isError ? friendlyError(save.error, "تعذر حفظ التغييرات. يرجى مراجعة الحقول والمحاولة مرة أخرى.") : "");
 
-  return <div className="overlay" onMouseDown={() => !save.isPending && onClose()}>
+  const modalNode = <div className="overlay" dir="rtl" onMouseDown={() => !save.isPending && onClose()}>
     <form
       className="dialog resource-dialog"
       role="dialog"
@@ -347,7 +348,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       <span>{editing ? "تعديل المحتوى" : "عنصر جديد"}</span><h2 id="resource-dialog-title">{editing ? `تعديل ${resourceNames[type]}` : `إضافة ${resourceNames[type]}`}</h2>
       <fieldset className="form-fieldset" disabled={save.isPending}>
       <div className="two"><label>الاسم بالعربية<input name="ar" defaultValue={displayName?.ar} aria-invalid={Boolean(fieldErrors.ar)} onChange={() => clearFieldError("ar")} required />{fieldErrors.ar && <small className="field-error">{fieldErrors.ar}</small>}</label><label>English name<input name="en" dir="ltr" defaultValue={displayName?.en} aria-invalid={Boolean(fieldErrors.en)} onChange={() => clearFieldError("en")} required />{fieldErrors.en && <small className="field-error">{fieldErrors.en}</small>}</label></div>
-      <div className="two"><label>الوصف / العنوان بالعربية<textarea name="detailsAr" defaultValue={details?.ar} /></label><label>English description / address<textarea name="detailsEn" dir="ltr" defaultValue={details?.en} /></label></div>
+      <div className="two"><label>{type === "locations" ? "العنوان بالعربية" : "الوصف بالعربية"}<textarea name="detailsAr" defaultValue={details?.ar} /></label><label>{type === "locations" ? "English address" : "English description"}<textarea name="detailsEn" dir="ltr" defaultValue={details?.en} /></label></div>
       {type === "categories" && (
         <label>
           القسم الرئيسي (اختياري — لإنشاء قسم فرعي)
@@ -445,4 +446,6 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       <button className="primary submit-button" disabled={save.isPending || imageUploading}>{save.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : imageUploading ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> بانتظار اكتمال رفع الصورة…</> : editing ? "حفظ التعديلات" : "إضافة العنصر"}</button>
     </form>
   </div>;
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }

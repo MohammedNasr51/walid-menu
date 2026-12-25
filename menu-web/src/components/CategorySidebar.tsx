@@ -14,6 +14,7 @@ import { ALL_CATEGORY_ID } from "../productSearch";
 import type { Category, Language, Translate } from "../types";
 import { SmartImage } from "./SmartImage";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { lockPageScroll } from "../scrollLock";
 
 export type CategoryGroupMeta = {
   category: Category;
@@ -119,11 +120,10 @@ export function CategorySidebar({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeExplorer();
     };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockPageScroll();
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [explorerOpen]);

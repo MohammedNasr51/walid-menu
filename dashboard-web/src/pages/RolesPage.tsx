@@ -178,7 +178,7 @@ export function RolesPage({ user }: { user: User }) {
               aria-invalid={Boolean(nameError)}
               value={name}
               onChange={(e) => { setValidationError(""); setNameError(""); setName(e.target.value); }}
-              placeholder="مثال: كاشير الطلبات أو مسؤول المنتجات"
+              placeholder="مثال: كاشير الطلبات"
               minLength={2}
               maxLength={60}
               required
@@ -190,7 +190,7 @@ export function RolesPage({ user }: { user: User }) {
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="مثال: متابعة الطلبات وتحديث توفر الأصناف"
+              placeholder="مثال: متابعة الطلبات وتوفر الأصناف"
               maxLength={200}
             />
           </label>
@@ -285,7 +285,7 @@ export function RolesPage({ user }: { user: User }) {
         <div className="order-card roles-builtin-card">
           <div className="audit-actor">
             <span className="audit-action-icon tone-teal" aria-hidden="true"><ShieldCheck /></span>
-            <div>
+            <div style={{ display: "grid", gap: 4 }}>
               <strong>الأدوار الأساسية في النظام</strong>
               <small>المدير (المشرف العام) يمتلك كل الصلاحيات دائمًا، ودور «محرر» هو الافتراضي عند عدم اختيار دور مخصص.</small>
             </div>

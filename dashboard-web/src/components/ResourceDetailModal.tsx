@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import {
   LuCakeSlice as CakeSlice,
@@ -58,8 +59,8 @@ export function ResourceDetailModal({
   const extras = item.extraGroups?.flatMap((g) => g.choices || []) || [];
   const hasDiscount = Boolean(item.discount && item.discount.type !== "none" && item.discount.value > 0);
 
-  return (
-    <div className="overlay" onMouseDown={onClose}>
+  const modalNode = (
+    <div className="overlay" dir="rtl" onMouseDown={onClose}>
       <div
         className="dialog detail-dialog"
         role="dialog"
@@ -99,7 +100,7 @@ export function ResourceDetailModal({
 
         {type === "products" && item.image && !imgFailed && (
           <div className="detail-media">
-            <img src={item.image} alt={titleAr} loading="lazy" onError={() => setImgFailed(true)} />
+            <img src={item.image} alt={titleAr} width={520} height={220} loading="lazy" onError={() => setImgFailed(true)} />
           </div>
         )}
 
@@ -201,4 +202,6 @@ export function ResourceDetailModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }

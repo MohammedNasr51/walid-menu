@@ -995,8 +995,8 @@ button:disabled {
   }
 
   .actions button {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-radius: 11px;
   }
 
@@ -2559,7 +2559,7 @@ html, body {
   overflow-x: clip;
 }
 .overlay {
-  z-index: 60;
+  z-index: 120;
 }
 .sidebar-backdrop {
   display: none;
@@ -4314,9 +4314,10 @@ html[data-theme="dark"] .qr article code {
   color: #e3f0ee;
 }
 html[data-theme="dark"] .overlay {
-  background: rgba(4, 14, 14, 0.78);
+  background: rgba(4, 14, 14, 0.88);
 }
 html[data-theme="dark"] .resource-dialog,
+html[data-theme="dark"] .detail-dialog,
 html[data-theme="dark"] .confirm-dialog {
   background: #132826;
   border-color: #264a47;

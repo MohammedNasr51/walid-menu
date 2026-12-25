@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -141,7 +142,12 @@ export function OffersPage({ user }: { user?: User }) {
   const [imageUploading, setImageUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DashboardOffer | null>(null);
   const [viewOffer, setViewOffer] = useState<DashboardOffer | null>(null);
+  const [offerImgFailed, setOfferImgFailed] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    setOfferImgFailed(false);
+  }, [viewOffer?._id, viewOffer?.image]);
 
   const products = productsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
@@ -1062,7 +1068,9 @@ export function OffersPage({ user }: { user?: User }) {
     )}
 
     {viewOffer && (
-      <div className="overlay" onMouseDown={() => setViewOffer(null)}>
+      (() => {
+        const offerDetailNode = (
+      <div className="overlay" dir="rtl" onMouseDown={() => setViewOffer(null)}>
         <div
           className="dialog detail-dialog"
           role="dialog"
@@ -1086,9 +1094,9 @@ export function OffersPage({ user }: { user?: User }) {
             </div>
           </div>
 
-          {viewOffer.image && (
+          {viewOffer.image && !offerImgFailed && (
             <div className="detail-media">
-              <img src={viewOffer.image} alt={viewOffer.title.ar || viewOffer.title.en} loading="lazy" />
+              <img src={viewOffer.image} alt={viewOffer.title.ar || viewOffer.title.en} width={520} height={220} loading="lazy" onError={() => setOfferImgFailed(true)} />
             </div>
           )}
 
@@ -1166,6 +1174,9 @@ export function OffersPage({ user }: { user?: User }) {
           </div>
         </div>
       </div>
+        );
+        return typeof document !== "undefined" ? createPortal(offerDetailNode, document.body) : offerDetailNode;
+      })()
     )}
 
     {deleteTarget && (

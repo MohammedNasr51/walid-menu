@@ -789,7 +789,7 @@ export function App() {
         });
         return {
           group,
-          preview: ranked.slice(0, 4),
+          preview: ranked.slice(0, 6),
           total: groupProducts.length,
         };
       })

@@ -53,6 +53,7 @@ import { getClosedCopy, type WorkingHoursStatus } from "../workingHours";
 import { QuantityStepper } from "./QuantityStepper";
 import { SmartImage } from "./SmartImage";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { lockPageScroll } from "../scrollLock";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
 const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -121,18 +122,8 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   // and block wheel/touch scroll-chaining at drawer boundaries.
   useEffect(() => {
     if (asPage || !open || typeof window === "undefined") return;
-    const root = document.documentElement;
-    const body = document.body;
     const overlay = overlayRef.current;
-    const prevRootOverflow = root.style.overflow;
-    const prevRootOverscroll = root.style.overscrollBehavior;
-    const prevBodyOverflow = body.style.overflow;
-    const prevBodyOverscroll = body.style.overscrollBehavior;
-
-    root.style.overflow = "hidden";
-    root.style.overscrollBehavior = "none";
-    body.style.overflow = "hidden";
-    body.style.overscrollBehavior = "none";
+    const unlockScroll = lockPageScroll({ lockRoot: true, lockOverscroll: true });
 
     const syncOverlayViewport = () => {
       if (!overlay) return;
@@ -233,10 +224,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         overlay.style.height = "";
         overlay.style.bottom = "";
       }
-      root.style.overflow = prevRootOverflow;
-      root.style.overscrollBehavior = prevRootOverscroll;
-      body.style.overflow = prevBodyOverflow;
-      body.style.overscrollBehavior = prevBodyOverscroll;
+      unlockScroll();
     };
   }, [open, asPage]);
 
@@ -249,20 +237,20 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
     if (!customerValidation.valid) {
       setCustomerSubmitted(true);
       setCustomerOpen(true);
+      setError("");
       const firstMissing = customerValidation.missingFields[0];
-      const firstFieldMessage = firstMissing ? customerValidation.errors[firstMissing] : undefined;
-      const message =
-        firstFieldMessage ||
-        (ar
-          ? "يرجى مراجعة بيانات التوصيل / الاستلام المطلوبة قبل إتمام الطلب."
-          : "Please check your required delivery/pickup details before ordering.");
-      setError(message);
-      toast.error(message);
       if (typeof window !== "undefined") {
         window.requestAnimationFrame(() => {
-          if (firstMissing === "name") nameInputRef.current?.focus();
-          else if (firstMissing === "phone") phoneInputRef.current?.focus();
-          else if (firstMissing === "address") addressInputRef.current?.focus();
+          const target =
+            firstMissing === "name"
+              ? nameInputRef.current
+              : firstMissing === "phone"
+                ? phoneInputRef.current
+                : firstMissing === "address"
+                  ? addressInputRef.current
+                  : null;
+          target?.focus();
+          target?.scrollIntoView({ behavior: "smooth", block: "center" });
         });
       }
       return;

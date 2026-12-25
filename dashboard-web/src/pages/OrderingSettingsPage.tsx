@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
   LuExternalLink as ExternalLink,
+  LuLoaderCircle as LoaderCircle,
   LuShare2 as Share2,
 } from "react-icons/lu";
 import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
@@ -206,7 +207,7 @@ export function OrderingSettingsPage({ user }: { user: User }) {
 
             {canEdit ? (
               <button className="primary settings-submit" disabled={saveWhatsapp.isPending}>
-                {saveWhatsapp.isPending ? "جارٍ الحفظ..." : "حفظ رقم الطلبات"}
+                {saveWhatsapp.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : "حفظ رقم الطلبات"}
               </button>
             ) : (
               <small className="settings-readonly-note">لا تملك صلاحية تعديل رقم الطلبات.</small>
@@ -314,7 +315,7 @@ export function OrderingSettingsPage({ user }: { user: User }) {
 
             {canEdit ? (
               <button className="primary settings-submit" disabled={saveSocial.isPending}>
-                {saveSocial.isPending ? "جارٍ الحفظ..." : "حفظ روابط التواصل"}
+                {saveSocial.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : "حفظ روابط التواصل"}
               </button>
             ) : (
               <small className="settings-readonly-note">لا تملك صلاحية تعديل روابط التواصل.</small>

@@ -6,6 +6,7 @@ import {
   LuCircleAlert as AlertCircle,
   LuCopy as Copy,
   LuKeyRound as KeyRound,
+  LuLoaderCircle as LoaderCircle,
   LuShield as Shield,
   LuShieldAlert as ShieldAlert,
   LuUserCheck as UserCheck,
@@ -234,11 +235,12 @@ export function StaffPage({ user }: { user: User }) {
             </div>
           </div>
 
+          <fieldset className="form-fieldset" disabled={createStaff.isPending}>
           <label>الاسم
             <input value={name} onChange={(e) => { setValidationError(""); setName(e.target.value); }} required minLength={2} maxLength={100} placeholder="مثال: أحمد علي" />
           </label>
           <label>البريد الإلكتروني
-            <input dir="ltr" type="email" value={email} onChange={(e) => { setValidationError(""); setEmail(e.target.value); }} required placeholder="staff@example.com" />
+            <input dir="ltr" type="email" spellCheck={false} value={email} onChange={(e) => { setValidationError(""); setEmail(e.target.value); }} required placeholder="staff@example.com" />
           </label>
           <label>الدور الوظيفي (الصلاحية)
             <select
@@ -259,6 +261,7 @@ export function StaffPage({ user }: { user: User }) {
             </div>
             <small className="staff-role-hint">✎ = عرض وتعديل · بدون علامة = عرض فقط</small>
           </label>
+          </fieldset>
 
           {displayedError && (
             <div className="status-message error" role="alert">
@@ -267,7 +270,7 @@ export function StaffPage({ user }: { user: User }) {
           )}
 
           <button className="primary settings-submit" disabled={createStaff.isPending}>
-            {createStaff.isPending ? "جارٍ إنشاء الحساب..." : "إنشاء حساب موظف"}
+            {createStaff.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ إنشاء الحساب…</> : "إنشاء حساب موظف"}
           </button>
         </form>
       )}
