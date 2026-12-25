@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   LuArrowUpDown as ArrowUpDown,
@@ -65,6 +65,33 @@ export function FilterModal({
 }: Props) {
   const ar = language === "ar";
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [rendered, setRendered] = useState(open);
+  const [isClosing, setIsClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      setIsClosing(false);
+      return;
+    }
+    if (!rendered) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof window === "undefined") {
+      setRendered(false);
+      setIsClosing(false);
+      return;
+    }
+    setIsClosing(true);
+    const timer = window.setTimeout(() => {
+      setRendered(false);
+      setIsClosing(false);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [open, rendered]);
+
   useFocusTrap(open, dialogRef);
 
   useEffect(() => {
@@ -81,7 +108,7 @@ export function FilterModal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const sortOptions: Array<{ value: ProductSort; ar: string; en: string }> = [
     { value: "default", ar: "الترتيب الافتراضي", en: "Default order" },
@@ -98,14 +125,14 @@ export function FilterModal({
 
   const node = (
     <div
-      className="filter-modal-overlay"
+      className={`filter-modal-overlay${isClosing ? " is-closing" : ""}`}
       dir={ar ? "rtl" : "ltr"}
-      onMouseDown={onClose}
+      onMouseDown={() => !isClosing && onClose()}
     >
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="filter-modal-sheet"
+        className={`filter-modal-sheet${isClosing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="filter-modal-title"

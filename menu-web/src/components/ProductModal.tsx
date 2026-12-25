@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
@@ -92,6 +92,7 @@ export function ProductModal({
   }, [product._id, product.image]);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<{
@@ -102,6 +103,29 @@ export function ProductModal({
     deltaY: number;
   }>({ active: false, pointerId: null, startY: 0, startTime: 0, deltaY: 0 });
   const dragTimerRef = useRef<number | null>(null);
+  const requestClose = useCallback(() => {
+    if (asPage) {
+      onClose();
+      return;
+    }
+    if (isDismissing || isClosing) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof window === "undefined") {
+      onClose();
+      return;
+    }
+    setIsClosing(true);
+    if (dragTimerRef.current !== null) {
+      window.clearTimeout(dragTimerRef.current);
+    }
+    dragTimerRef.current = window.setTimeout(() => {
+      dragTimerRef.current = null;
+      onClose();
+    }, 200);
+  }, [asPage, isDismissing, isClosing, onClose]);
   const ar = language === "ar";
   const unit = product.salesUnit || "piece";
   const unitLabel = unit === "kg" ? (ar ? "كجم" : "kg") : (ar ? "قطعة" : "piece");
@@ -126,10 +150,20 @@ export function ProductModal({
       /* User cancelled share sheet. */
     }
   };
-  const hasDiscount = Boolean(product.oldPrice && product.oldPrice > product.basePrice);
-  const discountPercent = hasDiscount && product.oldPrice
+  const discount = product.discount;
+  const hasExplicitDiscount = Boolean(discount && discount.type !== "none" && discount.value > 0);
+  const hasPriceDiscount = Boolean(product.oldPrice && product.oldPrice > product.basePrice);
+  const hasDiscount = hasExplicitDiscount || hasPriceDiscount;
+  const discountPercent = hasPriceDiscount && product.oldPrice
     ? Math.round(((product.oldPrice - product.basePrice) / product.oldPrice) * 100)
     : 0;
+  const discountBadgeText = hasExplicitDiscount && discount
+    ? discount.type === "percentage"
+      ? `-${discount.value}%`
+      : `-${formatMoney(discount.value, language)}`
+    : discountPercent > 0
+      ? `-${discountPercent}%`
+      : "";
   const variantsDelta = choices
     .filter((selection) => selection.groupIndex < variantCount)
     .reduce(
@@ -181,7 +215,7 @@ export function ProductModal({
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (lightboxOpen) setLightboxOpen(false);
-      else onClose();
+      else requestClose();
     };
     const previousBodyOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
@@ -193,7 +227,7 @@ export function ProductModal({
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
     };
-  }, [onClose, lightboxOpen, asPage]);
+  }, [requestClose, lightboxOpen, asPage]);
 
   useFocusTrap(!asPage && !lightboxOpen, modalRef);
 
@@ -456,7 +490,7 @@ export function ProductModal({
           >
             {sharedCopied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
           </button>
-          <button type="button" className="close-button" onClick={onClose} aria-label={text.close}><X aria-hidden="true" /></button>
+          <button type="button" className="close-button" onClick={requestClose} aria-label={text.close}><X aria-hidden="true" /></button>
         </div>
       )}
       {showImage && (
@@ -490,17 +524,17 @@ export function ProductModal({
           ) : (
             <Sparkles aria-hidden="true" />
           )}
-          {hasDiscount && discountPercent > 0 && (
-            <span className="modal-discount-badge">-{discountPercent}%</span>
+          {hasDiscount && discountBadgeText && (
+            <span className="modal-discount-badge">{discountBadgeText}</span>
           )}
           {!product.available && <span className="modal-unavailable">{text.unavailable}</span>}
         </div>
       )}
       <div className="modal-body">
-        {!showImage && ((hasDiscount && discountPercent > 0) || !product.available) && (
+        {!showImage && ((hasDiscount && Boolean(discountBadgeText)) || !product.available) && (
           <div className="modal-inline-badges">
-            {hasDiscount && discountPercent > 0 && (
-              <span className="inline-discount-badge">-{discountPercent}%</span>
+            {hasDiscount && discountBadgeText && (
+              <span className="inline-discount-badge">{discountBadgeText}</span>
             )}
             {!product.available && <span className="inline-unavailable-badge">{text.unavailable}</span>}
           </div>
@@ -842,7 +876,7 @@ export function ProductModal({
                 choices: choices.filter((selection) => selection.choiceIndexes.length),
                 note: note.trim(),
               });
-              onClose();
+              requestClose();
             }}
           >
             <ShoppingBag aria-hidden="true" />
@@ -925,13 +959,13 @@ export function ProductModal({
     <div
       ref={overlayRef}
       dir={ar ? "rtl" : "ltr"}
-      className={`overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
-      onClick={onClose}
+      className={`overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+      onClick={requestClose}
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
+        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
         onClick={(event) => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -939,7 +973,7 @@ export function ProductModal({
         aria-busy={loading || undefined}
       >
         {loading ? (
-          <ProductSkeletonInner asPage={false} language={language} showImage={showImage} onClose={onClose} />
+          <ProductSkeletonInner asPage={false} language={language} showImage={showImage} onClose={requestClose} />
         ) : (
           productCardInner
         )}

@@ -594,6 +594,16 @@
   - Added `92px` bottom padding to `.content main` on desktop and mobile so the fixed bottom-left scroll-to-top button never overlaps pagination (`التالي`) or bottom action bars.
   - Added an `onError` fallback on `.detail-media img` in `ResourceDetailModal.tsx` so broken product image URLs hide cleanly.
 
+### 1.43 Smooth Menu Modal Closing, Cart Extras/Notes Collapse & Consistent Discount Badges (2026-12-25)
+
+- **Smooth Modal Closing (`menu-web/src/components/ProductModal.tsx`, `FilterModal.tsx`, `CategorySidebar.tsx`, `styles.css`):**
+  - Added `200ms` exit animations (`.is-closing` with `overlay-hide`, `modal-hide`, and mobile `sheet-hide`, honoring `prefers-reduced-motion: reduce`) across `ProductModal`, `FilterModal`, and the Category Explorer bottom sheet so closing via `×`, backdrop click, `Escape`, or selection animates out smoothly instead of unmounting instantly.
+- **Cart Extras & Note Hide/Show Toggles (`menu-web/src/components/CartDrawer.tsx`, `styles.css`):**
+  - Collapsed selected product extras by default behind a toggle button (`الإضافات (N) · تعديل` / `إخفاء الإضافات`) while preserving the extras subtotal in the price summary line.
+  - Kept the note toggle button (`إضافة ملاحظة` / `تعديل الملاحظة` / `إخفاء الملاحظة`) visible so users can hide and re-open the note textarea anytime, with a compact clickable 1-line preview (`.cart-note-preview`) when collapsed with text.
+- **Consistent Product Discount Badge (`menu-web/src/components/ProductModal.tsx`):**
+  - Aligned `ProductModal` discount badges with `ProductCard` so fixed discounts show `-X ج.م.` and percentage discounts show `-X%` consistently across card and detail views.
+
 ---
 
 ## 2. Key File Map
@@ -613,7 +623,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Sections 1.41–1.42 final polish):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, with `menu-web` build verified after Section 1.43 modal/cart edits and prior to the 1-line discount badge alignment):
 
 | App | Tests | Build |
 | --- | --- | --- |

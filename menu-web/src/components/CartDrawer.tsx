@@ -515,129 +515,8 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           <div className="cart-quantity-row"><span>{ar ? "الكمية" : "Quantity"}</span>
             <QuantityStepper value={line.quantity} unit={unit} language={language} onChange={(quantity) => change(lines.map((item) => item.id === line.id ? { ...item, quantity } : item))} /></div>
 
-          {selectedExtraEntries.length > 0 && !extrasEditorOpen && (
-            <div className="cart-extras-list" aria-label={ar ? "الإضافات المختارة" : "Selected extras"}>
-              {selectedExtraEntries.map((entry) => {
-                const entryCost = round2(entry.priceDelta * entry.qty);
-                return (
-                  <div className="cart-extra-row" key={`${entry.groupIndex}-${entry.choiceIndex}`}>
-                    <span className="cart-extra-label">
-                      <span>{entry.name}</span>
-                      {entryCost > 0 && <small>+{formatMoney(entryCost, language)}</small>}
-                    </span>
-                    {entry.isMulti ? (
-                      <div className="cart-extra-stepper" role="group" aria-label={ar ? `كمية ${entry.name}` : `Quantity for ${entry.name}`}>
-                        <button
-                          type="button"
-                          aria-label={ar ? `تقليل ${entry.name}` : `Decrease ${entry.name}`}
-                          onClick={() =>
-                            change(
-                              updateCartLineExtraQuantity(
-                                lines,
-                                line.id,
-                                entry.groupIndex,
-                                entry.choiceIndex,
-                                entry.qty - 1,
-                              ),
-                            )
-                          }
-                        >
-                          <Minus aria-hidden="true" />
-                        </button>
-                        <span>{entry.qty}</span>
-                        <button
-                          type="button"
-                          disabled={entry.qty >= MAX_EXTRA_QUANTITY}
-                          aria-label={ar ? `زيادة ${entry.name}` : `Increase ${entry.name}`}
-                          onClick={() =>
-                            change(
-                              updateCartLineExtraQuantity(
-                                lines,
-                                line.id,
-                                entry.groupIndex,
-                                entry.choiceIndex,
-                                entry.qty + 1,
-                              ),
-                            )
-                          }
-                        >
-                          <Plus aria-hidden="true" />
-                        </button>
-                      </div>
-                    ) : (
-                      entry.qty > 1 && <small>× {entry.qty}</small>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {extrasEditorOpen && multiExtraGroups.length > 0 && (
-            <div className="cart-extras-editor">
-              {multiExtraGroups.map(({ group, groupIndex }) => {
-                const selection = line.choices.find((c) => c.groupIndex === groupIndex);
-                return (
-                  <div className="cart-extras-list" key={groupIndex}>
-                    {group.choices.map((option, choiceIndex) => {
-                      const selected = selection?.choiceIndexes.includes(choiceIndex) || false;
-                      const qty = selected && selection ? getChoiceQuantity(selection, choiceIndex) : 0;
-                      const optionName = t(option.name);
-                      const rowCost = round2((option.priceDelta || 0) * Math.max(1, qty));
-                      return (
-                        <div className={`cart-extra-row${qty > 0 ? " is-active" : ""}`} key={choiceIndex}>
-                          <span className="cart-extra-label">
-                            <span>{optionName}</span>
-                            {option.priceDelta > 0 && (
-                              <small>+{formatMoney(qty > 1 ? rowCost : option.priceDelta, language)}</small>
-                            )}
-                          </span>
-                          {qty > 0 ? (
-                            <div className="cart-extra-stepper" role="group" aria-label={ar ? `كمية ${optionName}` : `Quantity for ${optionName}`}>
-                              <button
-                                type="button"
-                                aria-label={ar ? `تقليل ${optionName}` : `Decrease ${optionName}`}
-                                onClick={() =>
-                                  change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty - 1))
-                                }
-                              >
-                                <Minus aria-hidden="true" />
-                              </button>
-                              <span>{qty}</span>
-                              <button
-                                type="button"
-                                disabled={qty >= MAX_EXTRA_QUANTITY}
-                                aria-label={ar ? `زيادة ${optionName}` : `Increase ${optionName}`}
-                                onClick={() =>
-                                  change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty + 1))
-                                }
-                              >
-                                <Plus aria-hidden="true" />
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              className="cart-extra-add-btn"
-                              aria-label={ar ? `إضافة ${optionName}` : `Add ${optionName}`}
-                              onClick={() =>
-                                change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, 1))
-                              }
-                            >
-                              <Plus aria-hidden="true" />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
           <div className="cart-line-inline-actions">
-            {multiExtraGroups.length > 0 && (
+            {(multiExtraGroups.length > 0 || selectedExtraEntries.length > 0) && (
               <button
                 type="button"
                 className={`cart-note-toggle${extrasEditorOpen ? " is-active" : ""}`}
@@ -649,24 +528,120 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
                   {extrasEditorOpen
                     ? (ar ? "إخفاء الإضافات" : "Hide extras")
                     : selectedExtraEntries.length > 0
-                      ? (ar ? "تعديل الإضافات" : "Edit extras")
+                      ? (ar ? `الإضافات (${selectedExtraEntries.length}) · تعديل` : `Extras (${selectedExtraEntries.length}) · Edit`)
                       : (ar ? "إضافة إضافات" : "Add extras")}
                 </span>
               </button>
             )}
-            {!(line.note || expandedNotes[line.id]) && (
-              <button
-                type="button"
-                className="cart-note-toggle"
-                onClick={() => setExpandedNotes((cur) => ({ ...cur, [line.id]: true }))}
-              >
-                <MessageSquarePlus aria-hidden="true" />
-                <span>{ar ? "إضافة ملاحظة" : "Add note"}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              className={`cart-note-toggle${expandedNotes[line.id] ? " is-active" : ""}`}
+              aria-expanded={Boolean(expandedNotes[line.id])}
+              onClick={() => setExpandedNotes((cur) => ({ ...cur, [line.id]: !cur[line.id] }))}
+            >
+              <MessageSquarePlus aria-hidden="true" />
+              <span>
+                {expandedNotes[line.id]
+                  ? (ar ? "إخفاء الملاحظة" : "Hide note")
+                  : line.note.trim()
+                    ? (ar ? "تعديل الملاحظة" : "Edit note")
+                    : (ar ? "إضافة ملاحظة" : "Add note")}
+              </span>
+            </button>
           </div>
 
-          {(line.note || expandedNotes[line.id]) && (
+          {extrasEditorOpen && (
+            multiExtraGroups.length > 0 ? (
+              <div className="cart-extras-editor">
+                {multiExtraGroups.map(({ group, groupIndex }) => {
+                  const selection = line.choices.find((c) => c.groupIndex === groupIndex);
+                  return (
+                    <div className="cart-extras-list" key={groupIndex}>
+                      {group.choices.map((option, choiceIndex) => {
+                        const selected = selection?.choiceIndexes.includes(choiceIndex) || false;
+                        const qty = selected && selection ? getChoiceQuantity(selection, choiceIndex) : 0;
+                        const optionName = t(option.name);
+                        const rowCost = round2((option.priceDelta || 0) * Math.max(1, qty));
+                        return (
+                          <div className={`cart-extra-row${qty > 0 ? " is-active" : ""}`} key={choiceIndex}>
+                            <span className="cart-extra-label">
+                              <span>{optionName}</span>
+                              {option.priceDelta > 0 && (
+                                <small>+{formatMoney(qty > 1 ? rowCost : option.priceDelta, language)}</small>
+                              )}
+                            </span>
+                            {qty > 0 ? (
+                              <div className="cart-extra-stepper" role="group" aria-label={ar ? `كمية ${optionName}` : `Quantity for ${optionName}`}>
+                                <button
+                                  type="button"
+                                  aria-label={ar ? `تقليل ${optionName}` : `Decrease ${optionName}`}
+                                  onClick={() =>
+                                    change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty - 1))
+                                  }
+                                >
+                                  <Minus aria-hidden="true" />
+                                </button>
+                                <span>{qty}</span>
+                                <button
+                                  type="button"
+                                  disabled={qty >= MAX_EXTRA_QUANTITY}
+                                  aria-label={ar ? `زيادة ${optionName}` : `Increase ${optionName}`}
+                                  onClick={() =>
+                                    change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, qty + 1))
+                                  }
+                                >
+                                  <Plus aria-hidden="true" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="cart-extra-add-btn"
+                                aria-label={ar ? `إضافة ${optionName}` : `Add ${optionName}`}
+                                onClick={() =>
+                                  change(updateCartLineExtraQuantity(lines, line.id, groupIndex, choiceIndex, 1))
+                                }
+                              >
+                                <Plus aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : selectedExtraEntries.length > 0 ? (
+              <div className="cart-extras-list" aria-label={ar ? "الإضافات المختارة" : "Selected extras"}>
+                {selectedExtraEntries.map((entry) => {
+                  const entryCost = round2(entry.priceDelta * entry.qty);
+                  return (
+                    <div className="cart-extra-row" key={`${entry.groupIndex}-${entry.choiceIndex}`}>
+                      <span className="cart-extra-label">
+                        <span>{entry.name}</span>
+                        {entryCost > 0 && <small>+{formatMoney(entryCost, language)}</small>}
+                      </span>
+                      {entry.qty > 1 && <small>× {entry.qty}</small>}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null
+          )}
+
+          {!expandedNotes[line.id] && line.note.trim() && (
+            <button
+              type="button"
+              className="cart-note-preview"
+              onClick={() => setExpandedNotes((cur) => ({ ...cur, [line.id]: true }))}
+            >
+              <strong>{ar ? "ملاحظة:" : "Note:"}</strong>
+              <span>{line.note.trim()}</span>
+            </button>
+          )}
+
+          {expandedNotes[line.id] && (
             <label className="cart-note">
               {ar ? "ملاحظة" : "Note"}
               <textarea

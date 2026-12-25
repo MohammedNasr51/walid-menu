@@ -50,6 +50,7 @@ export function CategorySidebar({
   const [explorerOpen, setExplorerOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isDismissing, setIsDismissing] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   useFocusTrap(explorerOpen, sheetRef);
@@ -83,14 +84,38 @@ export function CategorySidebar({
     });
   }, [selectedId]);
 
+  const closeExplorer = (afterClose?: () => void) => {
+    if (isDismissing || isClosing) return;
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof window === "undefined") {
+      setExplorerOpen(false);
+      afterClose?.();
+      return;
+    }
+    setIsClosing(true);
+    if (dragTimerRef.current !== null) {
+      window.clearTimeout(dragTimerRef.current);
+    }
+    dragTimerRef.current = window.setTimeout(() => {
+      dragTimerRef.current = null;
+      setExplorerOpen(false);
+      setIsClosing(false);
+      afterClose?.();
+    }, 200);
+  };
+
   useEffect(() => {
     if (!explorerOpen) {
       setIsDragging(false);
       setIsDismissing(false);
+      setIsClosing(false);
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setExplorerOpen(false);
+      if (event.key === "Escape") closeExplorer();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -231,21 +256,20 @@ export function CategorySidebar({
         : `${count} items`;
 
   const chooseFromExplorer = (categoryId: string, subcategoryId?: string) => {
-    setExplorerOpen(false);
-    onSelect(categoryId, subcategoryId);
+    closeExplorer(() => onSelect(categoryId, subcategoryId));
   };
 
   const explorerSheet = explorerOpen ? (
     <div
       ref={overlayRef}
-      className={`category-explorer-overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
+      className={`category-explorer-overlay${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
       dir={ar ? "rtl" : "ltr"}
-      onMouseDown={() => !isDismissing && setExplorerOpen(false)}
+      onMouseDown={() => !isDismissing && !isClosing && closeExplorer()}
     >
       <div
         ref={sheetRef}
         tabIndex={-1}
-        className={`category-explorer-sheet${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}`}
+        className={`category-explorer-sheet${isDragging ? " is-dragging" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-explorer-title"
@@ -273,7 +297,7 @@ export function CategorySidebar({
           <button
             type="button"
             className="category-explorer-close"
-            onClick={() => setExplorerOpen(false)}
+            onClick={() => closeExplorer()}
             aria-label={ar ? "إغلاق" : "Close"}
           >
             <X aria-hidden="true" />

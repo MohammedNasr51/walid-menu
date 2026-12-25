@@ -975,6 +975,57 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
 @keyframes product-reveal { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes overlay-reveal { from { opacity: 0; } }
 @keyframes modal-reveal { from { opacity: 0; transform: translateY(28px) scale(.96); } }
+@keyframes overlay-hide { from { opacity: 1; } to { opacity: 0; } }
+@keyframes modal-hide { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(22px) scale(.97); } }
+@keyframes sheet-hide { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(100%); } }
+
+.overlay.is-closing,
+.filter-modal-overlay.is-closing,
+.category-explorer-overlay.is-closing {
+  pointer-events: none;
+  animation: overlay-hide .2s ease forwards !important;
+}
+.modal.is-closing,
+.filter-modal-sheet.is-closing {
+  pointer-events: none;
+  animation: modal-hide .2s cubic-bezier(.32, .72, 0, 1) forwards !important;
+}
+.category-explorer-sheet.is-closing {
+  pointer-events: none;
+  animation: sheet-hide .2s cubic-bezier(.32, .72, 0, 1) forwards !important;
+}
+@media (max-width: 680px) {
+  .modal.is-closing,
+  .filter-modal-sheet.is-closing {
+    animation: sheet-hide .2s cubic-bezier(.32, .72, 0, 1) forwards !important;
+  }
+}
+
+.cart-note-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: start;
+  cursor: pointer;
+}
+.cart-note-preview strong {
+  color: var(--text);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+.cart-note-preview span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 @media (max-width: 980px) {
   .hero { gap: clamp(16px, 5vw, 32px); }
