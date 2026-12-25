@@ -544,6 +544,12 @@
   - Removed the fragile `.product-card-trigger::after` stretched overlay (which was clipped on mobile by `h3 { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2 }`) and converted the **`عرض` / `View`** pill into a real `<button type="button">` alongside a direct `onClick` handler on `<article className="product-card">` (ignoring `.product-fav-btn`).
   - Added `touch-action: manipulation` on `.product-card` and `.product-card-trigger` and `pointer-events: none` on `.product-art b` (`"غير متوفر"`) and `.discount-badge` so unavailable and discounted cards open reliably on the very first tap across the entire card surface.
 
+### 1.38 Mobile Header Outside-Click Shift Fix & `.card-view-pill` Tap Polish (2026-12-25)
+
+- **Preventing Header Collapse From Swallowing First Tap (`menu-web/src/components/Header.tsx`, `styles.css`):**
+  - Switched `Header.tsx`'s `mobileExtrasOpen` outside-click listener from `pointerdown` (which collapsed `<header>` by ~86px before `click` fired, shifting buttons upward and swallowing the first tap) to `click` in the capture phase (`document.addEventListener("click", onOutsideClick, true)`), so tapping `عرض` opens the product on click #1 AND cleanly collapses the expanded header.
+  - Added `position: relative; z-index: 2; touch-action: manipulation` and tactile `:active` press scale on `.card-view-pill` in `styles.css`.
+
 ---
 
 ## 2. Key File Map
@@ -563,7 +569,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.37 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.38 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |

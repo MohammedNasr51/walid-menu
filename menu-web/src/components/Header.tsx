@@ -88,7 +88,7 @@ export function Header({
 
   useEffect(() => {
     if (!mobileExtrasOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
+    const onOutsideClick = (event: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(event.target as Node)) {
         setMobileExtrasOpen(false);
       }
@@ -96,10 +96,10 @@ export function Header({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMobileExtrasOpen(false);
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("click", onOutsideClick, true);
     window.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("click", onOutsideClick, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [mobileExtrasOpen]);
