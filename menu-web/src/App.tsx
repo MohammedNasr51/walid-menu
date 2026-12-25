@@ -1238,20 +1238,6 @@ export function App() {
                             <ExploreArrow aria-hidden="true" />
                           </button>
                         </div>
-                        {group.subcategories.length > 0 && (
-                          <div className="showcase-sub-pills">
-                            {group.subcategories.map((sub) => (
-                              <button
-                                type="button"
-                                key={sub.category._id}
-                                onClick={() => chooseCategory(group.category._id, sub.category._id)}
-                              >
-                                {t(sub.category.name)}
-                                <small>{sub.count}</small>
-                              </button>
-                            ))}
-                          </div>
-                        )}
                         <div className="product-grid">
                           {preview.map((product, index) => (
                             <ProductCard

@@ -559,6 +559,12 @@
   - Removed nested subcategory chips from inside the Category Explorer bottom sheet (`أقسام المنيو`), rendering each top-level category as a uniform 2-column button card so sibling cards never stretch unevenly or show empty vertical voids. Subcategory filtering remains available on the main menu view after selecting a category.
   - Cleaned up unused `.category-explorer-subs` and `.category-explorer-subchip` CSS rules.
 
+### 1.40 Hide Subcategory Pills in All-Items Showcase Mode (2026-12-25)
+
+- **Cleaner All-Items Showcase (`menu-web/src/App.tsx`, `menu-web/src/styles.css`):**
+  - Removed `.showcase-sub-pills` from each section in the `كل الأصناف` (All Items) showcase view so the overview stays uncluttered; subcategory filter pills now appear exclusively when a specific main category is selected.
+  - Removed the unused `.showcase-sub-pills` CSS rules from `menu-web/src/styles.css`.
+
 ---
 
 ## 2. Key File Map
@@ -578,7 +584,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Section 1.39 final edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Sections 1.39–1.40):
 
 | App | Tests | Build |
 | --- | --- | --- |

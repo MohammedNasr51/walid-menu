@@ -4285,28 +4285,6 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   border-color: var(--gold, #cd914d);
   color: #102423;
 }
-.showcase-sub-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.showcase-sub-pills button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-soft);
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 700;
-}
-.showcase-sub-pills button:hover {
-  border-color: var(--brand);
-  color: var(--text);
-}
-.showcase-sub-pills button small { opacity: .75; }
 .showcase-more-btn {
   display: inline-flex;
   align-items: center;
