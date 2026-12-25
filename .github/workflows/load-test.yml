@@ -56,6 +56,13 @@ on:
         required: false
         default: false
         type: boolean
+  push:
+    branches:
+      - "chore/cloud-load-testing"
+    paths:
+      - ".github/workflows/load-test.yml"
+      - "loadtest/**"
+      - "api-server/Dockerfile"
 
 permissions:
   contents: read
@@ -74,6 +81,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Resolve benchmark parameters
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "DB_MODE=${{ inputs.db_mode }}" >> "$GITHUB_ENV"
+            echo "DB_REGION_LABEL=${{ inputs.db_region_label }}" >> "$GITHUB_ENV"
+            echo "CPU_LIMIT=${{ inputs.cpu_limit }}" >> "$GITHUB_ENV"
+            echo "VU_STAGES=${{ inputs.vu_stages }}" >> "$GITHUB_ENV"
+            echo "WARMUP_SECONDS=${{ inputs.warmup_seconds }}" >> "$GITHUB_ENV"
+            echo "STEADY_SECONDS=${{ inputs.steady_seconds }}" >> "$GITHUB_ENV"
+            echo "REPEATS=${{ inputs.repeats }}" >> "$GITHUB_ENV"
+            echo "INCLUDE_COLD_CACHE=${{ inputs.include_cold_cache }}" >> "$GITHUB_ENV"
+            echo "INCLUDE_BURST=${{ inputs.include_burst }}" >> "$GITHUB_ENV"
+            echo "INCLUDE_SUSTAINED=${{ inputs.include_sustained }}" >> "$GITHUB_ENV"
+          else
+            echo "DB_MODE=ephemeral_mongo" >> "$GITHUB_ENV"
+            echo "DB_REGION_LABEL=ephemeral-mongo-8-runner-local" >> "$GITHUB_ENV"
+            echo "CPU_LIMIT=1.0" >> "$GITHUB_ENV"
+            echo "VU_STAGES=25,50,100,200" >> "$GITHUB_ENV"
+            echo "WARMUP_SECONDS=60" >> "$GITHUB_ENV"
+            echo "STEADY_SECONDS=120" >> "$GITHUB_ENV"
+            echo "REPEATS=2" >> "$GITHUB_ENV"
+            echo "INCLUDE_COLD_CACHE=true" >> "$GITHUB_ENV"
+            echo "INCLUDE_BURST=true" >> "$GITHUB_ENV"
+            echo "INCLUDE_SUSTAINED=false" >> "$GITHUB_ENV"
+          fi
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -85,7 +118,7 @@ jobs:
         env:
           LOADTEST_MONGODB_URI: ${{ secrets.LOADTEST_MONGODB_URI }}
         run: |
-          if [ "${{ inputs.db_mode }}" = "atlas" ]; then
+          if [ "$DB_MODE" = "atlas" ]; then
             if [ -z "$LOADTEST_MONGODB_URI" ]; then
               echo "::error::LOADTEST_MONGODB_URI secret is required when db_mode=atlas. Never use production credentials."
               exit 1
@@ -101,7 +134,7 @@ jobs:
           k6 version
 
       - name: Start optional ephemeral MongoDB 8 (dry-run mode only)
-        if: inputs.db_mode == 'ephemeral_mongo'
+        if: env.DB_MODE == 'ephemeral_mongo'
         run: |
           docker network create loadtest-net
           docker run -d \
@@ -137,6 +170,7 @@ jobs:
           cat > loadtest/results/env-metadata.json <<EOF
           {
             "timestampUtc": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "triggerEvent": "${{ github.event_name }}",
             "repository": "${{ github.repository }}",
             "ref": "${{ github.ref_name }}",
             "commitSha": "${{ github.sha }}",
@@ -149,9 +183,9 @@ jobs:
             "runnerMemTotalMiB": ${MEM_TOTAL_MIB},
             "containerNodeVersion": "${CONTAINER_NODE_VER}",
             "k6Version": "${K6_VER}",
-            "dbMode": "${{ inputs.db_mode }}",
-            "dbRegionLabel": "${{ inputs.db_region_label }}",
-            "cpuLimitPerContainer": "${{ inputs.cpu_limit }}",
+            "dbMode": "${DB_MODE}",
+            "dbRegionLabel": "${DB_REGION_LABEL}",
+            "cpuLimitPerContainer": "${CPU_LIMIT}",
             "osProxyOverheadAssumptionMiB": 256,
             "profiles": [
               { "id": "vps1g", "totalVpsRamMiB": 1024, "apiContainerLimitMiB": 768, "v8MaxOldSpaceMiB": 576 },
@@ -174,7 +208,7 @@ jobs:
           echo "jwt_secret=${JWT_SECRET}" >> "$GITHUB_OUTPUT"
           echo "owner_password=${OWNER_PASSWORD}" >> "$GITHUB_OUTPUT"
 
-          if [ "${{ inputs.db_mode }}" = "atlas" ]; then
+          if [ "$DB_MODE" = "atlas" ]; then
             HOST_URI="$SECRET_MONGO_URI"
             CONTAINER_URI="$SECRET_MONGO_URI"
             NET_ARG=""
@@ -203,14 +237,6 @@ jobs:
           LOADTEST_JWT_SECRET: ${{ steps.prep.outputs.jwt_secret }}
           LOADTEST_OWNER_PASSWORD: ${{ steps.prep.outputs.owner_password }}
           DOCKER_NETWORK_ARG: ${{ steps.prep.outputs.docker_network_arg }}
-          CPU_LIMIT: ${{ inputs.cpu_limit }}
-          VU_STAGES: ${{ inputs.vu_stages }}
-          WARMUP_SECONDS: ${{ inputs.warmup_seconds }}
-          STEADY_SECONDS: ${{ inputs.steady_seconds }}
-          REPEATS: ${{ inputs.repeats }}
-          INCLUDE_COLD_CACHE: ${{ inputs.include_cold_cache }}
-          INCLUDE_BURST: ${{ inputs.include_burst }}
-          INCLUDE_SUSTAINED: ${{ inputs.include_sustained }}
         run: |
           chmod +x loadtest/scripts/run-profile.sh loadtest/scripts/sample-resources.sh
           bash loadtest/scripts/run-profile.sh "vps1g" "1 GiB VPS (768 MiB API)" 768 576
@@ -222,14 +248,6 @@ jobs:
           LOADTEST_JWT_SECRET: ${{ steps.prep.outputs.jwt_secret }}
           LOADTEST_OWNER_PASSWORD: ${{ steps.prep.outputs.owner_password }}
           DOCKER_NETWORK_ARG: ${{ steps.prep.outputs.docker_network_arg }}
-          CPU_LIMIT: ${{ inputs.cpu_limit }}
-          VU_STAGES: ${{ inputs.vu_stages }}
-          WARMUP_SECONDS: ${{ inputs.warmup_seconds }}
-          STEADY_SECONDS: ${{ inputs.steady_seconds }}
-          REPEATS: ${{ inputs.repeats }}
-          INCLUDE_COLD_CACHE: ${{ inputs.include_cold_cache }}
-          INCLUDE_BURST: ${{ inputs.include_burst }}
-          INCLUDE_SUSTAINED: ${{ inputs.include_sustained }}
         run: |
           bash loadtest/scripts/run-profile.sh "vps2g" "2 GiB VPS (1792 MiB API)" 1792 1408
 
@@ -242,6 +260,18 @@ jobs:
               echo "## API Cloud Load Test Summary"
               echo ""
               cat loadtest/results/summary-table.md
+              echo ""
+              echo "### Environment Metadata"
+              echo '```json'
+              cat loadtest/results/env-metadata.json
+              echo '```'
+              echo ""
+              echo "<details><summary>Detailed Run Metrics (summary.json)</summary>"
+              echo ""
+              echo '```json'
+              cat loadtest/results/summary.json
+              echo '```'
+              echo "</details>"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
