@@ -538,6 +538,12 @@
   - Extracted `ProductSkeletonInner` in `ProductSkeleton.tsx` and added a `loading?: boolean` prop to `ProductModal.tsx` so the outer `.overlay > .modal` (Mobile) and `.product-page-card` (Desktop) stay mounted once and conditionally swap between `<ProductSkeletonInner />` and real product content without unmounting/remounting the overlay.
   - Imported `ProductModal` directly in `App.tsx` (removing the `<Suspense>` fallback swap on tap), eliminating the mobile double open/close animation flash when opening a product card while keeping in-place HD photo shimmer inside `.modal-art` and `ProductSkeleton` for cold `/product/:slug` loads.
 
+### 1.37 Mobile First-Tap Product Card Reliability & Unavailable Overlay Fix (2026-12-25)
+
+- **1-Tap Mobile Card & `عرض` Button Fix (`menu-web/src/components/ProductCard.tsx`, `styles.css`):**
+  - Removed the fragile `.product-card-trigger::after` stretched overlay (which was clipped on mobile by `h3 { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2 }`) and converted the **`عرض` / `View`** pill into a real `<button type="button">` alongside a direct `onClick` handler on `<article className="product-card">` (ignoring `.product-fav-btn`).
+  - Added `touch-action: manipulation` on `.product-card` and `.product-card-trigger` and `pointer-events: none` on `.product-art b` (`"غير متوفر"`) and `.discount-badge` so unavailable and discounted cards open reliably on the very first tap across the entire card surface.
+
 ---
 
 ## 2. Key File Map
@@ -557,7 +563,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.36 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.37 code edits):
 
 | App | Tests | Build |
 | --- | --- | --- |

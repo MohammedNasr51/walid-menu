@@ -133,6 +133,10 @@ export const ProductCard = memo(function ProductCard({
       ref={cardRef}
       className={`product-card${!product.available ? " unavailable" : ""}${!showImage ? " no-image" : ""}${inView ? " is-visible" : ""}`}
       style={{ "--item-index": index % 3 } as React.CSSProperties}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest(".product-fav-btn")) return;
+        onOpen(product);
+      }}
       onPointerEnter={onIntent}
       onTouchStart={onIntent}
     >
@@ -197,7 +201,10 @@ export const ProductCard = memo(function ProductCard({
           <button
             type="button"
             className="product-card-trigger"
-            onClick={() => onOpen(product)}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(product);
+            }}
           >
             {t(product.name)}
           </button>
@@ -214,10 +221,18 @@ export const ProductCard = memo(function ProductCard({
             </span>
             {product.oldPrice && <del>{formatMoney(product.oldPrice, language)}</del>}
           </div>
-          <span className={`card-view-pill${!product.available ? " is-unavailable" : ""}`} aria-hidden="true">
+          <button
+            type="button"
+            className={`card-view-pill${!product.available ? " is-unavailable" : ""}`}
+            aria-label={`${ar ? "عرض" : "View"} ${t(product.name)}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(product);
+            }}
+          >
             <span>{ar ? "عرض" : "View"}</span>
             <ViewArrow aria-hidden="true" />
-          </span>
+          </button>
         </div>
       </div>
     </article>

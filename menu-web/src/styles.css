@@ -465,7 +465,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   from { opacity: 0; transform: translateY(22px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.product-card { position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 23px; opacity: 0; transform: translateY(22px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .22s ease, background-color .22s ease; }
+.product-card { position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 23px; touch-action: manipulation; opacity: 0; transform: translateY(22px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .22s ease, background-color .22s ease; }
 .product-card-trigger {
   all: unset;
   font: inherit;
@@ -473,12 +473,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   cursor: pointer;
   display: inline;
   text-align: inherit;
-}
-.product-card-trigger::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+  touch-action: manipulation;
 }
 .product-card-trigger:focus-visible {
   outline: none;
@@ -516,8 +511,8 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
     color: #102423;
   }
 }
-.discount-badge { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; padding: 5px 8px; border-radius: 999px; color: #fff; background: #b63b35; box-shadow: 0 2px 6px #6e1f1d28; font-size: 11px; font-weight: 800; }
-.product-art b { position: absolute; inset: 0; z-index: 2; background: rgba(16, 46, 44, 0.78); backdrop-filter: blur(2px); display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.discount-badge { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; pointer-events: none; padding: 5px 8px; border-radius: 999px; color: #fff; background: #b63b35; box-shadow: 0 2px 6px #6e1f1d28; font-size: 11px; font-weight: 800; }
+.product-art b { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: rgba(16, 46, 44, 0.78); backdrop-filter: blur(2px); display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
 .product-card.unavailable .product-art:not(:has(> img))::before,
 .product-card.unavailable .product-art:not(:has(> img)) > svg { opacity: 0.16; }
 .product-body { padding: 16px; }
