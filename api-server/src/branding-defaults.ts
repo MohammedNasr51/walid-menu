@@ -45,5 +45,21 @@ export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } |
       showLogo: true,
       showShareButton: true,
     },
+    landing: {
+      showOffers: true,
+      showCategories: true,
+      showPicks: true,
+      showLocations: true,
+      showReviews: true,
+      picksEyebrow: {
+        ar: "الأكثر تميزًا وطلبًا",
+        en: "Handpicked favorites",
+      },
+      picksTitle: {
+        ar: "مختاراتنا لك",
+        en: "Signature Picks",
+      },
+      pickProductIds: [] as string[],
+    },
   };
 }

@@ -161,17 +161,36 @@ const getUser = (request: AuthenticatedRequest) => request.user!;
 
 dashboardOfferRouter.get("/offers", requirePermission("offers", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
   const tenantId = getUser(request).tenantId;
-  const offers = await Offer.find({ tenantId }).sort({ sortOrder: 1, createdAt: -1 }).lean();
+  const hasPagination = request.query.page !== undefined;
+  const page = hasPagination ? Math.max(1, Number.parseInt(String(request.query.page), 10) || 1) : 1;
+  const limit = hasPagination ? Math.min(100, Math.max(1, Number.parseInt(String(request.query.limit ?? "15"), 10) || 15)) : 0;
+
+  const [offers, total] = hasPagination
+    ? await Promise.all([
+        Offer.find({ tenantId }).sort({ sortOrder: 1, createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+        Offer.countDocuments({ tenantId }),
+      ])
+    : [await Offer.find({ tenantId }).sort({ sortOrder: 1, createdAt: -1 }).lean(), 0];
 
   const productIds = offers.flatMap((offer: any) =>
     (Array.isArray(offer.items) ? offer.items : []).map((item: any) => String(item.productId)),
   );
   const productsById = await loadTenantProductsMap(tenantId, productIds);
   const now = new Date();
+  const priced = offers.map((offer: any) => priceOffer(offer, productsById, now));
 
-  response.json({
-    offers: offers.map((offer: any) => priceOffer(offer, productsById, now)),
-  });
+  if (hasPagination) {
+    response.json({
+      offers: priced,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
+    return;
+  }
+
+  response.json({ offers: priced });
 }));
 
 dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {
@@ -186,8 +205,8 @@ dashboardOfferRouter.post("/offers", requirePermission("offers", "edit"), asyncH
     if (customPrice === null || customPrice <= 0) {
       return void response.status(400).json({ message: "Add at least one product or provide a custom offer price" });
     }
-    if (originalPrice !== null && originalPrice <= customPrice) {
-      return void response.status(400).json({ message: "Original price must be greater than the offer price" });
+    if (originalPrice !== null && originalPrice < customPrice) {
+      return void response.status(400).json({ message: "Original price must be greater than or equal to the offer price" });
     }
   } else if (parsed.items.some((item) => !mongoose.Types.ObjectId.isValid(item.productId))) {
     return void response.status(400).json({ message: "Invalid product ID in offer items" });
@@ -404,8 +423,8 @@ dashboardOfferRouter.patch("/offers/:id", requirePermission("offers", "edit"), a
     if (nextCustomPrice === null || nextCustomPrice <= 0) {
       return void response.status(400).json({ message: "Add at least one product or provide a custom offer price" });
     }
-    if (nextOriginalPrice !== null && nextOriginalPrice <= nextCustomPrice) {
-      return void response.status(400).json({ message: "Original price must be greater than the offer price" });
+    if (nextOriginalPrice !== null && nextOriginalPrice < nextCustomPrice) {
+      return void response.status(400).json({ message: "Original price must be greater than or equal to the offer price" });
     }
   } else if (nextItems.some((item: any) => !mongoose.Types.ObjectId.isValid(item.productId))) {
     return void response.status(400).json({ message: "Invalid product ID in offer items" });

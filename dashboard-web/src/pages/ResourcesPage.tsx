@@ -5,6 +5,7 @@ import {
   LuArrowUpDown as ArrowUpDown,
   LuCakeSlice as CakeSlice,
   LuCopy as Copy,
+  LuEye as Eye,
   LuPencil as Edit3,
   LuLayers as Layers3,
   LuMapPin as MapPin,
@@ -19,6 +20,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
 import { DeliveryTimingCard } from "../components/DeliveryTimingCard";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { ResourceDetailModal } from "../components/ResourceDetailModal";
 import { canEditSection } from "../permissions";
 import {
   DEFAULT_RESOURCE_FILTERS,
@@ -43,31 +45,60 @@ function formatAddedDate(item: ResourceItem): string {
   return new Date(ts).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 }
 
-const RESOURCE_PAGE_SIZE = 40;
+const RESOURCE_PAGE_SIZE = 25;
+
+type PaginatedResourcesResponse = {
+  items: ResourceItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
 
 export function ResourcesPage({ type, user }: { type: ResourceType; user?: User }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, type) : true;
   const [formItem, setFormItem] = useState<ResourceItem | "new" | null>(null);
+  const [viewItem, setViewItem] = useState<ResourceItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<ResourceItem | null>(null);
   const [filters, setFilters] = useState<ResourceFilterState>(DEFAULT_RESOURCE_FILTERS);
-  const [visibleCount, setVisibleCount] = useState(RESOURCE_PAGE_SIZE);
+  const [page, setPage] = useState(1);
   const deferredSearch = useDeferredValue(filters.search);
 
   useEffect(() => {
     setFilters(DEFAULT_RESOURCE_FILTERS);
-    setVisibleCount(RESOURCE_PAGE_SIZE);
+    setPage(1);
   }, [type]);
 
   useEffect(() => {
-    setVisibleCount(RESOURCE_PAGE_SIZE);
+    setPage(1);
   }, [deferredSearch, filters.categoryId, filters.status, filters.salesUnit, filters.featuredOnly, filters.discountedOnly, filters.sortBy]);
 
-  const query = useQuery<ResourceItem[]>({ queryKey: [type], queryFn: () => apiRequest(`/dashboard/${type}`) });
+  const queryParams = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("page", String(page));
+    params.set("limit", String(RESOURCE_PAGE_SIZE));
+    if (deferredSearch.trim()) params.set("search", deferredSearch.trim());
+    if (filters.status !== "all") params.set("status", filters.status);
+    if (filters.sortBy !== "order-asc") params.set("sortBy", filters.sortBy);
+    if (type === "products") {
+      if (filters.categoryId !== "all") params.set("categoryId", filters.categoryId);
+      if (filters.salesUnit !== "all") params.set("salesUnit", filters.salesUnit);
+      if (filters.featuredOnly) params.set("featuredOnly", "true");
+      if (filters.discountedOnly) params.set("discountedOnly", "true");
+    }
+    return params.toString();
+  }, [type, page, deferredSearch, filters.status, filters.sortBy, filters.categoryId, filters.salesUnit, filters.featuredOnly, filters.discountedOnly]);
+
+  const query = useQuery<PaginatedResourcesResponse | ResourceItem[]>({
+    queryKey: [type, "paginated", queryParams],
+    queryFn: () => apiRequest(`/dashboard/${type}?${queryParams}`),
+    placeholderData: (prev) => prev,
+  });
   const categoriesQuery = useQuery<ResourceItem[]>({
     queryKey: ["categories"],
     queryFn: () => apiRequest("/dashboard/categories"),
-    enabled: type === "products",
+    enabled: type === "products" || type === "categories",
   });
 
   const refresh = () => {
@@ -97,17 +128,29 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
     },
   });
 
-  const allItems = query.data || [];
   const effectiveFilters = useMemo(
     () => (deferredSearch === filters.search ? filters : { ...filters, search: deferredSearch }),
     [filters, deferredSearch],
   );
-  const items = useMemo(
-    () => filterAndSortResources(allItems, type, effectiveFilters),
-    [allItems, type, effectiveFilters],
+  const isServerPaginated = Boolean(query.data && !Array.isArray(query.data));
+  const fallbackFiltered = useMemo(
+    () => (Array.isArray(query.data) ? filterAndSortResources(query.data, type, effectiveFilters) : []),
+    [query.data, type, effectiveFilters],
   );
-  const visibleItems = useMemo(() => items.slice(0, visibleCount), [items, visibleCount]);
-  const hasMoreItems = items.length > visibleCount;
+  const visibleItems = useMemo(() => {
+    if (isServerPaginated && query.data && !Array.isArray(query.data)) {
+      return query.data.items;
+    }
+    const start = (page - 1) * RESOURCE_PAGE_SIZE;
+    return fallbackFiltered.slice(start, start + RESOURCE_PAGE_SIZE);
+  }, [isServerPaginated, query.data, fallbackFiltered, page]);
+  const totalCount = isServerPaginated && query.data && !Array.isArray(query.data)
+    ? query.data.total
+    : fallbackFiltered.length;
+  const totalPages = isServerPaginated && query.data && !Array.isArray(query.data)
+    ? query.data.totalPages
+    : Math.max(1, Math.ceil(fallbackFiltered.length / RESOURCE_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
   const categoryNames = useMemo(
     () => new Map((categoriesQuery.data || []).map((cat) => [cat._id, cat.name?.ar || cat.name?.en || ""])),
     [categoriesQuery.data],
@@ -237,9 +280,7 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
         )}
 
         <span className="resource-count">
-          {items.length === allItems.length
-            ? `${allItems.length} عناصر`
-            : `${items.length} من ${allItems.length}`}
+          {totalCount} عنصر
         </span>
       </div>
     </div>
@@ -249,14 +290,28 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
       {query.isLoading ? <Skeleton variant="table" /> : visibleItems.map((item) => {
         const active = type === "products" ? item.available : item.visible;
         const catLabel = type === "products" && item.categoryId ? categoryNames.get(item.categoryId) : "";
+        const parentCatLabel = type === "categories" && item.parentId ? categoryNames.get(item.parentId) : "";
+        const enLabel = item.name?.en || item.label?.en || "";
         const addedLabel = (filters.sortBy === "newest" || filters.sortBy === "oldest") ? formatAddedDate(item) : "";
         return <div className="tr" key={item._id}>
           <span className="item">
             <i>{type === "products" ? <CakeSlice aria-hidden="true" /> : type === "locations" ? <MapPin aria-hidden="true" /> : <Layers3 aria-hidden="true" />}</i>
-            <b>{item.name?.ar || item.label?.ar}</b>
-            <small>{[item.name?.en || item.label?.en, catLabel, addedLabel ? `أُضيف ${addedLabel}` : ""].filter(Boolean).join(" · ")}</small>
+            <button
+              type="button"
+              className="item-title-btn"
+              onClick={() => setViewItem(item)}
+              title="عرض التفاصيل"
+            >
+              {item.name?.ar || item.label?.ar}
+            </button>
+            <span className="item-meta">
+              {enLabel && <span className="item-en" dir="ltr">{enLabel}</span>}
+              {catLabel && <span className="item-cat-pill">{catLabel}</span>}
+              {parentCatLabel && <span className="item-cat-pill">فرعي من: {parentCatLabel}</span>}
+              {addedLabel && <span className="item-date">أُضيف {addedLabel}</span>}
+            </span>
           </span>
-          <span>
+          <span className={type === "products" ? "item-price-cell" : undefined}>
             {type === "products" ? (
               `${item.basePrice ?? 0} ج.م${item.salesUnit === "kg" ? " / كجم" : ""}`
             ) : type === "locations" ? (
@@ -279,30 +334,51 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
           </span>
           <span><em className={active ? "ok" : "muted"}>{active ? (type === "products" ? "متوفر" : "ظاهر") : (type === "products" ? "غير متوفر" : "مخفي")}</em></span>
           <span className="actions">
-            {canEdit ? (
+            <button
+              type="button"
+              className="view-action"
+              onClick={() => setViewItem(item)}
+              aria-label={`عرض تفاصيل ${item.name?.ar || item.label?.ar || labels[type].singular}`}
+              title="عرض التفاصيل"
+            >
+              <Eye aria-hidden="true" />
+            </button>
+            {canEdit && (
               <>
-                <button type="button" onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`} title="تعديل"><Edit3 aria-hidden="true" /></button>
-                {type === "products" && <button type="button" onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label={`نسخ ${item.name?.ar || labels[type].singular}`} title="نسخ"><Copy aria-hidden="true" /></button>}
+                <button type="button" className="edit-action" onClick={() => setFormItem(item)} aria-label={`تعديل ${item.name?.ar || item.label?.ar || labels[type].singular}`} title="تعديل"><Edit3 aria-hidden="true" /></button>
+                {type === "products" && <button type="button" className="copy-action" onClick={() => duplicate.mutate(item._id)} disabled={duplicate.isPending} aria-label={`نسخ ${item.name?.ar || labels[type].singular}`} title="نسخ"><Copy aria-hidden="true" /></button>}
                 <button type="button" className="delete-action" onClick={() => setDeleteItem(item)} aria-label={`حذف ${item.name?.ar || item.label?.ar || labels[type].singular}`} title="حذف"><Trash2 aria-hidden="true" /></button>
               </>
-            ) : (
-              <small>عرض فقط</small>
             )}
           </span>
         </div>;
       })}
-      {!query.isLoading && !query.isError && hasMoreItems && (
-        <div className="table-load-more">
-          <button
-            type="button"
-            className="secondary small-button"
-            onClick={() => setVisibleCount((count) => count + RESOURCE_PAGE_SIZE)}
-          >
-            عرض المزيد ({visibleItems.length} من {items.length})
-          </button>
+      {!query.isLoading && !query.isError && totalPages > 1 && (
+        <div className="table-pagination">
+          <span className="table-pagination-info">
+            صفحة {currentPage} من {totalPages} · إجمالي {totalCount} عنصر
+          </span>
+          <div className="table-pagination-controls">
+            <button
+              type="button"
+              className="secondary small-button"
+              disabled={currentPage <= 1 || query.isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              السابق
+            </button>
+            <button
+              type="button"
+              className="secondary small-button"
+              disabled={currentPage >= totalPages || query.isFetching}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            >
+              التالي
+            </button>
+          </div>
         </div>
       )}
-      {!query.isLoading && !query.isError && items.length === 0 && (
+      {!query.isLoading && !query.isError && visibleItems.length === 0 && (
         <div className="table-empty">
           لا توجد عناصر مطابقة
           {hasActiveFilters && (
@@ -318,6 +394,21 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
 
     {type === "locations" && <DeliveryTimingCard user={user} />}
 
+    {viewItem && (
+      <ResourceDetailModal
+        type={type}
+        item={viewItem}
+        categoryLabel={type === "products" && viewItem.categoryId ? categoryNames.get(viewItem.categoryId) : undefined}
+        parentCategoryLabel={type === "categories" && viewItem.parentId ? categoryNames.get(viewItem.parentId) : undefined}
+        canEdit={canEdit}
+        onEdit={() => {
+          const target = viewItem;
+          setViewItem(null);
+          setFormItem(target);
+        }}
+        onClose={() => setViewItem(null)}
+      />
+    )}
     {formItem && <CreateResourceModal type={type} item={formItem === "new" ? undefined : formItem} onClose={() => setFormItem(null)} />}
     {deleteItem && <ConfirmDialog
       title={`حذف ${labels[type].singular}`}

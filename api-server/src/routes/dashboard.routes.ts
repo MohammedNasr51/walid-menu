@@ -71,6 +71,19 @@ const footerUpdateSchema = z.object({
   showShareButton: z.boolean().optional(),
 }).strict();
 
+const objectIdStringSchema = z.string().trim().refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid ID");
+
+const landingUpdateSchema = z.object({
+  showOffers: z.boolean().optional(),
+  showCategories: z.boolean().optional(),
+  showPicks: z.boolean().optional(),
+  showLocations: z.boolean().optional(),
+  showReviews: z.boolean().optional(),
+  picksEyebrow: localizedSchema(120).optional(),
+  picksTitle: localizedSchema(160).optional(),
+  pickProductIds: z.array(objectIdStringSchema).max(24).optional(),
+}).strict();
+
 const brandingUpdateSchema = z.object({
   businessName: localizedSchema(160).optional(),
   slogan: localizedSchema(300).optional(),
@@ -87,6 +100,7 @@ const brandingUpdateSchema = z.object({
   showSmartBadges: z.boolean().optional(),
   hero: heroUpdateSchema.optional(),
   footer: footerUpdateSchema.optional(),
+  landing: landingUpdateSchema.optional(),
   expectedUpdatedAt: expectedUpdatedAtSchema,
 });
 
@@ -107,14 +121,12 @@ const discountSchema = z.object({
   value: z.number().finite().min(0).max(1_000_000).default(0),
 });
 
-const objectIdStringSchema = z.string().trim().refine((val) => mongoose.Types.ObjectId.isValid(val), "Invalid ID");
-
 const categoryCreateSchema = z.object({
   parentId: objectIdStringSchema.nullable().optional(),
   name: localizedSchema(160),
   description: localizedSchema(500).default({ ar: "", en: "" }),
   image: safeMediaUrlSchema.optional(),
-  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+  sortOrder: z.number().finite().min(0).max(100_000).default(1),
   visible: z.boolean().default(true),
 });
 
@@ -136,7 +148,7 @@ const productCreateSchema = z.object({
   tags: z.array(localizedSchema(60)).max(20).optional(),
   variantGroups: z.array(optionGroupSchema).max(20).optional(),
   extraGroups: z.array(optionGroupSchema).max(20).optional(),
-  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+  sortOrder: z.number().finite().min(0).max(100_000).default(1),
 });
 
 const productUpdateSchema = productCreateSchema.partial().extend({
@@ -149,7 +161,7 @@ const locationCreateSchema = z.object({
   phone: z.string().trim().max(40).transform(stripAngles).default(""),
   mapUrl: safeHttpUrlSchema.optional(),
   openingHours: localizedSchema(200).optional(),
-  sortOrder: z.number().finite().min(0).max(100_000).default(0),
+  sortOrder: z.number().finite().min(0).max(100_000).default(1),
   visible: z.boolean().default(true),
 });
 
@@ -304,13 +316,80 @@ const resources: Record<string, ResourceConfig> = {
   },
 };
 
+const escapeRegex = (raw: string) => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 for (const [path, config] of Object.entries(resources)) {
   dashboardRouter.get(`/${path}`, requireAnyPermission(config.readChecks), asyncHandler(async (request: AuthenticatedRequest, response) => {
     const includeDeleted = (path === "products" || path === "categories") && request.query.deleted === "true";
-    response.json(await config.model.find({
+    const baseFilter: Record<string, unknown> = {
       tenantId: getUser(request).tenantId,
       ...(!includeDeleted && (path === "products" || path === "categories") ? { deletedAt: null } : {}),
-    }).sort("sortOrder"));
+    };
+
+    if (request.query.page === undefined) {
+      response.json(await config.model.find(baseFilter).sort("sortOrder"));
+      return;
+    }
+
+    const page = Math.max(1, Number.parseInt(String(request.query.page), 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(String(request.query.limit ?? "25"), 10) || 25));
+    const filter: Record<string, unknown> = { ...baseFilter };
+
+    const searchRaw = typeof request.query.search === "string" ? request.query.search.trim() : "";
+    if (searchRaw) {
+      const rx = new RegExp(escapeRegex(searchRaw), "i");
+      filter.$or = path === "locations"
+        ? [{ "label.ar": rx }, { "label.en": rx }, { "address.ar": rx }, { "address.en": rx }, { phone: rx }]
+        : [{ "name.ar": rx }, { "name.en": rx }, { "description.ar": rx }, { "description.en": rx }];
+    }
+
+    if (path === "products" && typeof request.query.categoryId === "string" && request.query.categoryId !== "all" && mongoose.Types.ObjectId.isValid(request.query.categoryId)) {
+      filter.categoryId = request.query.categoryId;
+    }
+
+    if (request.query.status === "active") {
+      filter[path === "products" ? "available" : "visible"] = true;
+    } else if (request.query.status === "inactive") {
+      filter[path === "products" ? "available" : "visible"] = false;
+    }
+
+    if (path === "products") {
+      if (request.query.salesUnit === "piece" || request.query.salesUnit === "kg") {
+        filter.salesUnit = request.query.salesUnit;
+      }
+      if (request.query.featuredOnly === "true") {
+        filter.featured = true;
+      }
+      if (request.query.discountedOnly === "true") {
+        filter["discount.value"] = { $gt: 0 };
+      }
+    }
+
+    const sortBy = typeof request.query.sortBy === "string" ? request.query.sortBy : "order-asc";
+    const nameField = path === "locations" ? "label.ar" : "name.ar";
+    const sortMap: Record<string, Record<string, 1 | -1>> = {
+      "order-asc": { sortOrder: 1, createdAt: 1 },
+      newest: { createdAt: -1 },
+      oldest: { createdAt: 1 },
+      "name-asc": { [nameField]: 1 },
+      "name-desc": { [nameField]: -1 },
+      "price-asc": { basePrice: 1, sortOrder: 1 },
+      "price-desc": { basePrice: -1, sortOrder: 1 },
+    };
+    const sortSpec = sortMap[sortBy] ?? sortMap["order-asc"];
+
+    const [items, total] = await Promise.all([
+      config.model.find(filter).sort(sortSpec).skip((page - 1) * limit).limit(limit).lean(),
+      config.model.countDocuments(filter),
+    ]);
+
+    response.json({
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
   }));
 
   dashboardRouter.post(`/${path}`, requirePermission(config.section, "edit"), asyncHandler(async (request: AuthenticatedRequest, response) => {

@@ -140,6 +140,16 @@ export type MenuData = {
       showLogo?: boolean;
       showShareButton?: boolean;
     };
+    landing?: {
+      showOffers?: boolean;
+      showCategories?: boolean;
+      showPicks?: boolean;
+      showLocations?: boolean;
+      showReviews?: boolean;
+      picksEyebrow?: LocalizedText;
+      picksTitle?: LocalizedText;
+      pickProductIds?: string[];
+    };
   };
   categories: Category[];
   products: Product[];

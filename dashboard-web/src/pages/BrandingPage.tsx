@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  LuCheck as Check,
   LuCircleAlert as AlertCircle,
   LuInfo as Info,
+  LuLoaderCircle as LoaderCircle,
   LuMoon as Moon,
   LuRotateCcw as RotateCcw,
+  LuSearch as Search,
   LuSparkles as Sparkles,
   LuSun as Sun,
+  LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
@@ -15,7 +19,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
-import type { LocalizedText, User } from "../types";
+import type { LocalizedText, ResourceItem, User } from "../types";
 
 type HeroSettings = {
   eyebrow: LocalizedText;
@@ -29,6 +33,17 @@ type FooterSettings = {
   note: LocalizedText;
   showLogo: boolean;
   showShareButton: boolean;
+};
+
+type LandingSettings = {
+  showOffers: boolean;
+  showCategories: boolean;
+  showPicks: boolean;
+  showLocations: boolean;
+  showReviews: boolean;
+  picksEyebrow: LocalizedText;
+  picksTitle: LocalizedText;
+  pickProductIds: string[];
 };
 
 type Branding = {
@@ -46,6 +61,7 @@ type Branding = {
   showSmartBadges: boolean;
   hero: HeroSettings;
   footer: FooterSettings;
+  landing: LandingSettings;
   updatedAt?: string | null;
 };
 
@@ -75,6 +91,23 @@ const defaultFooter: FooterSettings = {
   showShareButton: true,
 };
 
+const defaultLanding: LandingSettings = {
+  showOffers: true,
+  showCategories: true,
+  showPicks: true,
+  showLocations: true,
+  showReviews: true,
+  picksEyebrow: {
+    ar: "الأكثر تميزًا وطلبًا",
+    en: "Handpicked favorites",
+  },
+  picksTitle: {
+    ar: "مختاراتنا لك",
+    en: "Signature Picks",
+  },
+  pickProductIds: [],
+};
+
 const defaultBranding: Branding = {
   businessName: { ar: "حلواني وليد الطنطاوي", en: "Waleed Eltantawy Patisserie" },
   slogan: { ar: "حليها علينا", en: "Leave the sweetness to us" },
@@ -90,6 +123,7 @@ const defaultBranding: Branding = {
   showSmartBadges: true,
   hero: defaultHero,
   footer: defaultFooter,
+  landing: defaultLanding,
 };
 
 function mergeHeroLocalized(fallback: LocalizedText, incoming?: Partial<LocalizedText> | null): LocalizedText {
@@ -120,6 +154,15 @@ function mergeBranding(incoming?: Partial<Branding> | null): Branding {
       tagline: { ...defaultFooter.tagline, ...(incoming?.footer?.tagline ?? {}) },
       note: { ...defaultFooter.note, ...(incoming?.footer?.note ?? {}) },
     },
+    landing: {
+      ...defaultLanding,
+      ...(incoming?.landing ?? {}),
+      picksEyebrow: mergeHeroLocalized(defaultLanding.picksEyebrow, incoming?.landing?.picksEyebrow),
+      picksTitle: mergeHeroLocalized(defaultLanding.picksTitle, incoming?.landing?.picksTitle),
+      pickProductIds: Array.isArray(incoming?.landing?.pickProductIds)
+        ? incoming.landing.pickProductIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+        : [],
+    },
   };
 }
 
@@ -127,11 +170,17 @@ export function BrandingPage({ user }: { user?: User }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "branding") : true;
   const query = useQuery<Branding>({ queryKey: ["branding"], queryFn: () => apiRequest("/dashboard/branding") });
+  const productsQuery = useQuery<ResourceItem[]>({
+    queryKey: ["products"],
+    queryFn: () => apiRequest("/dashboard/products"),
+  });
   const [branding, setBranding] = useState<Branding>(defaultBranding);
+  const [picksSearch, setPicksSearch] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
   const [heroLogoUploading, setHeroLogoUploading] = useState(false);
   const [uploadResetKey, setUploadResetKey] = useState(0);
   const [validationError, setValidationError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
   const [previewMode, setPreviewMode] = useState<"auto" | "light" | "dark">("auto");
@@ -206,6 +255,13 @@ export function BrandingPage({ user }: { user?: User }) {
   const updateText = (key: "businessName" | "slogan", language: keyof LocalizedText, value: string) => {
     save.reset();
     setValidationError("");
+    setFieldErrors((cur) => {
+      const k = `${key}_${language}`;
+      if (!cur[k]) return cur;
+      const next = { ...cur };
+      delete next[k];
+      return next;
+    });
     setBranding((current) => ({ ...current, [key]: { ...current[key], [language]: value } }));
   };
   const updateHeroText = (key: "eyebrow" | "title" | "description", language: keyof LocalizedText, value: string) => {
@@ -246,6 +302,64 @@ export function BrandingPage({ user }: { user?: User }) {
       footer: { ...current.footer, [key]: value },
     }));
   };
+  const updateLandingFlag = (
+    key: "showOffers" | "showCategories" | "showPicks" | "showLocations" | "showReviews",
+    value: boolean,
+  ) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => ({
+      ...current,
+      landing: { ...current.landing, [key]: value },
+    }));
+  };
+  const updateLandingText = (key: "picksEyebrow" | "picksTitle", language: keyof LocalizedText, value: string) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => ({
+      ...current,
+      landing: {
+        ...current.landing,
+        [key]: { ...current.landing[key], [language]: value },
+      },
+    }));
+  };
+  const togglePickProduct = (productId: string) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => {
+      const exists = current.landing.pickProductIds.includes(productId);
+      if (exists) {
+        return {
+          ...current,
+          landing: {
+            ...current.landing,
+            pickProductIds: current.landing.pickProductIds.filter((id) => id !== productId),
+          },
+        };
+      }
+      if (current.landing.pickProductIds.length >= 12) {
+        toast.info("الحد الأقصى للمنتجات المختارة هو 12 منتجًا.");
+        return current;
+      }
+      return {
+        ...current,
+        landing: {
+          ...current.landing,
+          pickProductIds: [...current.landing.pickProductIds, productId],
+        },
+      };
+    });
+  };
+  const allProducts = productsQuery.data ?? [];
+  const productsById = useMemo(() => new Map(allProducts.map((p) => [p._id, p])), [allProducts]);
+  const filteredPickProducts = useMemo(() => {
+    const q = picksSearch.trim().toLowerCase();
+    return allProducts.filter((p) => {
+      if (!q) return true;
+      return (p.name?.ar || "").toLowerCase().includes(q) || (p.name?.en || "").toLowerCase().includes(q);
+    });
+  }, [allProducts, picksSearch]);
 
   const handleRestoreDefaults = async () => {
     setRestoringDefaults(true);
@@ -265,18 +379,23 @@ export function BrandingPage({ user }: { user?: User }) {
 
   const isAnyLogoUploading = logoUploading || heroLogoUploading;
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canEdit || isAnyLogoUploading) return;
     setValidationError("");
-    if (!branding.businessName.ar.trim()) {
-      setValidationError("يرجى إدخال اسم النشاط بالعربية.");
+    const nextErrors: Record<string, string> = {};
+    if (!branding.businessName.ar.trim()) nextErrors.businessName_ar = "يرجى إدخال اسم النشاط بالعربية.";
+    if (!branding.businessName.en.trim()) nextErrors.businessName_en = "يرجى إدخال اسم النشاط بالإنجليزية.";
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      const firstKey = Object.keys(nextErrors)[0];
+      setValidationError(nextErrors[firstKey]);
+      const el = event.currentTarget.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+      el?.focus();
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (!branding.businessName.en.trim()) {
-      setValidationError("يرجى إدخال اسم النشاط بالإنجليزية.");
-      return;
-    }
+    setFieldErrors({});
     save.mutate(branding);
   };
   const previewFont = branding.arabicFont || "Cairo";
@@ -303,11 +422,11 @@ export function BrandingPage({ user }: { user?: User }) {
     />
     <div className="editor identity-editor">
       <form onSubmit={submit} noValidate>
-        <fieldset disabled={!canEdit} className="identity-fieldset">
+        <fieldset disabled={!canEdit || save.isPending} className="identity-fieldset">
           <h3>الشريط العلوي (Navbar)</h3>
           <div className="two">
-            <label>اسم النشاط بالعربية (عنوان الشريط)<input value={branding.businessName.ar} onChange={(event) => updateText("businessName", "ar", event.target.value)} required /></label>
-            <label>English business name (Nav title)<input dir="ltr" value={branding.businessName.en} onChange={(event) => updateText("businessName", "en", event.target.value)} required /></label>
+            <label>اسم النشاط بالعربية (عنوان الشريط)<input data-field="businessName_ar" aria-invalid={Boolean(fieldErrors.businessName_ar)} value={branding.businessName.ar} onChange={(event) => updateText("businessName", "ar", event.target.value)} required />{fieldErrors.businessName_ar && <small className="field-error">{fieldErrors.businessName_ar}</small>}</label>
+            <label>English business name (Nav title)<input data-field="businessName_en" aria-invalid={Boolean(fieldErrors.businessName_en)} dir="ltr" value={branding.businessName.en} onChange={(event) => updateText("businessName", "en", event.target.value)} required />{fieldErrors.businessName_en && <small className="field-error">{fieldErrors.businessName_en}</small>}</label>
           </div>
           <div className="two">
             <label>الشعار التعريفي بالعربية (أسفل الاسم)<input value={branding.slogan.ar} onChange={(event) => updateText("slogan", "ar", event.target.value)} /></label>
@@ -498,6 +617,180 @@ export function BrandingPage({ user }: { user?: User }) {
               عرض زر المشاركة في التذييل
             </label>
           </div>
+
+          <h3>أقسام الصفحة الرئيسية و«مختاراتنا لك»</h3>
+          <div className="identity-footer-note">
+            <Info aria-hidden="true" />
+            <span>تحكّم في إظهار أو إخفاء كل قسم في الصفحة الرئيسية للمنيو، وعدّل عنوان قسم «مختاراتنا لك» واختر منتجاته يدويًا (أو اتركه فارغًا للاختيار التلقائي).</span>
+          </div>
+          <div className="identity-footer-checks">
+            <label className="check-field identity-check">
+              <input
+                type="checkbox"
+                checked={branding.landing.showOffers}
+                onChange={(event) => updateLandingFlag("showOffers", event.target.checked)}
+              />
+              إظهار شريط العروض
+            </label>
+            <label className="check-field identity-check">
+              <input
+                type="checkbox"
+                checked={branding.landing.showCategories}
+                onChange={(event) => updateLandingFlag("showCategories", event.target.checked)}
+              />
+              إظهار شبكة الأقسام
+            </label>
+            <label className="check-field identity-check">
+              <input
+                type="checkbox"
+                checked={branding.landing.showPicks}
+                onChange={(event) => updateLandingFlag("showPicks", event.target.checked)}
+              />
+              إظهار قسم «مختاراتنا لك»
+            </label>
+            <label className="check-field identity-check">
+              <input
+                type="checkbox"
+                checked={branding.landing.showLocations}
+                onChange={(event) => updateLandingFlag("showLocations", event.target.checked)}
+              />
+              إظهار الفروع والعناوين
+            </label>
+            <label className="check-field identity-check">
+              <input
+                type="checkbox"
+                checked={branding.landing.showReviews}
+                onChange={(event) => updateLandingFlag("showReviews", event.target.checked)}
+              />
+              إظهار آراء وتقييمات العملاء
+            </label>
+          </div>
+
+          {branding.landing.showPicks && (
+            <>
+              <div className="two">
+                <label>
+                  عنوان قسم المختارات بالعربية
+                  <input
+                    value={branding.landing.picksTitle.ar}
+                    onChange={(event) => updateLandingText("picksTitle", "ar", event.target.value)}
+                    maxLength={160}
+                    placeholder="مختاراتنا لك"
+                  />
+                </label>
+                <label>
+                  Signature section title (English)
+                  <input
+                    dir="ltr"
+                    value={branding.landing.picksTitle.en}
+                    onChange={(event) => updateLandingText("picksTitle", "en", event.target.value)}
+                    maxLength={160}
+                    placeholder="Signature Picks"
+                  />
+                </label>
+              </div>
+              <div className="two">
+                <label>
+                  العنوان الفرعي للمختارات بالعربية
+                  <input
+                    value={branding.landing.picksEyebrow.ar}
+                    onChange={(event) => updateLandingText("picksEyebrow", "ar", event.target.value)}
+                    maxLength={120}
+                    placeholder="الأكثر تميزًا وطلبًا"
+                  />
+                </label>
+                <label>
+                  Signature eyebrow (English)
+                  <input
+                    dir="ltr"
+                    value={branding.landing.picksEyebrow.en}
+                    onChange={(event) => updateLandingText("picksEyebrow", "en", event.target.value)}
+                    maxLength={120}
+                    placeholder="Handpicked favorites"
+                  />
+                </label>
+              </div>
+
+              <div className="picks-selector">
+                <div className="picks-selector-head">
+                  <strong>
+                    المنتجات المعروضة في «{branding.landing.picksTitle.ar || "مختاراتنا لك"}» ({branding.landing.pickProductIds.length}/12)
+                  </strong>
+                  {branding.landing.pickProductIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="secondary small-button"
+                      onClick={() =>
+                        setBranding((current) => ({
+                          ...current,
+                          landing: { ...current.landing, pickProductIds: [] },
+                        }))
+                      }
+                    >
+                      العودة للاختيار التلقائي
+                    </button>
+                  )}
+                </div>
+
+                {branding.landing.pickProductIds.length > 0 && (
+                  <div className="picks-selected-chips">
+                    {branding.landing.pickProductIds.map((id) => {
+                      const prod = productsById.get(id);
+                      if (!prod) return null;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className="tag-pill tone-emerald picks-chip-btn"
+                          onClick={() => togglePickProduct(id)}
+                          title="إزالة من المختارات"
+                        >
+                          <span>{prod.name?.ar || prod.name?.en}</span>
+                          <X aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="resource-search picks-search">
+                  <Search aria-hidden="true" />
+                  <input
+                    value={picksSearch}
+                    onChange={(e) => setPicksSearch(e.target.value)}
+                    placeholder="ابحث لاختيار منتجات تظهر في المختارات…"
+                  />
+                </div>
+
+                <div className="picks-product-list">
+                  {filteredPickProducts.slice(0, 30).map((prod) => {
+                    const selected = branding.landing.pickProductIds.includes(prod._id);
+                    return (
+                      <button
+                        key={prod._id}
+                        type="button"
+                        className={`picks-product-item${selected ? " is-selected" : ""}`}
+                        aria-pressed={selected}
+                        onClick={() => togglePickProduct(prod._id)}
+                      >
+                        <span className="picks-product-check" aria-hidden="true">
+                          {selected && <Check />}
+                        </span>
+                        <span className="picks-product-copy">
+                          <b>{prod.name?.ar || prod.name?.en}</b>
+                          {prod.name?.en && <small dir="ltr">{prod.name.en}</small>}
+                        </span>
+                        <em>{prod.basePrice ?? 0} ج.م</em>
+                      </button>
+                    );
+                  })}
+                  {filteredPickProducts.length === 0 && (
+                    <small className="picks-empty-note">لا توجد منتجات مطابقة للبحث.</small>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </fieldset>
 
         {formError && (
@@ -527,7 +820,7 @@ export function BrandingPage({ user }: { user?: User }) {
         {canEdit ? (
           <div className="identity-actions-row">
             <button className="primary identity-save" disabled={save.isPending || isAnyLogoUploading}>
-              {save.isPending ? "جاري الحفظ…" : isAnyLogoUploading ? "بانتظار اكتمال رفع الشعار…" : "حفظ التغييرات"}
+              {save.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : isAnyLogoUploading ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> بانتظار اكتمال رفع الشعار…</> : "حفظ التغييرات"}
             </button>
           </div>
         ) : (

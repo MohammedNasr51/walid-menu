@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
   LuClock as Clock,
+  LuLoaderCircle as LoaderCircle,
   LuMoonStar as MoonStar,
   LuSparkles as Sparkles,
   LuTruck as Truck,
@@ -603,7 +604,7 @@ export function DeliveryTimingCard({ user }: { user?: User }) {
       <div className="wh-footer-actions">
         {canEdit ? (
           <button className="primary settings-submit wh-save-btn" disabled={saveWorkingHours.isPending}>
-            {saveWorkingHours.isPending ? "جارٍ الحفظ..." : "حفظ إعدادات التوصيل"}
+            {saveWorkingHours.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : "حفظ إعدادات التوصيل"}
           </button>
         ) : (
           <small className="settings-readonly-note">لا تملك صلاحية تعديل إعدادات التوصيل.</small>

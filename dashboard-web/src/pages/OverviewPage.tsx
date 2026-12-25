@@ -172,7 +172,8 @@ export function OverviewPage({
         />
       </div>
 
-      <div className="overview-charts">
+      <div className={`overview-charts${canViewAnalytics ? "" : " single-chart"}`}>
+        {canViewAnalytics && (
         <section className="order-card chart-card">
           <div className="chart-head">
             <div>
@@ -255,6 +256,7 @@ export function OverviewPage({
             </ChartHost>
           )}
         </section>
+        )}
 
         <section className="order-card chart-card">
           <div className="chart-head">

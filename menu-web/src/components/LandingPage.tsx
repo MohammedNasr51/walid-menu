@@ -57,8 +57,28 @@ export function LandingPage({
 }: Props) {
   const ar = language === "ar";
   const ExploreArrow = ar ? ArrowLeft : ArrowRight;
+  const landing = data.branding.landing;
+  const showOffers = landing?.showOffers !== false;
+  const showCategories = landing?.showCategories !== false;
+  const showPicks = landing?.showPicks !== false;
+  const showLocations = landing?.showLocations !== false;
+  const showReviews = landing?.showReviews !== false;
+  const picksEyebrowText =
+    (ar ? landing?.picksEyebrow?.ar?.trim() : landing?.picksEyebrow?.en?.trim()) ||
+    (ar ? "الأكثر تميزًا وطلبًا" : "Handpicked favorites");
+  const picksTitleText =
+    (ar ? landing?.picksTitle?.ar?.trim() : landing?.picksTitle?.en?.trim()) ||
+    (ar ? "مختاراتنا لك" : "Signature Picks");
 
   const signaturePicks = useMemo(() => {
+    const manualIds = landing?.pickProductIds?.filter(Boolean) ?? [];
+    if (manualIds.length > 0) {
+      const byId = new Map(data.products.map((p) => [p._id, p]));
+      const chosen = manualIds
+        .map((id) => byId.get(id))
+        .filter((p): p is Product => Boolean(p && p.available));
+      if (chosen.length > 0) return chosen;
+    }
     const ranked = [...data.products]
       .filter((p) => p.available)
       .sort((a, b) => {
@@ -71,7 +91,7 @@ export function LandingPage({
         return score(b) - score(a);
       });
     return ranked.slice(0, 6);
-  }, [data.products]);
+  }, [data.products, landing?.pickProductIds]);
 
   const formatCount = (count: number) =>
     ar
@@ -98,7 +118,7 @@ export function LandingPage({
 
   return (
     <div className="landing-page">
-      {(data.offers?.length ?? 0) > 0 && (
+      {showOffers && (data.offers?.length ?? 0) > 0 && (
         <Suspense fallback={<div className="offers-banner-placeholder skeleton" aria-hidden="true" />}>
           <ScrollReveal variant="scale" className="offers-reveal">
             <OffersBanner
@@ -115,7 +135,7 @@ export function LandingPage({
         </Suspense>
       )}
 
-      {categoryGroups.length > 0 && (
+      {showCategories && categoryGroups.length > 0 && (
         <section className="landing-section" aria-labelledby="landing-categories-title">
           <div className="landing-section-head">
             <div>
@@ -168,12 +188,12 @@ export function LandingPage({
         </section>
       )}
 
-      {signaturePicks.length > 0 && (
+      {showPicks && signaturePicks.length > 0 && (
         <section className="landing-section" aria-labelledby="landing-picks-title">
           <div className="landing-section-head">
             <div>
-              <span>{ar ? "الأكثر تميزًا وطلبًا" : "Handpicked favorites"}</span>
-              <h2 id="landing-picks-title">{ar ? "مختاراتنا لك" : "Signature Picks"}</h2>
+              <span>{picksEyebrowText}</span>
+              <h2 id="landing-picks-title">{picksTitleText}</h2>
             </div>
             <a
               href={menuHref}
@@ -216,15 +236,19 @@ export function LandingPage({
         </section>
       )}
 
-      <ScrollReveal variant="up">
-        <Locations locations={data.locations} language={language} t={t} />
-      </ScrollReveal>
-
-      <Suspense fallback={null}>
-        <ScrollReveal variant="up" delay={60}>
-          <FeedbackSection language={language} reviews={data.publicReviews ?? []} />
+      {showLocations && (
+        <ScrollReveal variant="up">
+          <Locations locations={data.locations} language={language} t={t} />
         </ScrollReveal>
-      </Suspense>
+      )}
+
+      {showReviews && (
+        <Suspense fallback={null}>
+          <ScrollReveal variant="up" delay={60}>
+            <FeedbackSection language={language} reviews={data.publicReviews ?? []} />
+          </ScrollReveal>
+        </Suspense>
+      )}
     </div>
   );
 }

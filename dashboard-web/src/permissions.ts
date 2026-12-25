@@ -72,15 +72,17 @@ export const EMPTY_PERMISSIONS: PermissionsMap = {
   audit_logs: "none",
 };
 
-export const ROLE_PRESETS: Array<{ id: string; label: string; permissions: PermissionsMap }> = [
+export const ROLE_PRESETS: Array<{ id: string; label: string; description: string; permissions: PermissionsMap }> = [
   {
     id: "editor",
     label: "محرر افتراضي",
+    description: "إدارة كاملة للمنيو والطلبات والعروض والتقييمات بدون صلاحيات الموظفين",
     permissions: { ...DEFAULT_EDITOR_PERMISSIONS },
   },
   {
     id: "cashier",
     label: "كاشير وطلبات",
+    description: "متابعة طلبات واتساب وتحديث حالتها مع عرض المنتجات والعروض",
     permissions: {
       ...EMPTY_PERMISSIONS,
       overview: "view",
@@ -93,6 +95,7 @@ export const ROLE_PRESETS: Array<{ id: string; label: string; permissions: Permi
   {
     id: "catalog",
     label: "إدارة المنيو والعروض",
+    description: "إضافة وتعديل الأقسام والمنتجات والعروض والفروع مع عرض التحليلات",
     permissions: {
       ...EMPTY_PERMISSIONS,
       overview: "edit",
@@ -106,6 +109,7 @@ export const ROLE_PRESETS: Array<{ id: string; label: string; permissions: Permi
   {
     id: "viewer",
     label: "عرض فقط للكل",
+    description: "الاطلاع على جميع أقسام لوحة التحكم والبيانات دون إمكانية التعديل",
     permissions: {
       overview: "view",
       branding: "view",
@@ -125,6 +129,7 @@ export const ROLE_PRESETS: Array<{ id: string; label: string; permissions: Permi
   {
     id: "clear",
     label: "مسح الكل",
+    description: "",
     permissions: { ...EMPTY_PERMISSIONS },
   },
 ];

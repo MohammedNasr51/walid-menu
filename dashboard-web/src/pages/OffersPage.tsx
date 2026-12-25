@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -6,11 +6,13 @@ import {
   LuArrowUp as ArrowUp,
   LuCheck as Check,
   LuCircleAlert as AlertCircle,
+  LuLoaderCircle as LoaderCircle,
   LuPencil as Edit3,
   LuEye as Eye,
   LuPlus as Plus,
   LuShoppingBag as ShoppingBag,
   LuTrash2 as Trash2,
+  LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
@@ -73,13 +75,25 @@ function defaultChoicesForProduct(product?: ResourceItem): OfferChoiceSelection[
   );
 }
 
+const OFFERS_PAGE_SIZE = 15;
+
+type OffersPageResponse = {
+  offers: DashboardOffer[];
+  total?: number;
+  page?: number;
+  limit?: number;
+  totalPages?: number;
+};
+
 export function OffersPage({ user }: { user?: User }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "offers") : true;
+  const [offersPage, setOffersPage] = useState(1);
 
-  const offersQuery = useQuery<{ offers: DashboardOffer[] }>({
-    queryKey: ["offers"],
-    queryFn: () => apiRequest("/dashboard/offers"),
+  const offersQuery = useQuery<OffersPageResponse>({
+    queryKey: ["offers", offersPage],
+    queryFn: () => apiRequest(`/dashboard/offers?page=${offersPage}&limit=${OFFERS_PAGE_SIZE}`),
+    placeholderData: (prev) => prev,
   });
 
   const productsQuery = useQuery<ResourceItem[]>({
@@ -115,8 +129,19 @@ export function OffersPage({ user }: { user?: User }) {
   const [active, setActive] = useState(true);
   const [items, setItems] = useState<DraftOfferItem[]>([]);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const clearFieldError = (field: string) => {
+    setFieldErrors((cur) => {
+      if (!cur[field]) return cur;
+      const next = { ...cur };
+      delete next[field];
+      return next;
+    });
+  };
   const [imageUploading, setImageUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DashboardOffer | null>(null);
+  const [viewOffer, setViewOffer] = useState<DashboardOffer | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const products = productsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
@@ -163,6 +188,7 @@ export function OffersPage({ user }: { user?: User }) {
     setActive(true);
     setItems([]);
     setFormError("");
+    setFieldErrors({});
   };
 
   const loadForEdit = (offer: DashboardOffer) => {
@@ -199,6 +225,8 @@ export function OffersPage({ user }: { user?: User }) {
       })),
     );
     setFormError("");
+    setFieldErrors({});
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const saveOffer = useMutation({
@@ -377,9 +405,20 @@ export function OffersPage({ user }: { user?: User }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setFormError("");
+    const nextErrors: Record<string, string> = {};
+    const failOfferValidation = (errors: Record<string, string>, fallbackMsg?: string) => {
+      setFieldErrors(errors);
+      const firstKey = Object.keys(errors)[0];
+      setFormError(fallbackMsg || (firstKey ? errors[firstKey] : ""));
+      if (firstKey) {
+        const el = formRef.current?.querySelector<HTMLElement>(`[data-field="${firstKey}"]`);
+        el?.focus();
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    };
+
     if (!titleAr.trim()) {
-      setFormError("يرجى إدخال عنوان العرض بالعربية.");
-      return;
+      nextErrors.titleAr = "يرجى إدخال عنوان العرض بالعربية.";
     }
 
     const isStandalone = offerMode === "standalone";
@@ -387,49 +426,50 @@ export function OffersPage({ user }: { user?: User }) {
     const parsedOriginalPrice = originalPrice.trim() ? Number(originalPrice) : null;
 
     if (isStandalone) {
-      if (!Number.isFinite(parsedCustomPrice) || parsedCustomPrice <= 0) {
-        setFormError("يرجى إدخال سعر صحيح للعرض (أكبر من صفر).");
-        return;
+      if (!customPrice.trim() || !Number.isFinite(parsedCustomPrice) || parsedCustomPrice <= 0) {
+        nextErrors.customPrice = "يرجى إدخال سعر صحيح للعرض (أكبر من صفر).";
       }
-      if (parsedOriginalPrice !== null && (!Number.isFinite(parsedOriginalPrice) || parsedOriginalPrice <= parsedCustomPrice)) {
-        setFormError("السعر قبل الخصم يجب أن يكون أكبر من سعر العرض الحالي (أو اتركه فارغًا).");
-        return;
+      if (parsedOriginalPrice !== null && (!Number.isFinite(parsedOriginalPrice) || parsedOriginalPrice < parsedCustomPrice)) {
+        nextErrors.originalPrice = "السعر قبل الخصم يجب أن يكون أكبر من أو يساوي سعر العرض الحالي (أو اتركه فارغًا).";
       }
     } else if (items.length === 0) {
-      setFormError("أضف منتجًا واحدًا على الأقل داخل العرض، أو اختر «عرض مستقل بسعر خاص».");
-      return;
+      nextErrors.items = "أضف منتجًا واحدًا على الأقل داخل العرض، أو اختر «عرض مستقل بسعر خاص».";
     }
 
     const cutoffMs = Date.now() - 60_000;
     const checkFromNotPast = !editingId || validFrom !== originalValidFrom;
     const checkToNotPast = !editingId || validTo !== originalValidTo;
     if (validFrom && checkFromNotPast && new Date(validFrom).getTime() < cutoffMs) {
-      setFormError("تاريخ بداية العرض لا يمكن أن يكون في الماضي.");
-      return;
+      nextErrors.validFrom = "تاريخ بداية العرض لا يمكن أن يكون في الماضي.";
     }
     if (validTo && checkToNotPast && new Date(validTo).getTime() < cutoffMs) {
-      setFormError("تاريخ انتهاء العرض لا يمكن أن يكون في الماضي.");
-      return;
+      nextErrors.validTo = "تاريخ انتهاء العرض لا يمكن أن يكون في الماضي.";
     }
     if (validFrom && validTo && new Date(validFrom) > new Date(validTo)) {
-      setFormError("تاريخ بداية العرض يجب أن يكون قبل تاريخ الانتهاء أو مساويًا له.");
-      return;
+      nextErrors.validTo = "تاريخ بداية العرض يجب أن يكون قبل تاريخ الانتهاء أو مساويًا له.";
     }
 
     if (!isStandalone) {
       if (discountType === "percentage") {
         const numericDiscount = Number(discountValue);
-        if (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100) {
-          setFormError("نسبة الخصم يجب أن تكون رقمًا بين 1% و 100%.");
-          return;
+        if (!discountValue.trim() || !Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100) {
+          nextErrors.discountValue = "نسبة الخصم يجب أن تكون رقمًا بين 1% و 100%.";
         }
       } else if (discountType === "fixed") {
         const numericDiscount = Number(discountValue);
-        if (!Number.isFinite(numericDiscount) || numericDiscount <= 0) {
-          setFormError("قيمة الخصم الثابتة يجب أن تكون رقمًا أكبر من صفر.");
-          return;
+        if (!discountValue.trim() || !Number.isFinite(numericDiscount) || numericDiscount <= 0) {
+          nextErrors.discountValue = "قيمة الخصم الثابتة يجب أن تكون رقمًا أكبر من صفر.";
         }
       }
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      failOfferValidation(nextErrors);
+      return;
+    }
+    setFieldErrors({});
+
+    if (!isStandalone) {
       for (const item of items) {
         const product = productsById.get(item.productId);
         if (!product) {
@@ -504,8 +544,9 @@ export function OffersPage({ user }: { user?: User }) {
 
     <div className="offers-editor-grid">
       {canEdit && (
-        <form className="order-card offer-form" onSubmit={submit} noValidate>
+        <form ref={formRef} className="order-card offer-form" onSubmit={submit} noValidate>
         <h3>{editingId ? "تعديل العرض" : "إنشاء عرض جديد"}</h3>
+        <fieldset className="form-fieldset" disabled={saveOffer.isPending}>
 
         <div className="offer-mode-tabs" role="tablist" aria-label="نوع العرض">
           <button
@@ -530,7 +571,8 @@ export function OffersPage({ user }: { user?: User }) {
 
         <div className="two">
           <label>عنوان العرض (عربي)
-            <input value={titleAr} onChange={(e) => setTitleAr(e.target.value)} required maxLength={120} placeholder="مثال: بوكس السعادة" />
+            <input data-field="titleAr" aria-invalid={Boolean(fieldErrors.titleAr)} value={titleAr} onChange={(e) => { clearFieldError("titleAr"); setFormError(""); setTitleAr(e.target.value); }} required maxLength={120} placeholder="مثال: بوكس السعادة" />
+            {fieldErrors.titleAr && <small className="field-error">{fieldErrors.titleAr}</small>}
           </label>
           <label>عنوان العرض (إنجليزي)
             <input dir="ltr" value={titleEn} onChange={(e) => setTitleEn(e.target.value)} maxLength={120} placeholder="Happiness Box" />
@@ -575,10 +617,13 @@ export function OffersPage({ user }: { user?: User }) {
                 min="0.01"
                 step="0.01"
                 required
+                data-field="customPrice"
+                aria-invalid={Boolean(fieldErrors.customPrice)}
                 placeholder="مثال: 350"
                 value={customPrice}
-                onChange={(e) => { setFormError(""); setCustomPrice(e.target.value); }}
+                onChange={(e) => { clearFieldError("customPrice"); clearFieldError("originalPrice"); setFormError(""); setCustomPrice(e.target.value); }}
               />
+              {fieldErrors.customPrice && <small className="field-error">{fieldErrors.customPrice}</small>}
             </label>
             <label>السعر قبل الخصم (اختياري)
               <input
@@ -586,10 +631,13 @@ export function OffersPage({ user }: { user?: User }) {
                 type="number"
                 min="0"
                 step="0.01"
+                data-field="originalPrice"
+                aria-invalid={Boolean(fieldErrors.originalPrice)}
                 placeholder="مثال: 420"
                 value={originalPrice}
-                onChange={(e) => { setFormError(""); setOriginalPrice(e.target.value); }}
+                onChange={(e) => { clearFieldError("originalPrice"); setFormError(""); setOriginalPrice(e.target.value); }}
               />
+              {fieldErrors.originalPrice && <small className="field-error">{fieldErrors.originalPrice}</small>}
             </label>
           </div>
         ) : (
@@ -600,6 +648,7 @@ export function OffersPage({ user }: { user?: User }) {
                 onChange={(e) => {
                   const next = e.target.value as "none" | "percentage" | "fixed";
                   setDiscountType(next);
+                  clearFieldError("discountValue");
                   if (next === "none") setDiscountValue("");
                 }}
               >
@@ -616,10 +665,13 @@ export function OffersPage({ user }: { user?: User }) {
                 max={discountType === "percentage" ? "100" : undefined}
                 step="0.01"
                 disabled={discountType === "none"}
+                data-field="discountValue"
+                aria-invalid={Boolean(fieldErrors.discountValue)}
                 placeholder={discountType === "percentage" ? "مثال: 15" : discountType === "fixed" ? "مثال: 50" : ""}
                 value={discountValue}
-                onChange={(e) => setDiscountValue(e.target.value)}
+                onChange={(e) => { clearFieldError("discountValue"); setFormError(""); setDiscountValue(e.target.value); }}
               />
+              {fieldErrors.discountValue && <small className="field-error">{fieldErrors.discountValue}</small>}
             </label>
           </div>
         )}
@@ -629,10 +681,14 @@ export function OffersPage({ user }: { user?: User }) {
             <input
               dir="ltr"
               type="datetime-local"
+              data-field="validFrom"
+              aria-invalid={Boolean(fieldErrors.validFrom)}
               min={!editingId ? toLocalDatetimeInput(new Date().toISOString()) : undefined}
               value={validFrom}
               onChange={(e) => {
                 const next = e.target.value;
+                clearFieldError("validFrom");
+                clearFieldError("validTo");
                 setFormError("");
                 setValidFrom(next);
                 if (next && next !== originalValidFrom) {
@@ -640,6 +696,7 @@ export function OffersPage({ user }: { user?: User }) {
                 }
               }}
             />
+            {fieldErrors.validFrom && <small className="field-error">{fieldErrors.validFrom}</small>}
           </label>
           <label>ينتهي العرض في (اختياري)
             <input
@@ -784,6 +841,7 @@ export function OffersPage({ user }: { user?: User }) {
           })}
         </div>
         )}
+        </fieldset>
 
         {formError && (
           <div className="status-message error" role="alert">
@@ -813,10 +871,10 @@ export function OffersPage({ user }: { user?: User }) {
 
         <div className="offer-form-actions">
           <button className="primary" disabled={saveOffer.isPending || imageUploading}>
-            {saveOffer.isPending ? "جارٍ الحفظ..." : imageUploading ? "بانتظار اكتمال رفع الصورة…" : editingId ? "حفظ التعديلات" : "إنشاء العرض"}
+            {saveOffer.isPending ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : imageUploading ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> بانتظار اكتمال رفع الصورة…</> : editingId ? "حفظ التعديلات" : "إنشاء العرض"}
           </button>
           {editingId && (
-            <button type="button" className="secondary" onClick={resetForm}>إلغاء التعديل</button>
+            <button type="button" className="secondary" onClick={resetForm} disabled={saveOffer.isPending}>إلغاء التعديل</button>
           )}
         </div>
       </form>
@@ -926,52 +984,187 @@ export function OffersPage({ user }: { user?: User }) {
                 الإجمالي: {offer.offerTotal} ج.م
                 {offer.discountAmount > 0 ? ` (بدلاً من ${offer.regularTotal} ج.م)` : ""}
               </strong>
-              {canEdit ? (
               <div>
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  aria-label="تحريك لأعلى"
-                  disabled={index === 0 || reorderOffers.isPending}
-                  onClick={() => moveOffer(index, -1)}
-                >
-                  <ArrowUp />
+                <button type="button" className="secondary small-button" onClick={() => setViewOffer(offer)}>
+                  <Eye /> <span>عرض</span>
                 </button>
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  aria-label="تحريك لأسفل"
-                  disabled={index === offersQuery.data.offers.length - 1 || reorderOffers.isPending}
-                  onClick={() => moveOffer(index, 1)}
-                >
-                  <ArrowDown />
-                </button>
-                <button type="button" className="secondary small-button" onClick={() => loadForEdit(offer)}>
-                  <Edit3 /> <span>تعديل</span>
-                </button>
-                <button
-                  type="button"
-                  className={offer.active ? "secondary small-button" : "primary small-button"}
-                  disabled={toggleStatus.isPending}
-                  onClick={() => toggleStatus.mutate({ id: offer._id, nextActive: !offer.active, expectedUpdatedAt: offer.updatedAt })}
-                >
-                  {offer.active ? "تعطيل" : "تفعيل"}
-                </button>
-                <button
-                  type="button"
-                  className="danger small-button"
-                  disabled={deleteOffer.isPending}
-                  onClick={() => { deleteOffer.reset(); setDeleteTarget(offer); }}
-                >
-                  <Trash2 /> <span>حذف</span>
-                </button>
+                {canEdit && (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary small-button"
+                      aria-label="تحريك لأعلى"
+                      disabled={index === 0 || reorderOffers.isPending}
+                      onClick={() => moveOffer(index, -1)}
+                    >
+                      <ArrowUp />
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary small-button"
+                      aria-label="تحريك لأسفل"
+                      disabled={index === offersQuery.data.offers.length - 1 || reorderOffers.isPending}
+                      onClick={() => moveOffer(index, 1)}
+                    >
+                      <ArrowDown />
+                    </button>
+                    <button type="button" className="secondary small-button" onClick={() => loadForEdit(offer)}>
+                      <Edit3 /> <span>تعديل</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={offer.active ? "secondary small-button" : "primary small-button"}
+                      disabled={toggleStatus.isPending}
+                      onClick={() => toggleStatus.mutate({ id: offer._id, nextActive: !offer.active, expectedUpdatedAt: offer.updatedAt })}
+                    >
+                      {offer.active ? "تعطيل" : "تفعيل"}
+                    </button>
+                    <button
+                      type="button"
+                      className="danger small-button"
+                      disabled={deleteOffer.isPending}
+                      onClick={() => { deleteOffer.reset(); setDeleteTarget(offer); }}
+                    >
+                      <Trash2 /> <span>حذف</span>
+                    </button>
+                  </>
+                )}
               </div>
-              ) : (
-                <small>عرض فقط</small>
-              )}
             </footer>
           </article>
         ))}
+        {(offersQuery.data.totalPages ?? 1) > 1 && (
+          <div className="table-pagination">
+            <span className="table-pagination-info">
+              صفحة {offersQuery.data.page ?? offersPage} من {offersQuery.data.totalPages} · إجمالي {offersQuery.data.total ?? offersQuery.data.offers.length} عرض
+            </span>
+            <div className="table-pagination-controls">
+              <button
+                type="button"
+                className="secondary small-button"
+                disabled={(offersQuery.data.page ?? offersPage) <= 1 || offersQuery.isFetching}
+                onClick={() => setOffersPage((p) => Math.max(1, p - 1))}
+              >
+                السابق
+              </button>
+              <button
+                type="button"
+                className="secondary small-button"
+                disabled={(offersQuery.data.page ?? offersPage) >= (offersQuery.data.totalPages ?? 1) || offersQuery.isFetching}
+                onClick={() => setOffersPage((p) => p + 1)}
+              >
+                التالي
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    )}
+
+    {viewOffer && (
+      <div className="overlay" onMouseDown={() => setViewOffer(null)}>
+        <div
+          className="dialog detail-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="offer-detail-title"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button type="button" className="dialog-x" onClick={() => setViewOffer(null)} aria-label="إغلاق">
+            <X aria-hidden="true" />
+          </button>
+          <div className="detail-head">
+            <span className="detail-eyebrow"><ShoppingBag aria-hidden="true" /> تفاصيل العرض</span>
+            <h2 id="offer-detail-title">{viewOffer.title.ar || viewOffer.title.en}</h2>
+            {viewOffer.title.en && <p className="detail-en-name" dir="ltr">{viewOffer.title.en}</p>}
+            <div className="detail-badges">
+              <span className={STATUS_CLASS[viewOffer.status]}>{STATUS_LABELS[viewOffer.status]}</span>
+              <span className="tag-pill tone-sky">
+                {viewOffer.items.length === 0 ? "عرض مستقل" : `باقة (${viewOffer.items.length} أصناف)`}
+              </span>
+              {viewOffer.badge.ar && <span className="tag-pill tone-amber">{viewOffer.badge.ar}</span>}
+            </div>
+          </div>
+
+          {viewOffer.image && (
+            <div className="detail-media">
+              <img src={viewOffer.image} alt={viewOffer.title.ar || viewOffer.title.en} loading="lazy" />
+            </div>
+          )}
+
+          <div className="detail-grid">
+            <div className="detail-metric">
+              <small>سعر العرض النهائي</small>
+              <strong>{viewOffer.offerTotal} ج.م</strong>
+              {viewOffer.discountAmount > 0 && <span>بدلاً من {viewOffer.regularTotal} ج.م</span>}
+            </div>
+            {viewOffer.discountAmount > 0 && (
+              <div className="detail-metric">
+                <small>قيمة التوفير</small>
+                <strong>{viewOffer.discountAmount} ج.م</strong>
+                <span>
+                  {viewOffer.discount.type === "percentage"
+                    ? `نسبة ${viewOffer.discount.value}%`
+                    : viewOffer.discount.type === "fixed"
+                      ? `خصم ثابت`
+                      : "سعر خاص"}
+                </span>
+              </div>
+            )}
+            <div className="detail-metric">
+              <small>مدة الصلاحية</small>
+              <strong>{viewOffer.validFrom ? new Date(viewOffer.validFrom).toLocaleDateString("ar-EG") : "فوري"}</strong>
+              <span>{viewOffer.validTo ? `حتى ${new Date(viewOffer.validTo).toLocaleDateString("ar-EG")}` : "بدون تاريخ انتهاء"}</span>
+            </div>
+          </div>
+
+          {(viewOffer.description.ar || viewOffer.description.en) && (
+            <div className="detail-section">
+              <h4>الوصف</h4>
+              {viewOffer.description.ar && <p>{viewOffer.description.ar}</p>}
+              {viewOffer.description.en && <p className="detail-en-desc" dir="ltr">{viewOffer.description.en}</p>}
+            </div>
+          )}
+
+          {viewOffer.items.length > 0 && (
+            <div className="detail-section">
+              <h4>الأصناف المشمولة ({viewOffer.items.length})</h4>
+              <div className="detail-option-list">
+                {viewOffer.items.map((item, idx) => (
+                  <div key={idx} className="detail-option-row">
+                    <span>
+                      <b>{item.productName.ar || item.productName.en || "صنف"}</b>
+                      <small>
+                        {item.quantity} {item.salesUnit === "kg" ? "كجم" : "قطعة"}
+                        {item.choiceLabels.length > 0
+                          ? ` — ${item.choiceLabels.map((c) => `${c.groupName.ar}: ${c.choiceName.ar}`).join("، ")}`
+                          : ""}
+                      </small>
+                    </span>
+                    <em>{item.lineTotal} ج.م</em>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="detail-foot">
+            <button type="button" className="secondary" onClick={() => setViewOffer(null)}>إغلاق</button>
+            {canEdit && (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => {
+                  const target = viewOffer;
+                  setViewOffer(null);
+                  loadForEdit(target);
+                }}
+              >
+                <Edit3 aria-hidden="true" /> تعديل العرض
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     )}
 

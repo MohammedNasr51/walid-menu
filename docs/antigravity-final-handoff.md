@@ -565,6 +565,27 @@
   - Removed `.showcase-sub-pills` from each section in the `كل الأصناف` (All Items) showcase view so the overview stays uncluttered; subcategory filter pills now appear exclusively when a specific main category is selected.
   - Removed the unused `.showcase-sub-pills` CSS rules from `menu-web/src/styles.css`.
 
+### 1.41 Dashboard UX, Server-Side Pagination, Inline Validation, Identity Curated Picks & Read-Only Detail Views (2026-12-25)
+
+- **Ordering, Submit Lock & Loading Spinners (`dashboard-web/src/components/CreateResourceModal.tsx`, `DeliveryTimingCard.tsx`, `OffersPage.tsx`, `RolesPage.tsx`, `BrandingPage.tsx`, `api-server/src/routes/dashboard.routes.ts`):**
+  - `sortOrder` now starts from `1` (`min="1"`, placeholder `"1"`, default `1`) while remaining backwards-compatible with existing `0` records.
+  - Wrapped dashboard forms in `<fieldset className="form-fieldset" disabled={isPending}>` and added inline `<LoaderCircle className="spin-icon" />` submit button spinners so inputs cannot be edited mid-submit.
+- **Dashboard Table Contrast, Mobile Card Layout & Read-Only Detail Modals (`dashboard-web/src/pages/ResourcesPage.tsx`, `components/ResourceDetailModal.tsx`, `OffersPage.tsx`, `crud.css`):**
+  - Separated English name (`.item-en`), single-line category chip (`.item-cat-pill`), and date (`.item-date`), and color-coded table actions semantically (View sky, Edit teal, Copy gold, Delete rose) across light/dark themes.
+  - Fixed mobile `.tr:not(.head)` grid layout so `.item` spans full width (`1 / -1`), price & status sit cleanly on row 2, and `.actions` spans a dedicated full-width bottom bar.
+  - Added read-only detail modals (`ResourceDetailModal.tsx` for products/categories/locations and an Offer Detail Modal in `OffersPage.tsx`) so viewers and editors can inspect full details without entering edit mode.
+- **Server-Side Pagination & Offers `originalPrice >= customPrice` (`api-server/src/routes/dashboard.routes.ts`, `dashboard-offer.routes.ts`, `dashboard-web/src/pages/ResourcesPage.tsx`, `OffersPage.tsx`):**
+  - Added opt-in server-side pagination (`?page=&limit=` plus MongoDB search/filter/sort) on `GET /dashboard/products`, `/categories`, `/locations`, and `/offers` while preserving array/legacy responses when `page` is omitted.
+  - Updated standalone offer validation on both API and UI to allow `originalPrice >= customPrice` and added smooth scroll-to-form when clicking Edit in `OffersPage.tsx`.
+- **Inline Field-Level Form Validation (`CreateResourceModal.tsx`, `OffersPage.tsx`, `RolesPage.tsx`, `BrandingPage.tsx`, `crud.css`):**
+  - Added per-field `aria-invalid`, inline `.field-error` messages directly beneath invalid inputs, and automatic focus + scroll to the first invalid field on submit.
+- **Identity: Curated «مختاراتنا لك» Picks & Section Visibility (`api-server/src/branding-defaults.ts`, `models.ts`, `dashboard.routes.ts`, `dashboard-web/src/pages/BrandingPage.tsx`, `menu-web/src/types.ts`, `components/LandingPage.tsx`, `crud.css`):**
+  - Added `branding.landing` (`showOffers`, `showCategories`, `showPicks`, `showLocations`, `showReviews`, `picksEyebrow`, `picksTitle`, `pickProductIds`) so admins can hide/show any landing section, customize the «مختاراتنا لك» title/eyebrow, and manually pick up to 12 products (with a hidden-scrollbar product picker list).
+- **Roles, Overview Permissions & Mobile Menu Grid Descriptions (`dashboard-web/src/pages/RolesPage.tsx`, `permissions.ts`, `OverviewPage.tsx`, `crud.css`, `menu-web/src/styles.css`):**
+  - Selecting a role preset when creating a new role auto-fills `name`, `description`, and `permissions`; added smooth scroll-to-form on role edit and bottom padding on `.role-grants-wrap` chips.
+  - Hid the «نشاط المنيو» analytics card on `OverviewPage.tsx` when `!canViewAnalytics` and expanded the remaining chart card cleanly.
+  - Enabled a compact 2-line clamped description snippet on mobile grid product cards (`menu-web/src/styles.css`) to eliminate the empty vertical gap between title and price divider.
+
 ---
 
 ## 2. Key File Map
@@ -574,7 +595,7 @@
 | **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
@@ -584,7 +605,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Sections 1.39–1.40):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to final pagination/inline-validation/mobile-CSS pass in Section 1.41):
 
 | App | Tests | Build |
 | --- | --- | --- |

@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   LuCircleAlert as AlertCircle,
+  LuLoaderCircle as LoaderCircle,
   LuPencil as Pencil,
   LuShieldAlert as ShieldAlert,
   LuShieldCheck as ShieldCheck,
@@ -32,7 +33,9 @@ export function RolesPage({ user }: { user: User }) {
   const [description, setDescription] = useState("");
   const [permissions, setPermissions] = useState<PermissionsMap>({ ...DEFAULT_EDITOR_PERMISSIONS });
   const [validationError, setValidationError] = useState("");
+  const [nameError, setNameError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<CustomRole | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const query = useQuery<RolesResponse>({
     queryKey: ["roles"],
@@ -46,6 +49,7 @@ export function RolesPage({ user }: { user: User }) {
     setDescription("");
     setPermissions({ ...DEFAULT_EDITOR_PERMISSIONS });
     setValidationError("");
+    setNameError("");
   };
 
   const createRole = useMutation({
@@ -105,6 +109,7 @@ export function RolesPage({ user }: { user: User }) {
     setName(role.name);
     setDescription(role.description || "");
     setPermissions({ ...role.permissions });
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const setSectionLevel = (section: SectionKey, level: PermissionLevel) => {
@@ -117,9 +122,13 @@ export function RolesPage({ user }: { user: User }) {
     setValidationError("");
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
-      setValidationError("يرجى إدخال اسم الدور (حرفين على الأقل).");
+      const msg = "يرجى إدخال اسم الدور (حرفين على الأقل).";
+      setNameError(msg);
+      setValidationError(msg);
+      formRef.current?.querySelector<HTMLInputElement>('[data-field="roleName"]')?.focus();
       return;
     }
+    setNameError("");
     const payload = {
       name: trimmedName,
       description: description.trim(),
@@ -144,7 +153,7 @@ export function RolesPage({ user }: { user: User }) {
     </p>
 
     <div className="roles-layout">
-      <form className="ordering-settings-card settings-panel roles-editor-card" onSubmit={submit} noValidate>
+      <form ref={formRef} className="ordering-settings-card settings-panel roles-editor-card" onSubmit={submit} noValidate>
         <div className="settings-card-head">
           <div className="audit-actor">
             <span className="audit-action-icon tone-teal" aria-hidden="true"><ShieldCheck /></span>
@@ -154,23 +163,27 @@ export function RolesPage({ user }: { user: User }) {
             </div>
           </div>
           {editingRole && (
-            <button type="button" className="secondary small-button" onClick={resetForm}>
+            <button type="button" className="secondary small-button" onClick={resetForm} disabled={isSaving}>
               إلغاء التعديل
             </button>
           )}
         </div>
 
+        <fieldset className="form-fieldset" disabled={isSaving}>
         <div className="two">
           <label>
             اسم الدور
             <input
+              data-field="roleName"
+              aria-invalid={Boolean(nameError)}
               value={name}
-              onChange={(e) => { setValidationError(""); setName(e.target.value); }}
+              onChange={(e) => { setValidationError(""); setNameError(""); setName(e.target.value); }}
               placeholder="مثال: كاشير الطلبات أو مسؤول المنتجات"
               minLength={2}
               maxLength={60}
               required
             />
+            {nameError && <small className="field-error">{nameError}</small>}
           </label>
           <label>
             وصف مختصر (اختياري)
@@ -194,6 +207,15 @@ export function RolesPage({ user }: { user: User }) {
                 onClick={() => {
                   setValidationError("");
                   setPermissions({ ...preset.permissions });
+                  if (preset.id === "clear") {
+                    if (!editingRole) {
+                      setName("");
+                      setDescription("");
+                    }
+                  } else if (!editingRole) {
+                    setName(preset.label);
+                    setDescription(preset.description);
+                  }
                 }}
               >
                 {preset.label}
@@ -239,6 +261,7 @@ export function RolesPage({ user }: { user: User }) {
             );
           })}
         </div>
+        </fieldset>
 
         {displayedError && (
           <div className="status-message error" role="alert">
@@ -248,10 +271,10 @@ export function RolesPage({ user }: { user: User }) {
 
         <div className="identity-actions-row">
           <button className="primary settings-submit" disabled={isSaving}>
-            {isSaving ? "جارٍ الحفظ…" : editingRole ? "حفظ تعديلات الدور" : "إنشاء الدور"}
+            {isSaving ? <><LoaderCircle className="spin-icon" aria-hidden="true" /> جارٍ الحفظ…</> : editingRole ? "حفظ تعديلات الدور" : "إنشاء الدور"}
           </button>
           {editingRole && (
-            <button type="button" className="secondary" onClick={resetForm}>
+            <button type="button" className="secondary" onClick={resetForm} disabled={isSaving}>
               إنشاء دور جديد بدلًا من ذلك
             </button>
           )}
