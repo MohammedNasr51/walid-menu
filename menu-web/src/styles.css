@@ -689,6 +689,21 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
 .guest-story-modal:focus,
 .cart-confirm-dialog:focus { outline: none; }
 .modal::-webkit-scrollbar { display: none; width: 0; height: 0; }
+[role="dialog"],
+[role="dialog"] *,
+[role="alertdialog"],
+[role="alertdialog"] * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+[role="dialog"]::-webkit-scrollbar,
+[role="dialog"] *::-webkit-scrollbar,
+[role="alertdialog"]::-webkit-scrollbar,
+[role="alertdialog"] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .close-button { position: absolute; top: 15px; inset-inline-end: 15px; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; }
 .modal-art { height: 190px; display: grid; place-items: center; color: #fff; background: linear-gradient(120deg, #e0a664, #f4d6ae); }
 .modal-art svg { width: 75px; height: 75px; }

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   LuCakeSlice as CakeSlice,
   LuExternalLink as ExternalLink,
@@ -35,6 +35,12 @@ export function ResourceDetailModal({
   onEdit,
   onClose,
 }: Props) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [item._id, item.image]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -91,9 +97,9 @@ export function ResourceDetailModal({
           </div>
         </div>
 
-        {type === "products" && item.image && (
+        {type === "products" && item.image && !imgFailed && (
           <div className="detail-media">
-            <img src={item.image} alt={titleAr} loading="lazy" />
+            <img src={item.image} alt={titleAr} loading="lazy" onError={() => setImgFailed(true)} />
           </div>
         )}
 

@@ -586,6 +586,14 @@
   - Hid the «نشاط المنيو» analytics card on `OverviewPage.tsx` when `!canViewAnalytics` and expanded the remaining chart card cleanly.
   - Enabled a compact 2-line clamped description snippet on mobile grid product cards (`menu-web/src/styles.css`) to eliminate the empty vertical gap between title and price divider.
 
+### 1.42 Hidden Modal Scrollbars, Bottom FAB Clearance & Detail Broken-Image Guard (2026-12-25)
+
+- **No Scrollbars in Modals (`dashboard-web/src/crud.css`, `menu-web/src/styles.css`):**
+  - Hid native scrollbars across `.dialog`, `[role="dialog"]`, `[role="alertdialog"]`, and their scrollable children in both apps while preserving smooth wheel/touch scrolling.
+- **Dashboard Bottom Clearance & Detail Image Guard (`dashboard-web/src/styles.css`, `dashboard-web/src/components/ResourceDetailModal.tsx`):**
+  - Added `92px` bottom padding to `.content main` on desktop and mobile so the fixed bottom-left scroll-to-top button never overlaps pagination (`التالي`) or bottom action bars.
+  - Added an `onError` fallback on `.detail-media img` in `ResourceDetailModal.tsx` so broken product image URLs hide cleanly.
+
 ---
 
 ## 2. Key File Map
@@ -605,7 +613,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to final pagination/inline-validation/mobile-CSS pass in Section 1.41):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Sections 1.41–1.42 final polish):
 
 | App | Tests | Build |
 | --- | --- | --- |

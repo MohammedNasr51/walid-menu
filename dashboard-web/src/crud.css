@@ -427,6 +427,26 @@
   display: grid;
   gap: 16px;
 }
+
+.dialog,
+.dialog *,
+[role="dialog"],
+[role="dialog"] *,
+[role="alertdialog"],
+[role="alertdialog"] * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dialog::-webkit-scrollbar,
+.dialog *::-webkit-scrollbar,
+[role="dialog"]::-webkit-scrollbar,
+[role="dialog"] *::-webkit-scrollbar,
+[role="alertdialog"]::-webkit-scrollbar,
+[role="alertdialog"] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
 .detail-head {
   display: grid;
   gap: 6px;
