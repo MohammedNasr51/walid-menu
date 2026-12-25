@@ -37,7 +37,6 @@ export function CategorySidebar({
   groups,
   totalProducts,
   selectedId,
-  activeSubcategoryId = "",
   showImages = true,
   language,
   t,
@@ -307,16 +306,14 @@ export function CategorySidebar({
             {groups.map((group) => {
               const isParentActive = selectedId === group.category._id;
               return (
-                <div
+                <button
                   key={group.category._id}
+                  type="button"
                   className={`category-explorer-card${isParentActive ? " is-active" : ""}`}
+                  aria-pressed={isParentActive}
+                  onClick={() => chooseFromExplorer(group.category._id)}
                 >
-                  <button
-                    type="button"
-                    className="category-explorer-card-main"
-                    aria-pressed={isParentActive && !activeSubcategoryId}
-                    onClick={() => chooseFromExplorer(group.category._id)}
-                  >
+                  <span className="category-explorer-card-main">
                     <span className="category-explorer-thumb" aria-hidden="true">
                       {showImages && group.thumbnail ? (
                         <SmartImage src={group.thumbnail} alt="" width={48} height={48} loading="lazy" decoding="async" fallback={<Sparkles />} />
@@ -328,27 +325,8 @@ export function CategorySidebar({
                       <strong>{t(group.category.name)}</strong>
                       <small>{formatCount(group.count)}</small>
                     </span>
-                  </button>
-
-                  {group.subcategories.length > 0 && (
-                    <div className="category-explorer-subs">
-                      {group.subcategories.map((sub) => {
-                        const subActive = isParentActive && activeSubcategoryId === sub.category._id;
-                        return (
-                          <button
-                            key={sub.category._id}
-                            type="button"
-                            className={`category-explorer-subchip${subActive ? " is-active" : ""}`}
-                            onClick={() => chooseFromExplorer(group.category._id, sub.category._id)}
-                          >
-                            <span>{t(sub.category.name)}</span>
-                            <em>{sub.count}</em>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                  </span>
+                </button>
               );
             })}
           </div>

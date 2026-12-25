@@ -550,6 +550,15 @@
   - Switched `Header.tsx`'s `mobileExtrasOpen` outside-click listener from `pointerdown` (which collapsed `<header>` by ~86px before `click` fired, shifting buttons upward and swallowing the first tap) to `click` in the capture phase (`document.addEventListener("click", onOutsideClick, true)`), so tapping `عرض` opens the product on click #1 AND cleanly collapses the expanded header.
   - Added `position: relative; z-index: 2; touch-action: manipulation` and tactile `:active` press scale on `.card-view-pill` in `styles.css`.
 
+### 1.39 Dashboard String-Draft Number Inputs & Clean Category Explorer Modal (2026-12-25)
+
+- **Dashboard Number Inputs (`dashboard-web/src/components/CreateResourceModal.tsx`, `dashboard-web/src/pages/OffersPage.tsx`):**
+  - Refactored numeric form fields (`price`, `oldPrice`, `discountValue`, `sizeChoices`/`extraChoices` `priceDelta`, `sortOrder` in `CreateResourceModal.tsx`; `discountValue` and bundle item `quantity` in `OffersPage.tsx`) from `number` state defaulting to `0` to string draft state with placeholders.
+  - New forms now start empty instead of pre-filled with `0`, users can freely clear inputs while typing without `Number("")` snapping back to `0`, and values are validated and parsed to numbers on submit (defaulting optional fields like `priceDelta` and `sortOrder` to `0` when blank).
+- **Menu Category Explorer Modal (`menu-web/src/components/CategorySidebar.tsx`, `menu-web/src/styles.css`):**
+  - Removed nested subcategory chips from inside the Category Explorer bottom sheet (`أقسام المنيو`), rendering each top-level category as a uniform 2-column button card so sibling cards never stretch unevenly or show empty vertical voids. Subcategory filtering remains available on the main menu view after selecting a category.
+  - Cleaned up unused `.category-explorer-subs` and `.category-explorer-subchip` CSS rules.
+
 ---
 
 ## 2. Key File Map
@@ -569,7 +578,7 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results earlier in this session (`2026-12-25`, directly after Section 1.38 code edits):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, prior to Section 1.39 final edits):
 
 | App | Tests | Build |
 | --- | --- | --- |

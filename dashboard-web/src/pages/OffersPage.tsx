@@ -22,7 +22,7 @@ import type { DashboardOffer, OfferChoiceSelection, ResourceItem, User } from ".
 
 type DraftOfferItem = {
   productId: string;
-  quantity: number;
+  quantity: string;
   choices: OfferChoiceSelection[];
   note: string;
 };
@@ -107,7 +107,7 @@ export function OffersPage({ user }: { user?: User }) {
   const [customPrice, setCustomPrice] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [discountType, setDiscountType] = useState<"none" | "percentage" | "fixed">("none");
-  const [discountValue, setDiscountValue] = useState("0");
+  const [discountValue, setDiscountValue] = useState("");
   const [validFrom, setValidFrom] = useState("");
   const [validTo, setValidTo] = useState("");
   const [originalValidFrom, setOriginalValidFrom] = useState("");
@@ -155,7 +155,7 @@ export function OffersPage({ user }: { user?: User }) {
     setCustomPrice("");
     setOriginalPrice("");
     setDiscountType("none");
-    setDiscountValue("0");
+    setDiscountValue("");
     setValidFrom("");
     setValidTo("");
     setOriginalValidFrom("");
@@ -182,7 +182,7 @@ export function OffersPage({ user }: { user?: User }) {
     setCustomPrice(isStandalone && offer.offerTotal > 0 ? String(offer.customPrice ?? offer.offerTotal) : "");
     setOriginalPrice(isStandalone && offer.originalPrice && offer.originalPrice > (offer.customPrice ?? offer.offerTotal) ? String(offer.originalPrice) : "");
     setDiscountType(offer.discount.type);
-    setDiscountValue(String(offer.discount.value));
+    setDiscountValue(offer.discount.type !== "none" && offer.discount.value > 0 ? String(offer.discount.value) : "");
     const localFrom = toLocalDatetimeInput(offer.validFrom);
     const localTo = toLocalDatetimeInput(offer.validTo);
     setValidFrom(localFrom);
@@ -193,7 +193,7 @@ export function OffersPage({ user }: { user?: User }) {
     setItems(
       offer.items.map((item) => ({
         productId: item.productId,
-        quantity: item.quantity,
+        quantity: String(item.quantity),
         choices: item.choices,
         note: item.note,
       })),
@@ -282,7 +282,7 @@ export function OffersPage({ user }: { user?: User }) {
       ...prev,
       {
         productId: first._id,
-        quantity: first.salesUnit === "kg" ? 0.5 : 1,
+        quantity: first.salesUnit === "kg" ? "0.5" : "1",
         choices: defaultChoicesForProduct(first),
         note: "",
       },
@@ -296,7 +296,7 @@ export function OffersPage({ user }: { user?: User }) {
         idx === index
           ? {
               productId,
-              quantity: product?.salesUnit === "kg" ? 0.5 : 1,
+              quantity: product?.salesUnit === "kg" ? "0.5" : "1",
               choices: defaultChoicesForProduct(product),
               note: item.note,
             }
@@ -350,11 +350,12 @@ export function OffersPage({ user }: { user?: User }) {
           choiceText.push(`${group.name.ar || group.name.en}: ${choice.name.ar || choice.name.en}`);
         }
       }
-      const regularLine = roundMoney((Number(product?.basePrice ?? 0) + delta) * item.quantity);
+      const numericQty = Math.max(0, Number(item.quantity) || 0);
+      const regularLine = roundMoney((Number(product?.basePrice ?? 0) + delta) * numericQty);
       return {
         productName: product?.name?.ar || product?.name?.en || "اختر منتجًا",
         salesUnit: product?.salesUnit === "kg" ? "kg" : "piece",
-        quantity: item.quantity,
+        quantity: numericQty,
         choiceText,
         note: item.note.trim(),
         regularLine,
@@ -435,7 +436,8 @@ export function OffersPage({ user }: { user?: User }) {
           setFormError("يرجى اختيار منتج صالح لكل صنف داخل العرض.");
           return;
         }
-        if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+        const parsedQty = Number(item.quantity);
+        if (!item.quantity.trim() || !Number.isFinite(parsedQty) || parsedQty <= 0) {
           setFormError(`يرجى إدخال كمية صحيحة للمنتج «${product.name?.ar || product.name?.en || ""}».`);
           return;
         }
@@ -475,7 +477,9 @@ export function OffersPage({ user }: { user?: User }) {
           },
       customPrice: isStandalone ? roundMoney(parsedCustomPrice) : null,
       originalPrice: isStandalone && parsedOriginalPrice ? roundMoney(parsedOriginalPrice) : null,
-      items: isStandalone ? [] : items,
+      items: isStandalone
+        ? []
+        : items.map((item) => ({ ...item, quantity: Number(item.quantity) })),
       validFrom: validFrom ? new Date(validFrom).toISOString() : null,
       validTo: validTo ? new Date(validTo).toISOString() : null,
       active,
@@ -591,7 +595,14 @@ export function OffersPage({ user }: { user?: User }) {
         ) : (
           <div className="two">
             <label>نوع الخصم على العرض
-              <select value={discountType} onChange={(e) => setDiscountType(e.target.value as any)}>
+              <select
+                value={discountType}
+                onChange={(e) => {
+                  const next = e.target.value as "none" | "percentage" | "fixed";
+                  setDiscountType(next);
+                  if (next === "none") setDiscountValue("");
+                }}
+              >
                 <option value="none">بدون خصم إضافي</option>
                 <option value="percentage">نسبة مئوية (%)</option>
                 <option value="fixed">خصم ثابت (ج.م)</option>
@@ -605,6 +616,7 @@ export function OffersPage({ user }: { user?: User }) {
                 max={discountType === "percentage" ? "100" : undefined}
                 step="0.01"
                 disabled={discountType === "none"}
+                placeholder={discountType === "percentage" ? "مثال: 15" : discountType === "fixed" ? "مثال: 50" : ""}
                 value={discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
               />
@@ -700,9 +712,10 @@ export function OffersPage({ user }: { user?: User }) {
                       type="number"
                       min={isKg ? "0.01" : "1"}
                       step={isKg ? "0.01" : "1"}
+                      placeholder={isKg ? "0.5" : "1"}
                       value={item.quantity}
                       onChange={(e) => {
-                        const qty = Number(e.target.value);
+                        const qty = e.target.value;
                         setItems((prev) => prev.map((entry, i) => (i === idx ? { ...entry, quantity: qty } : entry)));
                       }}
                     />

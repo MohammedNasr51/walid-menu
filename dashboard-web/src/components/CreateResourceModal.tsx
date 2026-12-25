@@ -8,12 +8,18 @@ import { ImageUploadField } from "./ImageUploadField";
 import type { ResourceItem, ResourceType } from "../types";
 
 type Props = { type: ResourceType; item?: ResourceItem; onClose: () => void };
-type OptionChoiceDraft = { name: { ar: string; en: string }; priceDelta: number };
+type OptionChoiceDraft = { name: { ar: string; en: string }; priceDelta: string };
 
 const resourceNames = { categories: "القسم", products: "المنتج", locations: "الفرع" };
 
 const choiceKey = (choice: OptionChoiceDraft) =>
   `${choice.name.ar.trim().toLowerCase()}|${choice.name.en.trim().toLowerCase()}`;
+
+const parseDraftNumber = (raw: string) => {
+  const trimmed = raw.trim();
+  if (!trimmed) return Number.NaN;
+  return Number(trimmed);
+};
 
 export function CreateResourceModal({ type, item, onClose }: Props) {
   const queryClient = useQueryClient();
@@ -22,31 +28,54 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
   const existingExtraGroup = item?.extraGroups?.[0];
   const existingExtras = item?.extraGroups?.flatMap((group) => group.choices || []) || [];
   const [hasDiscount, setHasDiscount] = useState(Boolean(item?.discount?.value || item?.oldPrice));
-  const [price, setPrice] = useState(item?.basePrice ?? 0);
-  const [oldPrice, setOldPrice] = useState(item?.oldPrice ?? item?.basePrice ?? 0);
+  const [price, setPrice] = useState(item?.basePrice !== undefined ? String(item.basePrice) : "");
+  const [oldPrice, setOldPrice] = useState(
+    item?.oldPrice !== undefined && item.oldPrice !== null
+      ? String(item.oldPrice)
+      : item?.basePrice !== undefined
+        ? String(item.basePrice)
+        : "",
+  );
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
     item?.discount?.type === "fixed" ? "fixed" : "percentage",
   );
-  const [discountValue, setDiscountValue] = useState(item?.discount?.value ?? 0);
+  const [discountValue, setDiscountValue] = useState(
+    item?.discount?.value ? String(item.discount.value) : "",
+  );
   const [hasSizes, setHasSizes] = useState(existingSizes.length > 0);
   const [sizeChoices, setSizeChoices] = useState<OptionChoiceDraft[]>(
-    existingSizes.length ? existingSizes : [{ name: { ar: "", en: "" }, priceDelta: 0 }],
+    existingSizes.length
+      ? existingSizes.map((choice) => ({
+          name: { ar: choice.name?.ar || "", en: choice.name?.en || "" },
+          priceDelta: choice.priceDelta ? String(choice.priceDelta) : "",
+        }))
+      : [{ name: { ar: "", en: "" }, priceDelta: "" }],
   );
   const [hasExtras, setHasExtras] = useState(existingExtras.length > 0);
   const [extraChoices, setExtraChoices] = useState<OptionChoiceDraft[]>(
-    existingExtras.length ? existingExtras : [{ name: { ar: "", en: "" }, priceDelta: 0 }],
+    existingExtras.length
+      ? existingExtras.map((choice) => ({
+          name: { ar: choice.name?.ar || "", en: choice.name?.en || "" },
+          priceDelta: choice.priceDelta ? String(choice.priceDelta) : "",
+        }))
+      : [{ name: { ar: "", en: "" }, priceDelta: "" }],
   );
   const [productImage, setProductImage] = useState(item?.image || "");
   const [imageUploading, setImageUploading] = useState(false);
   const [validationError, setValidationError] = useState("");
+  const numericPrice = parseDraftNumber(price);
+  const numericOldPrice = parseDraftNumber(oldPrice);
+  const numericDiscount = parseDraftNumber(discountValue);
+  const safeOldPrice = Number.isFinite(numericOldPrice) ? Math.max(0, numericOldPrice) : 0;
+  const safeDiscountInput = Number.isFinite(numericDiscount) ? Math.max(0, numericDiscount) : 0;
   const effectiveDiscountValue = discountType === "percentage"
-    ? Math.min(discountValue, 100)
-    : Math.min(discountValue, oldPrice);
+    ? Math.min(safeDiscountInput, 100)
+    : Math.min(safeDiscountInput, safeOldPrice);
   const calculatedPrice = hasDiscount
     ? Math.max(0, Number((discountType === "percentage"
-      ? oldPrice * (1 - effectiveDiscountValue / 100)
-      : oldPrice - effectiveDiscountValue).toFixed(2)))
-    : price;
+      ? safeOldPrice * (1 - effectiveDiscountValue / 100)
+      : safeOldPrice - effectiveDiscountValue).toFixed(2)))
+    : numericPrice;
   const categories = useQuery<ResourceItem[]>({
     queryKey: ["categories"],
     queryFn: () => apiRequest("/dashboard/categories"),
@@ -82,9 +111,10 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
     for (const product of products.data || []) {
       for (const group of product.extraGroups || []) {
         for (const choice of group.choices || []) {
+          const delta = Math.max(0, Number(choice.priceDelta) || 0);
           const draft: OptionChoiceDraft = {
             name: { ar: choice.name?.ar?.trim() || "", en: choice.name?.en?.trim() || "" },
-            priceDelta: Math.max(0, Number(choice.priceDelta) || 0),
+            priceDelta: delta > 0 ? String(delta) : "",
           };
           if (!draft.name.ar && !draft.name.en) continue;
           const key = choiceKey(draft);
@@ -199,15 +229,15 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       return;
     }
     if (hasDiscount) {
-      if (!Number.isFinite(oldPrice) || oldPrice <= 0) {
+      if (!Number.isFinite(numericOldPrice) || numericOldPrice <= 0) {
         setValidationError("يرجى إدخال السعر القديم قبل الخصم بقيمة أكبر من صفر.");
         return;
       }
-      if (discountType === "percentage" && (discountValue <= 0 || discountValue > 100)) {
+      if (discountType === "percentage" && (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > 100)) {
         setValidationError("نسبة الخصم يجب أن تكون بين 1% و 100%.");
         return;
       }
-      if (discountType === "fixed" && (discountValue <= 0 || discountValue > oldPrice)) {
+      if (discountType === "fixed" && (!Number.isFinite(numericDiscount) || numericDiscount <= 0 || numericDiscount > numericOldPrice)) {
         setValidationError("قيمة الخصم الثابتة يجب أن تكون أكبر من صفر وألا تتجاوز السعر القديم.");
         return;
       }
@@ -254,7 +284,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       image,
       basePrice: calculatedPrice,
       salesUnit: String(form.get("salesUnit") || "piece"),
-      oldPrice: hasDiscount ? oldPrice : null,
+      oldPrice: hasDiscount ? safeOldPrice : null,
       discount: hasDiscount
         ? { type: discountType, value: effectiveDiscountValue }
         : { type: "none", value: 0 },
@@ -312,7 +342,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
       )}
       {type === "products" && <>
         <label>وحدة البيع<select name="salesUnit" defaultValue={item?.salesUnit || "piece"}><option value="piece">بالقطعة</option><option value="kg">بالكيلو (يمكن طلب ربع أو نصف كيلو)</option></select></label>
-        <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{categoryLabelById.get(category._id) || category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" value={calculatedPrice} onChange={(event) => setPrice(Number(event.target.value))} readOnly={hasDiscount} required /></label></div>
+        <div className="two"><label>القسم<select name="categoryId" defaultValue={item?.categoryId} required><option value="" disabled>اختر القسم</option>{categories.data?.map((category) => <option value={category._id} key={category._id}>{categoryLabelById.get(category._id) || category.name?.ar}</option>)}</select></label><label>{hasDiscount ? "السعر بعد الخصم (محسوب)" : "السعر الأساسي"}<input name="price" type="number" min="0" step="0.01" dir="ltr" placeholder="مثال: 120" value={hasDiscount ? (oldPrice.trim() ? String(calculatedPrice) : "") : price} onChange={(event) => setPrice(event.target.value)} readOnly={hasDiscount} required /></label></div>
         <ImageUploadField
           label="صورة المنتج (عالية الدقة)"
           folder="products"
@@ -324,15 +354,15 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         />
         <div className="option-switches">
           <label className="check-field"><input name="featured" type="checkbox" defaultChecked={item?.featured} /> منتج مميز</label>
-          <label className="check-field"><input type="checkbox" checked={hasDiscount} onChange={(event) => { const enabled = event.target.checked; if (enabled && oldPrice <= 0) setOldPrice(price); if (!enabled) setPrice(calculatedPrice); setHasDiscount(enabled); }} /> إضافة خصم</label>
+          <label className="check-field"><input type="checkbox" checked={hasDiscount} onChange={(event) => { const enabled = event.target.checked; if (enabled && !oldPrice.trim() && price.trim()) setOldPrice(price); if (!enabled && oldPrice.trim() && Number.isFinite(calculatedPrice)) setPrice(String(calculatedPrice)); setHasDiscount(enabled); }} /> إضافة خصم</label>
           <label className="check-field"><input type="checkbox" checked={hasSizes} onChange={(event) => setHasSizes(event.target.checked)} /> إضافة أحجام</label>
           <label className="check-field"><input type="checkbox" checked={hasExtras} onChange={(event) => setHasExtras(event.target.checked)} /> إضافة إضافات</label>
         </div>
-        {hasDiscount && <section className="product-options discount-options"><h3>إعدادات الخصم</h3><div className="three"><label>السعر القديم قبل الخصم<input type="number" min="0.01" step="0.01" value={oldPrice} onChange={(event) => { const value = Math.max(0, Number(event.target.value)); setOldPrice(value); if (discountType === "fixed") setDiscountValue((current) => Math.min(current, value)); }} required /></label><label>نوع الخصم<select value={discountType} onChange={(event) => { setDiscountType(event.target.value as "percentage" | "fixed"); setDiscountValue(0); }}><option value="percentage">نسبة مئوية</option><option value="fixed">قيمة ثابتة</option></select></label><label>{discountType === "percentage" ? "نسبة الخصم %" : "قيمة الخصم"}<input type="number" min="0" max={discountType === "percentage" ? 100 : oldPrice} step="0.01" value={discountValue} onChange={(event) => setDiscountValue(Math.max(0, Math.min(Number(event.target.value), discountType === "percentage" ? 100 : oldPrice)))} required /></label></div><div className="discount-calculation"><span>السعر القديم <del>{oldPrice.toFixed(2)} ج.م</del></span><span>الخصم <b>{discountType === "percentage" ? `${effectiveDiscountValue}%` : `${effectiveDiscountValue.toFixed(2)} ج.م`}</b></span><span>السعر الجديد <strong>{calculatedPrice.toFixed(2)} ج.م</strong></span></div></section>}
-        {hasSizes && <section className="product-options"><div className="option-heading"><h3>الأحجام والأسعار</h3><button type="button" className="secondary small-button" onClick={() => setSizeChoices((choices) => [...choices, { name: { ar: "", en: "" }, priceDelta: 0 }])}><Plus /> إضافة حجم</button></div>
-          <div className="size-list">{sizeChoices.map((choice, index) => <div className="size-row" key={index}><label>الاسم بالعربية<input value={choice.name.ar} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} required /></label><label>English name<input dir="ltr" value={choice.name.en} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} required /></label><label>زيادة السعر<input type="number" min="0" step="0.01" value={choice.priceDelta} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: Number(event.target.value) } : current))} /></label><button type="button" className="remove-size" onClick={() => setSizeChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={sizeChoices.length === 1} aria-label="حذف الحجم"><Trash2 /></button></div>)}</div>
+        {hasDiscount && <section className="product-options discount-options"><h3>إعدادات الخصم</h3><div className="three"><label>السعر القديم قبل الخصم<input type="number" min="0.01" step="0.01" dir="ltr" placeholder="مثال: 150" value={oldPrice} onChange={(event) => setOldPrice(event.target.value)} required /></label><label>نوع الخصم<select value={discountType} onChange={(event) => { setDiscountType(event.target.value as "percentage" | "fixed"); setDiscountValue(""); }}><option value="percentage">نسبة مئوية</option><option value="fixed">قيمة ثابتة</option></select></label><label>{discountType === "percentage" ? "نسبة الخصم %" : "قيمة الخصم"}<input type="number" min="0" max={discountType === "percentage" ? 100 : safeOldPrice || undefined} step="0.01" dir="ltr" placeholder={discountType === "percentage" ? "مثال: 15" : "مثال: 25"} value={discountValue} onChange={(event) => setDiscountValue(event.target.value)} required /></label></div><div className="discount-calculation"><span>السعر القديم <del>{safeOldPrice.toFixed(2)} ج.م</del></span><span>الخصم <b>{discountType === "percentage" ? `${effectiveDiscountValue}%` : `${effectiveDiscountValue.toFixed(2)} ج.م`}</b></span><span>السعر الجديد <strong>{(Number.isFinite(calculatedPrice) ? calculatedPrice : 0).toFixed(2)} ج.م</strong></span></div></section>}
+        {hasSizes && <section className="product-options"><div className="option-heading"><h3>الأحجام والأسعار</h3><button type="button" className="secondary small-button" onClick={() => setSizeChoices((choices) => [...choices, { name: { ar: "", en: "" }, priceDelta: "" }])}><Plus /> إضافة حجم</button></div>
+          <div className="size-list">{sizeChoices.map((choice, index) => <div className="size-row" key={index}><label>الاسم بالعربية<input value={choice.name.ar} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} required /></label><label>English name<input dir="ltr" value={choice.name.en} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} required /></label><label>زيادة السعر<input type="number" min="0" step="0.01" dir="ltr" placeholder="0" value={choice.priceDelta} onChange={(event) => setSizeChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: event.target.value } : current))} /></label><button type="button" className="remove-size" onClick={() => setSizeChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={sizeChoices.length === 1} aria-label="حذف الحجم"><Trash2 /></button></div>)}</div>
         </section>}
-        {hasExtras && <section className="product-options"><div className="option-heading"><h3>الإضافات والأسعار</h3><button type="button" className="secondary small-button" onClick={() => setExtraChoices((choices) => [...choices, { name: { ar: "", en: "" }, priceDelta: 0 }])}><Plus /> إضافة عنصر</button></div>
+        {hasExtras && <section className="product-options"><div className="option-heading"><h3>الإضافات والأسعار</h3><button type="button" className="secondary small-button" onClick={() => setExtraChoices((choices) => [...choices, { name: { ar: "", en: "" }, priceDelta: "" }])}><Plus /> إضافة عنصر</button></div>
           {savedExtras.length > 0 && <div className="quick-extras">
             <small>إضافات مستخدمة سابقًا (اضغط للإضافة السريعة)</small>
             <div className="quick-extras-list">
@@ -343,13 +373,13 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
                   <button type="button" className="quick-extra-chip" key={key} disabled={added} onClick={() => addQuickExtra(extra)}>
                     {added ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
                     <span>{extra.name.ar || extra.name.en}</span>
-                    {extra.priceDelta > 0 && <small>+{extra.priceDelta} ج.م</small>}
+                    {Number(extra.priceDelta) > 0 && <small>+{extra.priceDelta} ج.م</small>}
                   </button>
                 );
               })}
             </div>
           </div>}
-          <div className="size-list">{extraChoices.map((choice, index) => <div className="size-row" key={index}><label>اسم الإضافة بالعربية<input value={choice.name.ar} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} placeholder="مثال: صوص شوكولاتة" required /></label><label>Extra name (EN)<input dir="ltr" value={choice.name.en} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} placeholder="e.g. Chocolate sauce" required /></label><label>السعر الإضافي<input type="number" min="0" step="0.01" value={choice.priceDelta} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: Number(event.target.value) } : current))} /></label><button type="button" className="remove-size" onClick={() => setExtraChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={extraChoices.length === 1} aria-label="حذف الإضافة"><Trash2 /></button></div>)}</div>
+          <div className="size-list">{extraChoices.map((choice, index) => <div className="size-row" key={index}><label>اسم الإضافة بالعربية<input value={choice.name.ar} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, ar: event.target.value } } : current))} placeholder="مثال: صوص شوكولاتة" required /></label><label>Extra name (EN)<input dir="ltr" value={choice.name.en} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, name: { ...current.name, en: event.target.value } } : current))} placeholder="e.g. Chocolate sauce" required /></label><label>السعر الإضافي<input type="number" min="0" step="0.01" dir="ltr" placeholder="0" value={choice.priceDelta} onChange={(event) => setExtraChoices((choices) => choices.map((current, choiceIndex) => choiceIndex === index ? { ...current, priceDelta: event.target.value } : current))} /></label><button type="button" className="remove-size" onClick={() => setExtraChoices((choices) => choices.filter((_, choiceIndex) => choiceIndex !== index))} disabled={extraChoices.length === 1} aria-label="حذف الإضافة"><Trash2 /></button></div>)}</div>
         </section>}
       </>}
       {type === "locations" && <>
@@ -367,7 +397,7 @@ export function CreateResourceModal({ type, item, onClose }: Props) {
         </label>
         <div className="two"><label>مواعيد العمل بالعربية<input name="hoursAr" defaultValue={item?.openingHours?.ar} /></label><label>Opening hours<input name="hoursEn" dir="ltr" defaultValue={item?.openingHours?.en} /></label></div>
       </>}
-      <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" defaultValue={item?.sortOrder ?? 0} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
+      <div className="two form-footer-fields"><label>ترتيب العرض<input name="sortOrder" type="number" min="0" dir="ltr" placeholder="0" defaultValue={item?.sortOrder !== undefined ? String(item.sortOrder) : ""} /></label><label className="check-field"><input name="active" type="checkbox" defaultChecked={type === "products" ? item?.available ?? true : item?.visible ?? true} /> {type === "products" ? "متوفر" : "ظاهر"}</label></div>
       {displayedError && (
         <div className="form-error" role="alert">
           <AlertCircle aria-hidden="true" />
