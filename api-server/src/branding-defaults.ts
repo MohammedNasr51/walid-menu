@@ -9,6 +9,7 @@ export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } |
       en: "Leave the sweetness to us",
     },
     logo: "/logo.png",
+    coverImage: "",
     primaryColor: "#186462",
     secondaryColor: "#cd914d",
     backgroundColor: "#fbf7ef",

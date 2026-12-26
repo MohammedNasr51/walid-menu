@@ -221,7 +221,7 @@ export function applyDynamicSeo(params: {
         ? `المنيو | ${businessName}`
         : `Menu | ${businessName}`);
   let description = defaultDesc;
-  let image = toAbsoluteUrl(data.branding.logo || "/products/seasonal-offers.jpg", origin);
+  let image = toAbsoluteUrl(data.branding.coverImage || data.branding.logo || "/products/seasonal-offers.jpg", origin);
   let canonicalUrl = `${origin}${pathname}`;
 
   if (routeView === "cart") {

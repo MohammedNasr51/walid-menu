@@ -38,7 +38,7 @@ export async function cleanupUnusedTenantImage(params: {
       Offer.countDocuments(offerFilter),
       Branding.countDocuments({
         tenantId: params.tenantId,
-        $or: [{ logo: trimmedUrl }, { "hero.logo": trimmedUrl }],
+        $or: [{ logo: trimmedUrl }, { "hero.logo": trimmedUrl }, { coverImage: trimmedUrl }],
       }),
     ]);
 

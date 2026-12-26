@@ -643,6 +643,14 @@
 - **Footer Clearance (`menu-web/src/styles.css`):**
   - Increased desktop `footer.site-footer` bottom padding from `26px` to `calc(104px + env(safe-area-inset-bottom))` (and `calc(148px + env(safe-area-inset-bottom))` at `<= 1260px`) so the `.footer-developer` strip and WhatsApp CTA stay completely clear of the fixed `.cart-fab` bar and `ScrollToTop` button across desktop and laptop widths.
 
+### 1.49 Dynamic Social Link Previews (OG / Twitter Cards) & Dashboard Menu Share Cover Image (2026-12-26)
+
+- **Vercel Bot-Aware OG Preview Handler (`menu-web/api/og.js`, `menu-web/api/_og-render.js`, `menu-web/vercel.json`, `menu-web/src/og.test.ts`):**
+  - Added crawler-only Vercel rewrites for `/`, `/menu`, `/product/:product`, `/:tenant`, `/:tenant/menu`, and `/:tenant/product/:product` (preserving `?product=` and `?cat=` query params) matching social link preview crawlers (`WhatsApp`, `facebookexternalhit`, `Facebot`, `Meta-ExternalAgent`, `Twitterbot`, `TelegramBot`, `Discordbot`, `Slackbot`, `LinkedInBot`, `Pinterestbot`, `SkypeUriPreview`, `Viber`, `Embedly`, `vkShare`) without intercepting human browsers or Instagram/Messenger in-app webviews.
+  - Dynamically renders product-specific `og:image` (Cloudflare R2 product photo), `og:title` (name + price + business name), `og:description`, `og:url`, and `twitter:card="summary_large_image"` for shared products, and menu/category previews for shared menu links, with `s-maxage=300, stale-while-revalidate=600` Edge caching and graceful fallback; added 5 unit tests in `menu-web/src/og.test.ts`.
+- **Dashboard Share Cover Image Control (`dashboard-web/src/pages/BrandingPage.tsx`, `auditFormat.ts`, `demo/demoSandbox.ts`, `api-server/src/branding-defaults.ts`, `media-cleanup.ts`, `routes/dashboard.routes.ts`, `menu-web/src/seo.ts`, `types.ts`):**
+  - Exposed `branding.coverImage` as **«صورة مشاركة المنيو (واتساب وماسنجر وإنستجرام)»** (`previewShape="wide"`) in `BrandingPage.tsx`, wired automatic Cloudflare R2 cleanup for replaced/removed `coverImage` values in `PATCH /api/dashboard/branding` and `cleanupUnusedTenantImage`, and synced client-side `seo.ts` to use `branding.coverImage`.
+
 ---
 
 ## 2. Key File Map
@@ -654,21 +662,21 @@
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
-| **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
+| **Menu Components & Logic** | `menu-web/api/og.js`, `menu-web/api/_og-render.js`, `menu-web/vercel.json`, `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Tests** | `menu-web/src/app.test.ts`, `og.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-26` for `menu-web` after Section 1.46; `2026-12-24`–`2026-12-25` for `dashboard-web`, `api-server`, and live browser checks):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-26` after Section 1.49):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | 17 files / 82 tests passed (`npm test --prefix menu-web`, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
-| `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
-| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
+| `menu-web` | 18 files / 87 tests passed (`npm test --prefix menu-web`, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
+| `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
+| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-26`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

@@ -50,7 +50,7 @@ const FIELD_LABELS: Record<string, string> = {
   businessName: "اسم النشاط",
   slogan: "الشعار التعريفي",
   logo: "الشعار",
-  coverImage: "صورة الغلاف",
+  coverImage: "صورة مشاركة المنيو",
   primaryColor: "اللون الرئيسي",
   secondaryColor: "اللون المساعد",
   backgroundColor: "لون الخلفية",

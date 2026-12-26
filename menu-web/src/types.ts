@@ -119,6 +119,7 @@ export type MenuData = {
     businessName: LocalizedText;
     slogan: LocalizedText;
     logo?: string;
+    coverImage?: string;
     primaryColor: string;
     secondaryColor: string;
     backgroundColor: string;

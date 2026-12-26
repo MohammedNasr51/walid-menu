@@ -4,6 +4,72 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/"
+    },
+    {
+      "source": "/menu",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/menu"
+    },
+    {
+      "source": "/product/:product",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/product/:product"
+    },
+    {
+      "source": "/:tenant([^/.]+)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/:tenant"
+    },
+    {
+      "source": "/:tenant([^/.]+)/menu",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/:tenant/menu"
+    },
+    {
+      "source": "/:tenant([^/.]+)/product/:product",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(WhatsApp|facebookexternalhit|Facebot|Meta-ExternalAgent|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterestbot|SkypeUriPreview|Viber|Embedly|vkShare).*"
+        }
+      ],
+      "destination": "/api/og?path=/:tenant/product/:product"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

@@ -258,6 +258,11 @@ dashboardRouter.patch("/branding", requirePermission("branding", "edit"), asyncH
   if (previousHeroLogo && previousHeroLogo !== nextHeroLogo) {
     await cleanupUnusedTenantImage({ tenantId: user.tenantId, imageUrl: previousHeroLogo });
   }
+  const previousCoverImage = (beforeDoc as any)?.coverImage;
+  const nextCoverImage = (afterDoc as any)?.coverImage;
+  if (previousCoverImage && previousCoverImage !== nextCoverImage) {
+    await cleanupUnusedTenantImage({ tenantId: user.tenantId, imageUrl: previousCoverImage });
+  }
   const diff = diffAuditFields(beforeDoc as any, afterDoc as any, ENTITY_AUDIT_FIELDS.branding);
   await recordAudit({
     user,

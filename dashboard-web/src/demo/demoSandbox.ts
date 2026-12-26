@@ -38,6 +38,7 @@ type DemoBranding = {
   businessName: LocalizedText;
   slogan: LocalizedText;
   logo: string;
+  coverImage?: string;
   primaryColor: string;
   secondaryColor: string;
   backgroundColor: string;
@@ -182,6 +183,7 @@ function defaultBrandingData(): DemoBranding {
     businessName: { ar: "حلواني وليد الطنطاوي", en: "Waleed Eltantawy Patisserie" },
     slogan: { ar: "حليها علينا", en: "Leave the sweetness to us" },
     logo: "/logo.png",
+    coverImage: "",
     primaryColor: "#186462",
     secondaryColor: "#cd914d",
     backgroundColor: "#fbf7ef",

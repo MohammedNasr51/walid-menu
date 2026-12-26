@@ -50,6 +50,7 @@ type Branding = {
   businessName: LocalizedText;
   slogan: LocalizedText;
   logo: string;
+  coverImage: string;
   primaryColor: string;
   secondaryColor: string;
   backgroundColor: string;
@@ -112,6 +113,7 @@ const defaultBranding: Branding = {
   businessName: { ar: "حلواني وليد الطنطاوي", en: "Waleed Eltantawy Patisserie" },
   slogan: { ar: "حليها علينا", en: "Leave the sweetness to us" },
   logo: "/logo.png",
+  coverImage: "",
   primaryColor: "#186462",
   secondaryColor: "#cd914d",
   backgroundColor: "#fbf7ef",
@@ -140,6 +142,7 @@ function mergeBranding(incoming?: Partial<Branding> | null): Branding {
   return {
     ...defaultBranding,
     ...(incoming ?? {}),
+    coverImage: typeof incoming?.coverImage === "string" ? incoming.coverImage : defaultBranding.coverImage,
     businessName: { ...defaultBranding.businessName, ...(incoming?.businessName ?? {}) },
     slogan: { ...defaultBranding.slogan, ...(incoming?.slogan ?? {}) },
     hero: {
@@ -178,6 +181,7 @@ export function BrandingPage({ user }: { user?: User }) {
   const [picksSearch, setPicksSearch] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
   const [heroLogoUploading, setHeroLogoUploading] = useState(false);
+  const [coverImageUploading, setCoverImageUploading] = useState(false);
   const [uploadResetKey, setUploadResetKey] = useState(0);
   const [validationError, setValidationError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -377,7 +381,7 @@ export function BrandingPage({ user }: { user?: User }) {
     }
   };
 
-  const isAnyLogoUploading = logoUploading || heroLogoUploading;
+  const isAnyLogoUploading = logoUploading || heroLogoUploading || coverImageUploading;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -442,6 +446,17 @@ export function BrandingPage({ user }: { user?: User }) {
             previewShape="circle"
             resetSignal={uploadResetKey}
             hint="يظهر في الشريط العلوي وأيقونة المتصفح والتذييل (PNG أو WebP أو JPG، بحد أقصى 8 ميجابايت)"
+          />
+          <ImageUploadField
+            label="صورة مشاركة المنيو (واتساب وماسنجر وإنستجرام)"
+            folder="branding"
+            value={branding.coverImage}
+            onChange={(url) => update("coverImage", url)}
+            onUploadingChange={setCoverImageUploading}
+            allowRemove={true}
+            previewShape="wide"
+            resetSignal={uploadResetKey}
+            hint="تظهر في بطاقة المعاينة عند مشاركة رابط المنيو (يُفضل أبعاد 1200×630، وعند مشاركة منتج محدد تظهر صورة المنتج تلقائيًا)"
           />
 
           <h3>واجهة الصفحة الرئيسية (Landing Hero)</h3>
