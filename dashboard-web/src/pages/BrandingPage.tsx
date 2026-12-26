@@ -234,6 +234,16 @@ export function BrandingPage({ user }: { user?: User }) {
     if (query.data) setBranding(mergeBranding(query.data));
   }, [query.data]);
 
+  const allProducts = productsQuery.data ?? [];
+  const productsById = useMemo(() => new Map(allProducts.map((p) => [p._id, p])), [allProducts]);
+  const filteredPickProducts = useMemo(() => {
+    const q = picksSearch.trim().toLowerCase();
+    return allProducts.filter((p) => {
+      if (!q) return true;
+      return (p.name?.ar || "").toLowerCase().includes(q) || (p.name?.en || "").toLowerCase().includes(q);
+    });
+  }, [allProducts, picksSearch]);
+
   if (query.isLoading) {
     return (
       <>
@@ -355,16 +365,6 @@ export function BrandingPage({ user }: { user?: User }) {
       };
     });
   };
-  const allProducts = productsQuery.data ?? [];
-  const productsById = useMemo(() => new Map(allProducts.map((p) => [p._id, p])), [allProducts]);
-  const filteredPickProducts = useMemo(() => {
-    const q = picksSearch.trim().toLowerCase();
-    return allProducts.filter((p) => {
-      if (!q) return true;
-      return (p.name?.ar || "").toLowerCase().includes(q) || (p.name?.en || "").toLowerCase().includes(q);
-    });
-  }, [allProducts, picksSearch]);
-
   const handleRestoreDefaults = async () => {
     setRestoringDefaults(true);
     setValidationError("");
