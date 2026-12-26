@@ -214,6 +214,7 @@ export function App() {
   const notFoundModalRef = useRef<HTMLDivElement>(null);
   const cartFabRef = useRef<HTMLButtonElement>(null);
   const prevRouteViewRef = useRef<MenuRoute["view"]>(route.view);
+  const preProductScrollYRef = useRef<number | null>(null);
   const prevCartCountRef = useRef<number | null>(null);
   const markOffersReady = useCallback(() => setOffersReady(true), []);
   const menuQuery = useQuery({
@@ -265,12 +266,24 @@ export function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
-  // Restore focus to Cart FAB when returning from /cart back to landing, menu, or product page
+  // Restore focus to Cart FAB when returning from /cart, and restore scroll position when closing a desktop product page
   useEffect(() => {
     const prev = prevRouteViewRef.current;
     prevRouteViewRef.current = route.view;
     if (prev === "cart" && route.view !== "cart") {
       cartFabRef.current?.focus({ preventScroll: true });
+    }
+    if (prev === "product" && route.view === "menu") {
+      preProductScrollYRef.current = null;
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      });
+    } else if (prev === "product" && route.view === "landing" && preProductScrollYRef.current !== null) {
+      const targetY = preProductScrollYRef.current;
+      preProductScrollYRef.current = null;
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: targetY, behavior: "auto" });
+      });
     }
   }, [route.view]);
 
@@ -286,17 +299,12 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [route.view]);
 
-  // Normalize legacy ?product=<slug> links to clean /product/<slug> route and sync category
+  // Normalize legacy ?product=<slug> links to clean /product/<slug> route and select the product's main (parent) category
   useEffect(() => {
     if (route.view !== "product" || !selectedProduct || !menuQuery.data) return;
     const cat = menuQuery.data.categories.find((c) => c._id === selectedProduct.categoryId);
-    if (cat?.parentId) {
-      setSelectedCategoryId(cat.parentId);
-      setSelectedSubcategoryId(cat._id);
-    } else {
-      setSelectedCategoryId(selectedProduct.categoryId);
-      setSelectedSubcategoryId("");
-    }
+    setSelectedCategoryId(cat?.parentId || selectedProduct.categoryId);
+    setSelectedSubcategoryId("");
     const canonicalPath = buildProductPath(getProductSlug(selectedProduct, menuQuery.data.products), route.tenantPrefix);
     try {
       if (window.location.pathname !== canonicalPath || window.location.search.includes("product=")) {
@@ -490,6 +498,9 @@ export function App() {
   const openProduct = useCallback((product: Product) => {
     const productSlug = getProductSlug(product, productsRef.current);
     const prefix = tenantPrefixRef.current;
+    if (typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px)").matches) {
+      preProductScrollYRef.current = window.scrollY;
+    }
     pushRoute(
       { view: "product", productParam: productSlug, tenantPrefix: prefix },
       buildProductPath(productSlug, prefix),
