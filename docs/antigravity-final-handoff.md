@@ -658,6 +658,12 @@
   - Styled `.quantity-stepper output input` as a subtle recessed input box with a dashed bottom underline, `cursor: text`, hover border highlight, and solid brand/gold focus rings in light and dark modes.
   - Added a subtle RTL/LTR start-aligned `.order-field-hint` (`اضغط على الرقم للكتابة` / `Tap the number to type`) directly beneath the Quantity label on `kg` products in `ProductModal.tsx`.
 
+### 1.51 Fix Android Chrome / PWA GPU Tile Glitches on Hero & Product Cards (2026-12-26)
+
+- **Hero & ProductCard Rendering Fixes (`menu-web/src/styles.css`):**
+  - Removed `isolation: isolate`, replaced `color-mix()` inside `.hero`'s multi-layer `radial-gradient` with explicit `rgba(...)` stops, and removed the dual `repeating-linear-gradient` layers so Android PWA GPUs no longer clip the hero glow at rectangular 256×256 tile seams.
+  - Removed `content-visibility: auto; contain-intrinsic-size: auto 320px;` from `.product-card` to eliminate partial Skia tile corruption on Android Chrome that split smart badge fills and clipped strikethrough prices in List view.
+
 ---
 
 ## 2. Key File Map
