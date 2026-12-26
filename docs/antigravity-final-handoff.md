@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-25
+- **Last Updated:** 2026-12-26
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -626,6 +626,20 @@
 - **Reference-Counted Page Scroll Lock (`menu-web/src/scrollLock.ts`, `scrollLock.test.ts`, `CartDrawer.tsx`, `ProductModal.tsx`, `FilterModal.tsx`, `CategorySidebar.tsx`, `OffersBanner.tsx`):**
   - Added `lockPageScroll()` so overlapping modals/drawers restore `html`/`body` overflow and overscroll styles safely only when the final active lock releases.
 
+### 1.46 Cloud Load-Testing Suite, API Performance/Hardening & Product-Close Navigation (2026-12-26)
+
+- **GitHub Actions Load-Test Suite (branch `chore/cloud-load-testing`, manual `workflow_dispatch` only; `.github/workflows/load-test.yml`, `api-server/Dockerfile`, `api-server/.dockerignore`, `loadtest/k6/benchmark.js`, `loadtest/scripts/seed.mjs`, `cleanup.mjs`, `run-profile.sh`, `sample-resources.sh`, `aggregate-results.mjs`, `LOAD_TEST_REPORT.md`):**
+  - Sequentially benchmarks 1 GiB (768 MiB API container) and 2 GiB (1792 MiB) VPS models at 25/50/100/200 VUs (x2 repeats), cold-cache and 200 VU burst, with k6 outside the container, `docker stats` sampling and synthetic isolated fixtures (never production data).
+  - Run `51856495281` (`ephemeral_mongo`, local DB, **not Atlas**): all 22 runs passed; 1 GiB profile peaked at ~81 MiB RAM (~10.5% of budget) at 85 RPS with 0 OOM/restarts/errors. Atlas-backed confirmation (`db_mode: atlas`, secret `LOADTEST_MONGODB_URI`) and a post-purchase staging benchmark are still pending; GitHub runner results must not be equated with netcup hardware.
+  - The workflow file on the branch must stay manual-only (the temporary `push` trigger was removed).
+- **API Performance & Hardening (`api-server/src/app.ts`, `config.ts`, `index.ts`, `menu-cache.ts`, `routes/public.routes.ts`, `routes/dashboard-insights.routes.ts`, `.env.example`, `tests/menu-cache.test.ts`, `DEPLOYMENT.md`):**
+  - Async `gzip` instead of `gzipSync`; short-TTL (`MENU_VERSION_CACHE_TTL_MS`, default 5000 ms, 0 in tests) tenant/publication lookup cache invalidated immediately by `invalidateMenuCache`; concurrent cold menu rebuilds coalesced.
+  - `GET /api/dashboard/feedback` now uses `Feedback.aggregate` for totals and a limited comment query.
+  - Configurable Mongoose pool/timeouts (`MONGO_MAX_POOL_SIZE`, etc.) and `TRUST_PROXY`; Nginx/Caddy hardening notes added to `DEPLOYMENT.md`.
+- **Public Menu Product-Close Navigation (`menu-web/src/App.tsx`):**
+  - Closing a product now selects the product's main (parent) category with no subcategory and scrolls to top on `/menu`; returning to landing restores the prior scroll position.
+  - Open decision: user was unsure whether staying in the exact prior view/scroll is preferable; behavior is easy to switch.
+
 ---
 
 ## 2. Key File Map
@@ -639,7 +653,7 @@
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
-| **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
+| **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md`, `LOAD_TEST_REPORT.md`, `.github/workflows/load-test.yml`, `loadtest/**`, `api-server/Dockerfile` |
 
 ---
 
@@ -654,7 +668,7 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
-`npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
+`npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. Observed earlier this session (2026-12-26, before this docs-only commit): `api-server` 13 files / 90 tests passed with `tsc` build passing, and `menu-web` 17 files / 82 tests passed with `vite build` passing. Nothing was rerun for this commit. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
 
 ---
 
