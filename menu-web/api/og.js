@@ -13,8 +13,21 @@ function getRequestOrigin(req) {
 export default async function handler(req, res) {
   const origin = getRequestOrigin(req);
   const parsedUrl = new URL(req.url || "/", origin);
-  const rawPath = parsedUrl.searchParams.get("path") || "/";
-  const parsed = parseOgRequest(rawPath, parsedUrl.searchParams);
+  const queryPath =
+    (typeof req.query?.path === "string" && req.query.path) ||
+    parsedUrl.searchParams.get("path") ||
+    "";
+  const rawPath =
+    queryPath ||
+    (parsedUrl.pathname && parsedUrl.pathname !== "/api/og" ? parsedUrl.pathname : "/");
+  const searchParams = new URLSearchParams(parsedUrl.searchParams);
+  if (req.query && typeof req.query === "object") {
+    for (const [key, value] of Object.entries(req.query)) {
+      if (key === "path" || searchParams.has(key)) continue;
+      if (typeof value === "string") searchParams.set(key, value);
+    }
+  }
+  const parsed = parseOgRequest(rawPath, searchParams);
 
   const apiBase = (process.env.VITE_API_URL || process.env.API_URL || DEFAULT_API_URL).replace(/\/+$/, "");
   let menuData = null;
