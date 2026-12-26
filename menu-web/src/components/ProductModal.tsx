@@ -965,7 +965,6 @@ export function ProductModal({
                 choices: choices.filter((selection) => selection.choiceIndexes.length),
                 note: note.trim(),
               });
-              requestClose();
             }}
           >
             <ShoppingBag aria-hidden="true" />

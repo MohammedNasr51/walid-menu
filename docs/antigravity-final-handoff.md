@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-25
+- **Last Updated:** 2026-12-26
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -626,6 +626,13 @@
 - **Reference-Counted Page Scroll Lock (`menu-web/src/scrollLock.ts`, `scrollLock.test.ts`, `CartDrawer.tsx`, `ProductModal.tsx`, `FilterModal.tsx`, `CategorySidebar.tsx`, `OffersBanner.tsx`):**
   - Added `lockPageScroll()` so overlapping modals/drawers restore `html`/`body` overflow and overscroll styles safely only when the final active lock releases.
 
+### 1.46 Preserve Underlying Page State on Product Modal Close & Stay on Product After Add-to-Cart (2026-12-26)
+
+- **Untouched Background Page on Product Modal Open/Close (`menu-web/src/App.tsx`):**
+  - Removed automatic `setSelectedCategoryId` / `setSelectedSubcategoryId` synchronization inside the `/product/:slug` route normalization `useEffect` so opening and closing a product modal (from Landing, All Menu showcase, or any category/subcategory/search/filter view) never mutates the underlying page or jumps to the product's category.
+- **Stay on Same Product After Adding to Cart (`menu-web/src/components/ProductModal.tsx`):**
+  - Removed the automatic `requestClose()` call from the **«أضف إلى السلة» / «Add to cart»** click handler so adding a product adds it to the cart and shows the confirmation toast without closing the product modal or navigating away, letting customers immediately add additional sizes/options of the same product.
+
 ---
 
 ## 2. Key File Map
@@ -645,11 +652,11 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-25`, directly after Section 1.45 builds & live browser re-verification on `5173` and `5174` with 0 console errors):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-26` for `menu-web` after Section 1.46; `2026-12-24`–`2026-12-25` for `dashboard-web`, `api-server`, and live browser checks):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | 16 files / 79 tests passed (`npm test --prefix menu-web`, `2026-12-25`) | `tsc -b && vite build` passed (`2026-12-25`) |
+| `menu-web` | 17 files / 82 tests passed (`npm test --prefix menu-web`, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
 | `dashboard-web` | 10 files / 31 tests passed (`npm test --prefix dashboard-web`, `2026-12-24`) | `tsc -b && vite build` passed (`2026-12-24`) |
 | `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-24`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |

@@ -286,17 +286,9 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [route.view]);
 
-  // Normalize legacy ?product=<slug> links to clean /product/<slug> route and sync category
+  // Normalize legacy ?product=<slug> links to clean /product/<slug> route without altering the underlying menu category
   useEffect(() => {
     if (route.view !== "product" || !selectedProduct || !menuQuery.data) return;
-    const cat = menuQuery.data.categories.find((c) => c._id === selectedProduct.categoryId);
-    if (cat?.parentId) {
-      setSelectedCategoryId(cat.parentId);
-      setSelectedSubcategoryId(cat._id);
-    } else {
-      setSelectedCategoryId(selectedProduct.categoryId);
-      setSelectedSubcategoryId("");
-    }
     const canonicalPath = buildProductPath(getProductSlug(selectedProduct, menuQuery.data.products), route.tenantPrefix);
     try {
       if (window.location.pathname !== canonicalPath || window.location.search.includes("product=")) {
