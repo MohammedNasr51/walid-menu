@@ -118,6 +118,7 @@ export const Branding = mongoose.model(
         picksEyebrow: L,
         picksTitle: L,
         pickProductIds: [{ type: String }],
+        pickCategoryIds: [{ type: String }],
       },
     },
     { timestamps: true },

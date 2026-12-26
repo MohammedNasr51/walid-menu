@@ -61,10 +61,37 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
   whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; deliverySettings?: DeliverySettings; showProductImages?: boolean; asPage?: boolean;
-  onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onCheckoutClick?: () => void;
+  onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onRefreshMenu?: () => void; onCheckoutClick?: () => void;
 };
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, deliverySettings, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onCheckoutClick }: Props) {
+function localizeCheckoutError(rawMessage: string, ar: boolean): string {
+  if (!ar) return rawMessage || "Could not submit order";
+  const text = rawMessage.trim();
+  if (!text) return "تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.";
+  if (/[\u0600-\u06FF]/.test(text)) return text;
+  const lower = text.toLowerCase();
+  if (lower.includes("unavailable") || lower.includes("not found") || lower.includes("deleted")) {
+    return "أحد الأصناف في السلة لم يعد متاحًا الآن. تم تحديث السلة — يرجى إزالة الأصناف غير المتاحة ثم المحاولة مرة أخرى.";
+  }
+  if (lower.includes("offer")) {
+    return "أحد العروض في السلة لم يعد متاحًا أو انتهى وقته. تم تحديث السلة — يرجى مراجعة الأصناف.";
+  }
+  if (lower.includes("working hours") || lower.includes("closed")) {
+    return "عذرًا، التوصيل مغلق حاليًا خارج مواعيد العمل.";
+  }
+  if (lower.includes("choice") || lower.includes("option") || lower.includes("variant") || lower.includes("extra")) {
+    return "تغيّرت خيارات أحد الأصناف. تم تحديث المنيو — يرجى مراجعة السلة.";
+  }
+  if (lower.includes("quantity") || lower.includes("kilogram") || lower.includes("piece")) {
+    return "يرجى التأكد من صحة الكميات المحددة في السلة.";
+  }
+  if (lower.includes("too many") || lower.includes("rate")) {
+    return "تم إرسال محاولات كثيرة، يرجى الانتظار قليلًا ثم المحاولة مرة أخرى.";
+  }
+  return "تعذر إتمام الطلب حاليًا. يرجى مراجعة السلة والمحاولة مرة أخرى.";
+}
+
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, deliverySettings, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onRefreshMenu, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
@@ -264,14 +291,20 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
         body: JSON.stringify(buildOrderPayload(validLines, language, getCheckoutAttempt(validLines, products, offers, customer, orderNote), customer, orderNote)),
       });
       const result = await response.json() as { message?: string; whatsappUrl?: string };
-      if (!response.ok || !result.whatsappUrl) throw new Error(result.message || (ar ? "تعذر حفظ الطلب" : "Could not save the order"));
+      if (!response.ok || !result.whatsappUrl) {
+        if (response.status === 400 || response.status === 404 || response.status === 409) {
+          onRefreshMenu?.();
+        }
+        throw new Error(localizeCheckoutError(result.message || "", ar));
+      }
       writeCart([]);
       clearCheckoutAttempt();
       setOrderNote("");
       onChange([]);
       window.location.assign(result.whatsappUrl);
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : (ar ? "تعذر إرسال الطلب" : "Could not submit order");
+      const raw = reason instanceof Error ? reason.message : "";
+      const message = localizeCheckoutError(raw, ar);
       setError(message);
       toast.error(message);
     } finally { setPending(false); }

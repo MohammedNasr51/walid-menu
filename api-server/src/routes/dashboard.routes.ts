@@ -82,6 +82,7 @@ const landingUpdateSchema = z.object({
   picksEyebrow: localizedSchema(120).optional(),
   picksTitle: localizedSchema(160).optional(),
   pickProductIds: z.array(objectIdStringSchema).max(24).optional(),
+  pickCategoryIds: z.array(objectIdStringSchema).max(6).optional(),
 }).strict();
 
 const brandingUpdateSchema = z.object({
@@ -293,7 +294,7 @@ const resources: Record<string, ResourceConfig> = {
     model: Category,
     entity: "category",
     section: "categories",
-    readChecks: [["categories", "view"], ["products", "view"], ["offers", "view"]],
+    readChecks: [["categories", "view"], ["products", "view"], ["offers", "view"], ["branding", "view"]],
     fields: ENTITY_AUDIT_FIELDS.category,
     softDelete: { deletedAt: () => new Date() },
     createSchema: categoryCreateSchema,

@@ -150,6 +150,7 @@ export type MenuData = {
       picksEyebrow?: LocalizedText;
       picksTitle?: LocalizedText;
       pickProductIds?: string[];
+      pickCategoryIds?: string[];
     };
   };
   categories: Category[];

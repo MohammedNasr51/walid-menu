@@ -70,6 +70,18 @@ export function LandingPage({
     (ar ? landing?.picksTitle?.ar?.trim() : landing?.picksTitle?.en?.trim()) ||
     (ar ? "مختاراتنا لك" : "Signature Picks");
 
+  const featuredCategories = useMemo(() => {
+    const manualIds = landing?.pickCategoryIds?.filter(Boolean) ?? [];
+    if (manualIds.length > 0) {
+      const byId = new Map(categoryGroups.map((g) => [g.category._id, g]));
+      const chosen = manualIds
+        .map((id) => byId.get(id))
+        .filter((g): g is CategoryGroupMeta => Boolean(g));
+      if (chosen.length > 0) return chosen.slice(0, 6);
+    }
+    return categoryGroups.slice(0, 6);
+  }, [categoryGroups, landing?.pickCategoryIds]);
+
   const signaturePicks = useMemo(() => {
     const manualIds = landing?.pickProductIds?.filter(Boolean) ?? [];
     if (manualIds.length > 0) {
@@ -135,7 +147,7 @@ export function LandingPage({
         </Suspense>
       )}
 
-      {showCategories && categoryGroups.length > 0 && (
+      {showCategories && featuredCategories.length > 0 && (
         <section className="landing-section" aria-labelledby="landing-categories-title">
           <div className="landing-section-head">
             <div>
@@ -152,7 +164,7 @@ export function LandingPage({
             </a>
           </div>
           <div className="landing-category-grid">
-            {categoryGroups.map((group) => {
+            {featuredCategories.map((group) => {
               const catHref = `${menuHref}?cat=${encodeURIComponent(getCategorySlug(group.category, data.categories))}`;
               return (
                 <a

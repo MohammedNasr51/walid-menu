@@ -472,12 +472,14 @@ export function App() {
     navigateToMenu();
   }, [navigateToMenu]);
 
+  const refetchMenu = menuQuery.refetch;
   const openCart = useCallback(() => {
     toast.dismiss("cart-action");
+    void refetchMenu();
     if (routeViewRef.current === "cart") return;
     const prefix = tenantPrefixRef.current;
     pushRoute({ view: "cart", tenantPrefix: prefix }, buildCartPath(prefix));
-  }, [pushRoute]);
+  }, [pushRoute, refetchMenu]);
 
   const openProduct = useCallback((product: Product) => {
     const productSlug = getProductSlug(product, productsRef.current);
@@ -1433,6 +1435,7 @@ export function App() {
             onChange={setCart}
             onClose={goBack}
             onOpenProduct={openProduct}
+            onRefreshMenu={() => { void menuQuery.refetch(); }}
             onCheckoutClick={() => { void recordMenuEvent("checkout_click", language); }}
           />
         </Suspense>

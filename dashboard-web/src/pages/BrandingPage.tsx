@@ -44,6 +44,7 @@ type LandingSettings = {
   picksEyebrow: LocalizedText;
   picksTitle: LocalizedText;
   pickProductIds: string[];
+  pickCategoryIds: string[];
 };
 
 type Branding = {
@@ -107,6 +108,7 @@ const defaultLanding: LandingSettings = {
     en: "Signature Picks",
   },
   pickProductIds: [],
+  pickCategoryIds: [],
 };
 
 const defaultBranding: Branding = {
@@ -165,6 +167,11 @@ function mergeBranding(incoming?: Partial<Branding> | null): Branding {
       pickProductIds: Array.isArray(incoming?.landing?.pickProductIds)
         ? incoming.landing.pickProductIds.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
         : [],
+      pickCategoryIds: Array.isArray(incoming?.landing?.pickCategoryIds)
+        ? incoming.landing.pickCategoryIds
+            .filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+            .slice(0, 6)
+        : [],
     },
   };
 }
@@ -177,8 +184,13 @@ export function BrandingPage({ user }: { user?: User }) {
     queryKey: ["products"],
     queryFn: () => apiRequest("/dashboard/products"),
   });
+  const categoriesQuery = useQuery<ResourceItem[]>({
+    queryKey: ["categories"],
+    queryFn: () => apiRequest("/dashboard/categories"),
+  });
   const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [picksSearch, setPicksSearch] = useState("");
+  const [categoryPicksSearch, setCategoryPicksSearch] = useState("");
   const [logoUploading, setLogoUploading] = useState(false);
   const [heroLogoUploading, setHeroLogoUploading] = useState(false);
   const [coverImageUploading, setCoverImageUploading] = useState(false);
@@ -243,6 +255,21 @@ export function BrandingPage({ user }: { user?: User }) {
       return (p.name?.ar || "").toLowerCase().includes(q) || (p.name?.en || "").toLowerCase().includes(q);
     });
   }, [allProducts, picksSearch]);
+  const allTopCategories = useMemo(
+    () => (categoriesQuery.data ?? []).filter((c) => !c.parentId),
+    [categoriesQuery.data],
+  );
+  const categoriesById = useMemo(
+    () => new Map(allTopCategories.map((c) => [c._id, c])),
+    [allTopCategories],
+  );
+  const filteredPickCategories = useMemo(() => {
+    const q = categoryPicksSearch.trim().toLowerCase();
+    return allTopCategories.filter((c) => {
+      if (!q) return true;
+      return (c.name?.ar || "").toLowerCase().includes(q) || (c.name?.en || "").toLowerCase().includes(q);
+    });
+  }, [allTopCategories, categoryPicksSearch]);
 
   if (query.isLoading) {
     return (
@@ -361,6 +388,33 @@ export function BrandingPage({ user }: { user?: User }) {
         landing: {
           ...current.landing,
           pickProductIds: [...current.landing.pickProductIds, productId],
+        },
+      };
+    });
+  };
+  const togglePickCategory = (categoryId: string) => {
+    save.reset();
+    setValidationError("");
+    setBranding((current) => {
+      const exists = current.landing.pickCategoryIds.includes(categoryId);
+      if (exists) {
+        return {
+          ...current,
+          landing: {
+            ...current.landing,
+            pickCategoryIds: current.landing.pickCategoryIds.filter((id) => id !== categoryId),
+          },
+        };
+      }
+      if (current.landing.pickCategoryIds.length >= 6) {
+        toast.info("الحد الأقصى للأقسام المعروضة في الصفحة الرئيسية هو 6 أقسام.");
+        return current;
+      }
+      return {
+        ...current,
+        landing: {
+          ...current.landing,
+          pickCategoryIds: [...current.landing.pickCategoryIds, categoryId],
         },
       };
     });
@@ -680,6 +734,86 @@ export function BrandingPage({ user }: { user?: User }) {
               إظهار آراء وتقييمات العملاء
             </label>
           </div>
+
+          {branding.landing.showCategories && (
+            <div className="picks-selector">
+              <div className="picks-selector-head">
+                <strong>
+                  الأقسام المعروضة في الصفحة الرئيسية ({branding.landing.pickCategoryIds.length}/6)
+                </strong>
+                {branding.landing.pickCategoryIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="secondary small-button"
+                    onClick={() =>
+                      setBranding((current) => ({
+                        ...current,
+                        landing: { ...current.landing, pickCategoryIds: [] },
+                      }))
+                    }
+                  >
+                    العودة للاختيار التلقائي
+                  </button>
+                )}
+              </div>
+
+              {branding.landing.pickCategoryIds.length > 0 && (
+                <div className="picks-selected-chips">
+                  {branding.landing.pickCategoryIds.map((id) => {
+                    const cat = categoriesById.get(id);
+                    if (!cat) return null;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className="tag-pill tone-emerald picks-chip-btn"
+                        onClick={() => togglePickCategory(id)}
+                        title="إزالة من أقسام الصفحة الرئيسية"
+                      >
+                        <span>{cat.name?.ar || cat.name?.en}</span>
+                        <X aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="resource-search picks-search">
+                <Search aria-hidden="true" />
+                <input
+                  value={categoryPicksSearch}
+                  onChange={(e) => setCategoryPicksSearch(e.target.value)}
+                  placeholder="ابحث لاختيار حتى 6 أقسام تظهر في الصفحة الرئيسية…"
+                />
+              </div>
+
+              <div className="picks-product-list">
+                {filteredPickCategories.map((cat) => {
+                  const selected = branding.landing.pickCategoryIds.includes(cat._id);
+                  return (
+                    <button
+                      key={cat._id}
+                      type="button"
+                      className={`picks-product-item${selected ? " is-selected" : ""}`}
+                      aria-pressed={selected}
+                      onClick={() => togglePickCategory(cat._id)}
+                    >
+                      <span className="picks-product-check" aria-hidden="true">
+                        {selected && <Check />}
+                      </span>
+                      <span className="picks-product-copy">
+                        <b>{cat.name?.ar || cat.name?.en}</b>
+                        {cat.name?.en && <small dir="ltr">{cat.name.en}</small>}
+                      </span>
+                    </button>
+                  );
+                })}
+                {filteredPickCategories.length === 0 && (
+                  <small className="picks-empty-note">لا توجد أقسام مطابقة للبحث.</small>
+                )}
+              </div>
+            </div>
+          )}
 
           {branding.landing.showPicks && (
             <>

@@ -61,6 +61,7 @@ export function buildDefaultBranding(tenantName?: { ar?: string; en?: string } |
         en: "Signature Picks",
       },
       pickProductIds: [] as string[],
+      pickCategoryIds: [] as string[],
     },
   };
 }
