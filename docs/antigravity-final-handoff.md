@@ -662,7 +662,7 @@
 
 - **Hero & ProductCard Rendering Fixes (`menu-web/src/styles.css`):**
   - Removed `isolation: isolate`, all `radial-gradient` glow layers, and dual `repeating-linear-gradient` layers from `.hero` (keeping a single clean `linear-gradient`) and set `transform: none` on `.hero-mark` on mobile (`<= 720px`) so Android PWA GPUs no longer clip a rectangular glow behind the logo.
-  - Removed `content-visibility: auto` and `contain-intrinsic-size` from `.product-card` and `.layout-list .product-card`, changed `.product-card.is-visible` and `@keyframes card-rise-in` `to` from `transform: translateY(0)` to `transform: none`, and switched `.smart-badge-*` backgrounds/borders in light and dark modes to solid opaque hex colors to eliminate partial Skia tile corruption on Android Chrome.
+  - Removed `content-visibility: auto` and `contain-intrinsic-size` from `.product-card` and `.layout-list .product-card`, changed `.product-card.is-visible` and `@keyframes card-rise-in` `to` from `transform: translateY(0)` to `transform: none`, switched `.smart-badge-*` backgrounds/borders in light and dark modes to solid opaque hex colors to eliminate partial Skia tile corruption on Android Chrome, and set `-webkit-tap-highlight-color: transparent` on `.product-card` and `.product-fav-btn` so tapping the heart icon no longer flashes a gold tap highlight over the entire card.
 
 ---
 

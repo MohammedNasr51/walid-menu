@@ -459,7 +459,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   from { opacity: 0; transform: translateY(22px); }
   to { opacity: 1; transform: none; }
 }
-.product-card { position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 23px; touch-action: manipulation; opacity: 0; transform: translateY(22px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .22s ease, background-color .22s ease; }
+.product-card { position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 23px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; opacity: 0; transform: translateY(22px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .22s ease, background-color .22s ease; }
 .product-card-trigger {
   all: unset;
   font: inherit;
@@ -2861,6 +2861,7 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   .product-fav-btn.active:hover { background: #fff; }
 }
 .product-fav-btn:active { transform: scale(.86); }
+.product-fav-btn { -webkit-tap-highlight-color: transparent; }
 .product-fav-btn.active {
   background: #fff;
   color: #cf3d47;
