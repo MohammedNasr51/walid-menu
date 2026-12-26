@@ -873,6 +873,11 @@ export function ProductModal({
         <div className="product-order-fields">
           <div className="order-field">
             <span>{ar ? "الكمية" : "Quantity"}</span>
+            {unit === "kg" && (
+              <small className="order-field-hint">
+                {ar ? "اضغط على الرقم للكتابة" : "Tap the number to type"}
+              </small>
+            )}
             <QuantityStepper value={quantity} unit={unit} language={language} onChange={setQuantity} />
           </div>
           <label className="order-field">

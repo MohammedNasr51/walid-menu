@@ -651,6 +651,13 @@
 - **Dashboard Share Cover Image Control (`dashboard-web/src/pages/BrandingPage.tsx`, `auditFormat.ts`, `demo/demoSandbox.ts`, `api-server/src/branding-defaults.ts`, `media-cleanup.ts`, `routes/dashboard.routes.ts`, `menu-web/src/seo.ts`, `types.ts`):**
   - Exposed `branding.coverImage` as **«صورة مشاركة المنيو (واتساب وماسنجر وإنستجرام)»** (`previewShape="wide"`) in `BrandingPage.tsx`, moved `productsById`/`filteredPickProducts` `useMemo` hooks above the `query.isLoading` early return (fixing React error #310 on `/branding`), wired automatic Cloudflare R2 cleanup for replaced/removed `coverImage` values in `PATCH /api/dashboard/branding` and `cleanupUnusedTenantImage`, and synced client-side `seo.ts` to use `branding.coverImage`.
 
+### 1.50 Editable Kilogram Quantity Stepper Affordance & Product Hint (2026-12-26)
+
+- **Kilogram Quantity Input UX (`menu-web/src/components/QuantityStepper.tsx`, `ProductModal.tsx`, `styles.css`):**
+  - Kept `piece` quantities as plain `+`/`-` steppers and upgraded `kg` inputs across ProductModal and CartDrawer to `type="text"` with `inputMode="decimal"`, normalizing Arabic-Indic (`٠-٩`), Persian (`۰-۹`), and Arabic/comma decimal separators (`٫`, `,`) up to 2 decimal places, with `onFocus` auto-select and desktop hover tooltip.
+  - Styled `.quantity-stepper output input` as a subtle recessed input box with a dashed bottom underline, `cursor: text`, hover border highlight, and solid brand/gold focus rings in light and dark modes.
+  - Added a subtle RTL/LTR start-aligned `.order-field-hint` (`اضغط على الرقم للكتابة` / `Tap the number to type`) directly beneath the Quantity label on `kg` products in `ProductModal.tsx`.
+
 ---
 
 ## 2. Key File Map
