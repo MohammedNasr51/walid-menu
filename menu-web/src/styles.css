@@ -235,10 +235,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   border-radius: 32px;
   padding: 44px 56px;
   color: #fff;
-  background:
-    radial-gradient(circle at 14% 50%, rgba(205, 145, 77, 0.22) 0%, rgba(205, 145, 77, 0) 48%),
-    radial-gradient(circle at 86% 18%, rgba(255, 232, 186, 0.14) 0%, rgba(255, 232, 186, 0) 42%),
-    linear-gradient(128deg, #0c3332 0%, #103f3e 42%, var(--brand) 100%);
+  background: linear-gradient(128deg, #0c3332 0%, #103f3e 42%, var(--brand) 100%);
   border: 1px solid rgba(234, 194, 143, 0.24);
   box-shadow: 0 18px 42px rgba(10, 44, 43, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   display: flex;
@@ -460,7 +457,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
 .product-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 @keyframes card-rise-in {
   from { opacity: 0; transform: translateY(22px); }
-  to { opacity: 1; transform: translateY(0); }
+  to { opacity: 1; transform: none; }
 }
 .product-card { position: relative; min-width: 0; padding: 0; overflow: hidden; text-align: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: 23px; touch-action: manipulation; opacity: 0; transform: translateY(22px); transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .22s ease, background-color .22s ease; }
 .product-card-trigger {
@@ -479,7 +476,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   outline: 3px solid var(--gold);
   outline-offset: 3px;
 }
-.product-card.is-visible { opacity: 1; transform: translateY(0); animation: card-rise-in .46s cubic-bezier(.16, 1, .3, 1) calc(var(--item-index, 0) * 40ms) backwards; }
+.product-card.is-visible { opacity: 1; transform: none; animation: card-rise-in .46s cubic-bezier(.16, 1, .3, 1) calc(var(--item-index, 0) * 40ms) backwards; }
 .product-card.unavailable.is-visible { opacity: .72; }
 .product-card.is-visible:active:not(:has(.product-fav-btn:active, .card-quick-add:active, .card-qty-stepper:active)) { transform: scale(.992); transition-duration: .1s; }
 .product-art { height: 145px; position: relative; display: grid; place-items: center; background: radial-gradient(circle at 40% 40%, #f6d8b4, #e9b873); color: #fff; }
@@ -1042,6 +1039,7 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
     height: auto;
     aspect-ratio: 1;
     padding: clamp(4px, 1.2vw, 7px);
+    transform: none;
   }
   .hero-mark::after { inset: -5px; }
   .brand-copy h1 { font-size: 15px; }
@@ -1967,7 +1965,7 @@ footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, c
   .price strong { font-size: 14px; }
   .price .product-open { width: 28px; height: 28px; }
   .price .product-open svg { width: 15px; height: 15px; }
-  .layout-list .product-card { grid-template-columns: 124px minmax(0, 1fr); min-height: 150px; contain-intrinsic-size: auto 150px; }
+  .layout-list .product-card { grid-template-columns: 124px minmax(0, 1fr); min-height: 150px; }
   .site-header,
   .cart-page-head {
     background: var(--surface);
@@ -2764,34 +2762,34 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   flex-shrink: 0;
 }
 .tags i.smart-badge-ordered {
-  background: rgba(205, 145, 77, 0.16);
+  background: #f8eee2;
   color: #935b19;
-  border: 1px solid rgba(205, 145, 77, 0.35);
+  border: 1px solid #e7cca9;
 }
 .tags i.smart-badge-viewed {
-  background: rgba(24, 100, 98, 0.12);
+  background: #e6f2f1;
   color: var(--brand, #186462);
-  border: 1px solid rgba(24, 100, 98, 0.24);
+  border: 1px solid #b9dcd9;
 }
 .tags i.smart-badge-new {
-  background: rgba(22, 138, 92, 0.12);
+  background: #e7f6ef;
   color: #126a46;
-  border: 1px solid rgba(22, 138, 92, 0.26);
+  border: 1px solid #b7e2cd;
 }
 [data-theme="dark"] .tags i.smart-badge-ordered {
-  background: rgba(234, 194, 143, 0.16);
+  background: #302d24;
   color: #f4cf9e;
-  border-color: rgba(234, 194, 143, 0.32);
+  border-color: #6b563c;
 }
 [data-theme="dark"] .tags i.smart-badge-viewed {
-  background: rgba(82, 196, 190, 0.16);
+  background: #193836;
   color: #9be4df;
-  border-color: rgba(82, 196, 190, 0.3);
+  border-color: #2f6965;
 }
 [data-theme="dark"] .tags i.smart-badge-new {
-  background: rgba(74, 210, 149, 0.15);
+  background: #16392c;
   color: #8ee8be;
-  border-color: rgba(74, 210, 149, 0.3);
+  border-color: #2b6e52;
 }
 
 .dev-portfolio-cta {

@@ -661,8 +661,8 @@
 ### 1.51 Fix Android Chrome / PWA GPU Tile Glitches on Hero & Product Cards (2026-12-26)
 
 - **Hero & ProductCard Rendering Fixes (`menu-web/src/styles.css`):**
-  - Removed `isolation: isolate`, replaced `color-mix()` inside `.hero`'s multi-layer `radial-gradient` with explicit `rgba(...)` stops, and removed the dual `repeating-linear-gradient` layers so Android PWA GPUs no longer clip the hero glow at rectangular 256×256 tile seams.
-  - Removed `content-visibility: auto; contain-intrinsic-size: auto 320px;` from `.product-card` to eliminate partial Skia tile corruption on Android Chrome that split smart badge fills and clipped strikethrough prices in List view.
+  - Removed `isolation: isolate`, all `radial-gradient` glow layers, and dual `repeating-linear-gradient` layers from `.hero` (keeping a single clean `linear-gradient`) and set `transform: none` on `.hero-mark` on mobile (`<= 720px`) so Android PWA GPUs no longer clip a rectangular glow behind the logo.
+  - Removed `content-visibility: auto` and `contain-intrinsic-size` from `.product-card` and `.layout-list .product-card`, changed `.product-card.is-visible` and `@keyframes card-rise-in` `to` from `transform: translateY(0)` to `transform: none`, and switched `.smart-badge-*` backgrounds/borders in light and dark modes to solid opaque hex colors to eliminate partial Skia tile corruption on Android Chrome.
 
 ---
 
