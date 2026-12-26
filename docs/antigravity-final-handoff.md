@@ -638,6 +638,11 @@
 - **Scoped Eyebrow Selector (`menu-web/src/styles.css`):**
   - Scoped `.landing-section-head span` and `[data-theme="dark"] .landing-section-head span` to `.landing-section-head > div > span` so they no longer override the `<span>` text color inside `.landing-section-link` buttons (**«المنيو الكامل» / «Full menu»** and **«عرض كل الأصناف» / «See all items»**), restoring crisp white text on teal hover in light mode and dark `#102423` text on gold hover in dark mode.
 
+### 1.48 Desktop & Compact-Laptop Footer Bottom Clearance Above Floating Cart Bar (2026-12-26)
+
+- **Footer Clearance (`menu-web/src/styles.css`):**
+  - Increased desktop `footer.site-footer` bottom padding from `26px` to `calc(104px + env(safe-area-inset-bottom))` (and `calc(148px + env(safe-area-inset-bottom))` at `<= 1260px`) so the `.footer-developer` strip and WhatsApp CTA stay completely clear of the fixed `.cart-fab` bar and `ScrollToTop` button across desktop and laptop widths.
+
 ---
 
 ## 2. Key File Map

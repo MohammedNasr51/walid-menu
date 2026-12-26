@@ -629,7 +629,10 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
 [data-theme="dark"] .location-hours svg { color: #eac28f; }
 [data-theme="dark"] .location-phone-link { color: #eac28f; background: #142c2a; border-color: #274a46; }
 [data-theme="dark"] .location-map-btn { background: linear-gradient(120deg, #cd914d, #e4b270); color: #0e2e2d !important; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2); }
-footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, calc((100% - 1140px) / 2)) 26px; display: grid; gap: 22px; }
+footer.site-footer { background: #103f3e; color: #fff; padding: 30px max(24px, calc((100% - 1140px) / 2)) calc(104px + env(safe-area-inset-bottom)); display: grid; gap: 22px; }
+@media (max-width: 1260px) {
+  footer.site-footer { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+}
 .footer-main { display: flex; align-items: center; gap: 15px; }
 .footer-copy { display: grid; gap: 4px; min-width: 0; }
 .footer-brand-line { margin: 0; opacity: .88; font-weight: 600; }
