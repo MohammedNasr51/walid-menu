@@ -125,12 +125,13 @@
 
 ## 7. Prioritized Fixes, Atlas Confirmation & Post-Purchase Staging Plan
 
-### 7.1 Recommended Code Fixes (Optional Before Cutover)
-1. **Replace `gzipSync` in `api-server/src/app.ts`** with async compression or offload gzip/brotli to Caddy/Nginx on the VPS.
-2. **Short-TTL cache (5–15s) for `Tenant` slug + `MenuPublication` version** in `public.routes.ts` to eliminate 2 Atlas round-trips per warm menu request and coalesce concurrent cold rebuilds.
-3. **Add `.limit()` / MongoDB aggregation to `GET /api/dashboard/feedback`** (`dashboard-insights.routes.ts`).
-4. **Set explicit Mongoose `maxPoolSize` and timeouts** in `api-server/src/index.ts`, plus a unique index on `MenuPublication.tenantId`.
-5. **Lock down `X-Forwarded-For` at the VPS reverse proxy** so external clients cannot spoof IPs against `trust proxy = 1` / `express-rate-limit`.
+### 7.1 Implemented Backend Optimizations (On `chore/cloud-load-testing`)
+All five pre-cutover optimizations identified during repository inspection have now been implemented on `chore/cloud-load-testing` (ready for the Atlas confirmation benchmark):
+1. **Async Gzip Compression (`api-server/src/app.ts`, `api-server/src/routes/public.routes.ts`):** Replaced synchronous `gzipSync` with async `node:zlib` `gzip` (offloading compression to the libuv threadpool so the event loop is not blocked).
+2. **Short-TTL Tenant/Version Cache + Cold-Cache Stampede Coalescing (`api-server/src/menu-cache.ts`, `api-server/src/routes/public.routes.ts`):** Caches active `Tenant` + `MenuPublication` version lookups for `MENU_VERSION_CACHE_TTL_MS` (default `5000 ms`) while **immediately invalidating** on any dashboard write (`invalidateMenuCache`), and coalesces concurrent cold-cache rebuilds into a single DB query wave.
+3. **Bounded `GET /api/dashboard/feedback` (`api-server/src/routes/dashboard-insights.routes.ts`):** Uses MongoDB `Feedback.aggregate` for rating totals and `.limit(query.limit)` for recent comments instead of loading all feedback documents into Node.js memory.
+4. **Explicit Mongoose Pool & Timeouts (`api-server/src/config.ts`, `api-server/src/index.ts`):** Configures `MONGO_MAX_POOL_SIZE` (default `20`), `MONGO_MIN_POOL_SIZE` (`2`), `serverSelectionTimeoutMS` (`5000`), and `socketTimeoutMS` (`30000`).
+5. **Hardened Reverse Proxy Configuration (`api-server/src/config.ts`, `api-server/src/app.ts`, `DEPLOYMENT.md`):** Makes `TRUST_PROXY` configurable (recommended `TRUST_PROXY=loopback` on VPS behind local Caddy/Nginx) and documents IP header overwriting in `DEPLOYMENT.md`.
 
 ### 7.2 Next Step — Atlas Confirmation Run (Zero Cost on Atlas M0)
 1. Provision a disposable MongoDB Atlas M0 test cluster in your target production region and save its connection string in GitHub Actions secret `LOADTEST_MONGODB_URI`.

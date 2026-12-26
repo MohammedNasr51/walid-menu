@@ -14,7 +14,52 @@ type MenuCacheEntry = {
   expiresAt: number;
 };
 
+type TenantPublicationCacheEntry = {
+  tenant: Record<string, any>;
+  publication: Record<string, any> | null;
+  versionKey: string | null;
+  expiresAt: number;
+};
+
 const menuCache = new Map<string, MenuCacheEntry>();
+const tenantPublicationBySlug = new Map<string, TenantPublicationCacheEntry>();
+const slugByTenantId = new Map<string, string>();
+
+export function getCachedTenantPublication(
+  slug: string,
+  now = Date.now(),
+): { tenant: Record<string, any>; publication: Record<string, any> | null; versionKey: string | null } | null {
+  const entry = tenantPublicationBySlug.get(slug);
+  if (!entry) return null;
+  if (now >= entry.expiresAt) {
+    tenantPublicationBySlug.delete(slug);
+    return null;
+  }
+  return { tenant: entry.tenant, publication: entry.publication, versionKey: entry.versionKey };
+}
+
+export function setCachedTenantPublication(
+  slug: string,
+  tenant: Record<string, any>,
+  publication: Record<string, any> | null,
+  versionKey: string | null,
+  ttlMs: number,
+  now = Date.now(),
+): void {
+  if (ttlMs <= 0) return;
+  if (!tenantPublicationBySlug.has(slug) && tenantPublicationBySlug.size >= MAX_MENU_CACHE_ENTRIES) {
+    const oldestSlug = tenantPublicationBySlug.keys().next().value;
+    if (oldestSlug !== undefined) tenantPublicationBySlug.delete(oldestSlug);
+  }
+  const tenantId = String(tenant._id);
+  slugByTenantId.set(tenantId, slug);
+  tenantPublicationBySlug.set(slug, {
+    tenant,
+    publication,
+    versionKey,
+    expiresAt: now + ttlMs,
+  });
+}
 
 export function buildMenuVersionKey(
   publication: { version?: unknown; cacheVersion?: unknown; updatedAt?: unknown } | null | undefined,
@@ -71,11 +116,19 @@ export function setCachedMenu(
 
 export function invalidateMenuCache(tenantId: unknown): void {
   if (!tenantId) return;
-  menuCache.delete(String(tenantId));
+  const key = String(tenantId);
+  menuCache.delete(key);
+  const slug = slugByTenantId.get(key);
+  if (slug) {
+    tenantPublicationBySlug.delete(slug);
+    slugByTenantId.delete(key);
+  }
 }
 
 export function clearAllMenuCache(): void {
   menuCache.clear();
+  tenantPublicationBySlug.clear();
+  slugByTenantId.clear();
 }
 
 export async function bumpMenuCacheVersion(tenantId: unknown): Promise<void> {

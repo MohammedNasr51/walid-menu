@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gzip } from "node:zlib";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -21,7 +21,7 @@ import { publicOrderRouter } from "./routes/public-order.routes.ts";
 
 const app = express();
 
-app.set("trust proxy", 1);
+app.set("trust proxy", env.trustProxy);
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -57,9 +57,17 @@ app.use((request, response, next) => {
       return originalJson(body);
     }
     response.vary("Accept-Encoding");
-    response.setHeader("Content-Encoding", "gzip");
-    response.setHeader("Content-Type", "application/json; charset=utf-8");
-    return response.send(gzipSync(Buffer.from(serialized, "utf8"), { level: 6 }));
+    gzip(Buffer.from(serialized, "utf8"), { level: 6 }, (err, compressed) => {
+      if (response.headersSent) return;
+      if (err || !compressed) {
+        originalJson(body);
+        return;
+      }
+      response.setHeader("Content-Encoding", "gzip");
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      response.send(compressed);
+    });
+    return response;
   }) as typeof response.json;
   next();
 });

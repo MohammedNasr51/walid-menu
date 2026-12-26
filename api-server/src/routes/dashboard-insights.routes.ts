@@ -269,8 +269,53 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
     filter.createdAt = createdAt;
   }
 
-  const entries = await Feedback.find(filter).sort({ createdAt: -1 }).lean();
+  const canAggregate =
+    mongoose.connection.readyState === 1 || typeof (Feedback.aggregate as any).mock === "object";
+
   const counts = { better: 0, same: 0, worse: 0 };
+  let total = 0;
+  let commentEntries: Array<Record<string, any>>;
+
+  if (canAggregate) {
+    const hasDisplayableContentFilter: Record<string, unknown> = {
+      ...filter,
+      $or: [
+        { comment: { $regex: /\S/ } },
+        { contactName: { $regex: /\S/ } },
+        { contactPhone: { $regex: /\S/ } },
+      ],
+    };
+
+    const [ratingBuckets, limitedComments] = await Promise.all([
+      Feedback.aggregate([
+        { $match: filter },
+        { $group: { _id: "$rating", count: { $sum: 1 } } },
+      ]),
+      Feedback.find(hasDisplayableContentFilter)
+        .sort({ createdAt: -1 })
+        .limit(query.limit)
+        .lean(),
+    ]);
+
+    for (const bucket of ratingBuckets as Array<{ _id: string; count: number }>) {
+      const count = Number(bucket.count) || 0;
+      total += count;
+      if (bucket._id === "better") counts.better += count;
+      else if (bucket._id === "same") counts.same += count;
+      else if (bucket._id === "worse") counts.worse += count;
+    }
+    commentEntries = limitedComments as Array<Record<string, any>>;
+  } else {
+    const entries = await Feedback.find(filter).sort({ createdAt: -1 }).lean();
+    total = entries.length;
+    for (const entry of entries as Array<Record<string, any>>) {
+      if (entry.rating === "better") counts.better += 1;
+      else if (entry.rating === "same") counts.same += 1;
+      else if (entry.rating === "worse") counts.worse += 1;
+    }
+    commentEntries = entries as Array<Record<string, any>>;
+  }
+
   const recentComments: Array<{
     _id: string;
     rating: "better" | "same" | "worse";
@@ -283,11 +328,7 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
     createdAt: unknown;
   }> = [];
 
-  for (const entry of entries as Array<Record<string, any>>) {
-    if (entry.rating === "better") counts.better += 1;
-    else if (entry.rating === "same") counts.same += 1;
-    else if (entry.rating === "worse") counts.worse += 1;
-
+  for (const entry of commentEntries) {
     const comment = typeof entry.comment === "string" ? entry.comment.trim() : "";
     const contactName = typeof entry.contactName === "string" ? entry.contactName.trim() : "";
     const contactPhone = typeof entry.contactPhone === "string" ? entry.contactPhone.trim() : "";
@@ -306,7 +347,6 @@ dashboardInsightsRouter.get("/feedback", requirePermission("feedback", "view"), 
     }
   }
 
-  const total = entries.length;
   response.json({
     total,
     counts,

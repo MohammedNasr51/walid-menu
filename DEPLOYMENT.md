@@ -101,3 +101,30 @@ The dashboard uses same-origin `/api` requests in production. Its `vercel.json` 
 ## Generated marketing assets
 
 The six product images under `menu-web/public/products/` were generated for this prototype and optimized as web JPEGs. They contain no embedded text or third-party logos. The seed assigns one cohesive image direction to each category.
+
+## 6. Hardened VPS Reverse Proxy (Caddy / Nginx)
+
+When hosting `api-server` on a Linux VPS via `api-server/Dockerfile`:
+
+1. Bind the API container strictly to loopback (`-p 127.0.0.1:4000:4000`) so external traffic cannot bypass the reverse proxy.
+2. Set `TRUST_PROXY=loopback` (and `MONGO_MAX_POOL_SIZE=20`, `MENU_VERSION_CACHE_TTL_MS=5000`) in the API container environment.
+3. Overwrite (do not append) client IP headers at the edge proxy so callers cannot spoof `X-Forwarded-For` to bypass `express-rate-limit`:
+
+```nginx
+# Nginx example
+location / {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+```caddyfile
+# Caddy example (Caddy automatically replaces untrusted X-Forwarded-For from external clients)
+api.your-domain.com {
+    reverse_proxy 127.0.0.1:4000
+}
+```

@@ -1,9 +1,22 @@
 import crypto from "node:crypto";
-import { gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 import { Router } from "express";
 import mongoose from "mongoose";
+import { env } from "../config.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
-import { buildMenuVersionKey, getCachedMenu, MENU_CACHE_TTL_MS, setCachedMenu } from "../menu-cache.ts";
+import {
+  buildMenuVersionKey,
+  getCachedMenu,
+  getCachedTenantPublication,
+  MENU_CACHE_TTL_MS,
+  setCachedMenu,
+  setCachedTenantPublication,
+} from "../menu-cache.ts";
+
+const gzipAsync = promisify(gzip);
+type BuiltMenuResult = { serialized: string; gzipped: Buffer; etag: string };
+const inFlightMenuBuilds = new Map<string, Promise<BuiltMenuResult>>();
 import { AnalyticsBucket, Branding, Category, Feedback, Location, MenuPublication, Offer, Order, Product, Tenant } from "../models.ts";
 import { priceOffer, type OfferDocumentLike } from "../offer-pricing.ts";
 import type { PricedProduct } from "../order-pricing.ts";
@@ -119,12 +132,28 @@ const sendSerializedJson = (
 };
 
 publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
-  const tenant = await Tenant.findOne({ slug: request.params.slug, status: "active" }).lean();
-  if (!tenant) return void response.status(404).json({ message: "Restaurant not found" });
+  const slug = String(request.params.slug || "");
+  const cachedLookup = env.menuVersionCacheTtlMs > 0 ? getCachedTenantPublication(slug) : null;
+
+  let tenant: Record<string, any> | null;
+  let publication: Record<string, any> | null;
+  let versionKey: string | null;
+
+  if (cachedLookup) {
+    tenant = cachedLookup.tenant;
+    publication = cachedLookup.publication;
+    versionKey = cachedLookup.versionKey;
+  } else {
+    tenant = await Tenant.findOne({ slug, status: "active" }).lean() as Record<string, any> | null;
+    if (!tenant) return void response.status(404).json({ message: "Restaurant not found" });
+    publication = await MenuPublication.findOne({ tenantId: tenant._id }).lean() as Record<string, any> | null;
+    versionKey = buildMenuVersionKey(publication as Record<string, unknown> | null);
+    if (env.menuVersionCacheTtlMs > 0) {
+      setCachedTenantPublication(slug, tenant, publication, versionKey, env.menuVersionCacheTtlMs);
+    }
+  }
 
   const tenantKey = String(tenant._id);
-  const publication = await MenuPublication.findOne({ tenantId: tenant._id }).lean();
-  const versionKey = buildMenuVersionKey(publication as Record<string, unknown> | null);
   const cached = getCachedMenu(tenantKey, versionKey);
 
   if (cached) {
@@ -136,90 +165,105 @@ publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {
     return void sendSerializedJson(request, response, cached.serialized, cached.gzipped);
   }
 
-  const canQueryFeedback = mongoose.connection.readyState === 1 || typeof (Feedback.find as any).mock === "object";
-  const [branding, categories, products, locations, rawOffers, rawPublicReviews] = await Promise.all([
-    Branding.findOne({ tenantId: tenant._id }).lean(),
-    Category.find({ tenantId: tenant._id, visible: true, deletedAt: null }).sort("sortOrder").lean(),
-    Product.find({ tenantId: tenant._id, deletedAt: null }).sort("sortOrder").lean(),
-    Location.find({ tenantId: tenant._id, visible: true }).sort("sortOrder").lean(),
-    Offer.find({ tenantId: tenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
-    canQueryFeedback
-      ? Feedback.find(
-          { tenantId: tenant._id, approvedForPublic: true, allowPublicReview: true, comment: { $ne: "" } },
-          { rating: 1, comment: 1, locale: 1, createdAt: 1 },
-        )
-          .sort({ approvedAt: -1, createdAt: -1 })
-          .limit(12)
-          .lean()
-      : Promise.resolve([]),
-  ]);
+  const buildKey = `${tenantKey}:${versionKey ?? "none"}`;
+  let buildPromise = inFlightMenuBuilds.get(buildKey);
+  if (!buildPromise) {
+    const resolvedTenant = tenant;
+    const resolvedPublication = publication;
+    const resolvedVersionKey = versionKey;
+    buildPromise = (async (): Promise<BuiltMenuResult> => {
+      const canQueryFeedback = mongoose.connection.readyState === 1 || typeof (Feedback.find as any).mock === "object";
+      const [branding, categories, products, locations, rawOffers, rawPublicReviews] = await Promise.all([
+        Branding.findOne({ tenantId: resolvedTenant._id }).lean(),
+        Category.find({ tenantId: resolvedTenant._id, visible: true, deletedAt: null }).sort("sortOrder").lean(),
+        Product.find({ tenantId: resolvedTenant._id, deletedAt: null }).sort("sortOrder").lean(),
+        Location.find({ tenantId: resolvedTenant._id, visible: true }).sort("sortOrder").lean(),
+        Offer.find({ tenantId: resolvedTenant._id, active: true }).sort({ sortOrder: 1, createdAt: -1 }).lean(),
+        canQueryFeedback
+          ? Feedback.find(
+              { tenantId: resolvedTenant._id, approvedForPublic: true, allowPublicReview: true, comment: { $ne: "" } },
+              { rating: 1, comment: 1, locale: 1, createdAt: 1 },
+            )
+              .sort({ approvedAt: -1, createdAt: -1 })
+              .limit(12)
+              .lean()
+          : Promise.resolve([]),
+      ]);
 
-  const normalizedProducts = attachUniqueProductSlugs(products.map(withProductSalesUnit));
-  const offers = serializeActivePublicOffers(rawOffers as any[], normalizedProducts as any[]);
+      const normalizedProducts = attachUniqueProductSlugs(products.map(withProductSalesUnit));
+      const offers = serializeActivePublicOffers(rawOffers as any[], normalizedProducts as any[]);
 
-  const showSmartBadges = branding != null && (branding as Record<string, any>).showSmartBadges !== false;
-  let badgesByProduct = new Map<string, SmartBadgeKey[]>();
-  if (showSmartBadges && normalizedProducts.length > 0) {
-    const { thirtyDaysAgo, thirtyDaysAgoBucket } = getSmartBadgeCutoffDates();
-    const [recentOrders, recentViews] = await Promise.all([
-      Order.find(
-        { tenantId: tenant._id, status: { $ne: "cancelled" }, createdAt: { $gte: thirtyDaysAgo } },
-        { "items.productId": 1 },
-      ).lean(),
-      AnalyticsBucket.find(
-        { tenantId: tenant._id, type: "product_view", bucketDate: { $gte: thirtyDaysAgoBucket } },
-        { productId: 1, count: 1 },
-      ).lean(),
-    ]);
-    badgesByProduct = computeProductSmartBadges({
-      products: normalizedProducts as Array<{ _id: unknown; createdAt?: Date | string | null }>,
-      orders: recentOrders as Array<{ items?: Array<{ productId?: unknown }> }>,
-      viewBuckets: recentViews as Array<{ productId?: unknown; count?: number }>,
+      const showSmartBadges = branding != null && (branding as Record<string, any>).showSmartBadges !== false;
+      let badgesByProduct = new Map<string, SmartBadgeKey[]>();
+      if (showSmartBadges && normalizedProducts.length > 0) {
+        const { thirtyDaysAgo, thirtyDaysAgoBucket } = getSmartBadgeCutoffDates();
+        const [recentOrders, recentViews] = await Promise.all([
+          Order.find(
+            { tenantId: resolvedTenant._id, status: { $ne: "cancelled" }, createdAt: { $gte: thirtyDaysAgo } },
+            { "items.productId": 1 },
+          ).lean(),
+          AnalyticsBucket.find(
+            { tenantId: resolvedTenant._id, type: "product_view", bucketDate: { $gte: thirtyDaysAgoBucket } },
+            { productId: 1, count: 1 },
+          ).lean(),
+        ]);
+        badgesByProduct = computeProductSmartBadges({
+          products: normalizedProducts as Array<{ _id: unknown; createdAt?: Date | string | null }>,
+          orders: recentOrders as Array<{ items?: Array<{ productId?: unknown }> }>,
+          viewBuckets: recentViews as Array<{ productId?: unknown; count?: number }>,
+        });
+      }
+
+      const productsWithBadges = normalizedProducts.map((product) => ({
+        ...product,
+        tags: stripLegacySmartTags((product as Record<string, any>).tags),
+        smartBadges: showSmartBadges ? (badgesByProduct.get(String(product._id)) ?? []) : [],
+      }));
+
+      const publicReviews = (rawPublicReviews as Array<Record<string, any>>)
+        .filter((entry) => typeof entry.comment === "string" && entry.comment.trim().length > 0)
+        .map((entry) => ({
+          _id: String(entry._id),
+          rating: entry.rating,
+          comment: String(entry.comment).trim(),
+          name: "",
+          locale: entry.locale === "en" ? "en" : "ar",
+          createdAt: entry.createdAt ?? null,
+        }));
+
+      const payload = {
+        tenant: withTenantOrdering(resolvedTenant),
+        branding,
+        categories,
+        products: productsWithBadges,
+        locations,
+        publication: resolvedPublication,
+        offers,
+        publicReviews,
+      };
+
+      const serialized = JSON.stringify(payload);
+      const gzipped = await gzipAsync(Buffer.from(serialized, "utf8"), { level: 6 });
+      const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
+      const nowMs = Date.now();
+      const cacheTtlMs = nextOfferTransitionDelayMs(rawOffers as Array<Record<string, any>>, nowMs);
+      setCachedMenu(tenantKey, resolvedVersionKey, serialized, etag, nowMs, gzipped, cacheTtlMs);
+      return { serialized, gzipped, etag };
+    })().finally(() => {
+      inFlightMenuBuilds.delete(buildKey);
     });
+    inFlightMenuBuilds.set(buildKey, buildPromise);
   }
 
-  const productsWithBadges = normalizedProducts.map((product) => ({
-    ...product,
-    tags: stripLegacySmartTags((product as Record<string, any>).tags),
-    smartBadges: showSmartBadges ? (badgesByProduct.get(String(product._id)) ?? []) : [],
-  }));
-
-  const publicReviews = (rawPublicReviews as Array<Record<string, any>>)
-    .filter((entry) => typeof entry.comment === "string" && entry.comment.trim().length > 0)
-    .map((entry) => ({
-      _id: String(entry._id),
-      rating: entry.rating,
-      comment: String(entry.comment).trim(),
-      name: "",
-      locale: entry.locale === "en" ? "en" : "ar",
-      createdAt: entry.createdAt ?? null,
-    }));
-
-  const payload = {
-    tenant: withTenantOrdering(tenant),
-    branding,
-    categories,
-    products: productsWithBadges,
-    locations,
-    publication,
-    offers,
-    publicReviews,
-  };
-
-  const serialized = JSON.stringify(payload);
-  const gzipped = gzipSync(Buffer.from(serialized, "utf8"), { level: 6 });
-  const etag = `W/"${crypto.createHash("sha1").update(serialized).digest("base64url")}"`;
-  const nowMs = Date.now();
-  const cacheTtlMs = nextOfferTransitionDelayMs(rawOffers as Array<Record<string, any>>, nowMs);
-  setCachedMenu(tenantKey, versionKey, serialized, etag, nowMs, gzipped, cacheTtlMs);
+  const built = await buildPromise;
   response.set("Cache-Control", "public, max-age=0, must-revalidate");
-  response.set("ETag", etag);
+  response.set("ETag", built.etag);
 
-  if (request.headers["if-none-match"] === etag) {
+  if (request.headers["if-none-match"] === built.etag) {
     return void response.status(304).end();
   }
 
-  sendSerializedJson(request, response, serialized, gzipped);
+  sendSerializedJson(request, response, built.serialized, built.gzipped);
 }));
 
 const escapeXml = (value: string) =>

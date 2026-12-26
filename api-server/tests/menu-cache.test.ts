@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../src/app.ts";
+import { env } from "../src/config.ts";
 import { clearAllMenuCache, invalidateMenuCache } from "../src/menu-cache.ts";
 import {
   Branding,
@@ -145,5 +146,54 @@ describe("Public menu version-keyed server cache & ETag revalidation", () => {
     expect(response.body.publicReviews[0].name).toBe("");
     expect(JSON.stringify(response.body.publicReviews)).not.toContain("01012345678");
     expect(JSON.stringify(response.body.publicReviews)).not.toContain("Private name");
+  });
+
+  it("caches tenant + publication lookup within short TTL and invalidates immediately on dashboard write", async () => {
+    const prevTtl = env.menuVersionCacheTtlMs;
+    env.menuVersionCacheTtlMs = 5000;
+    try {
+      const tenantFindSpy = vi.mocked(Tenant.findOne);
+      const pubFindSpy = vi.mocked(MenuPublication.findOne);
+
+      const res1 = await request(app).get("/api/public/waleed-eltantawy/menu");
+      expect(res1.status).toBe(200);
+      expect(tenantFindSpy).toHaveBeenCalledTimes(1);
+      expect(pubFindSpy).toHaveBeenCalledTimes(1);
+
+      // Warm hit within TTL skips both Tenant.findOne and MenuPublication.findOne
+      const res2 = await request(app).get("/api/public/waleed-eltantawy/menu");
+      expect(res2.status).toBe(200);
+      expect(tenantFindSpy).toHaveBeenCalledTimes(1);
+      expect(pubFindSpy).toHaveBeenCalledTimes(1);
+      expect(productFindSpy).toHaveBeenCalledTimes(1);
+
+      // Dashboard write triggers invalidateMenuCache -> next request immediately re-queries
+      brandingDoc = { ...brandingDoc, primaryColor: "#000000" };
+      invalidateMenuCache(tenantId);
+
+      const res3 = await request(app).get("/api/public/waleed-eltantawy/menu");
+      expect(res3.status).toBe(200);
+      expect(res3.body.branding.primaryColor).toBe("#000000");
+      expect(tenantFindSpy).toHaveBeenCalledTimes(2);
+      expect(pubFindSpy).toHaveBeenCalledTimes(2);
+      expect(productFindSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      env.menuVersionCacheTtlMs = prevTtl;
+    }
+  });
+
+  it("coalesces concurrent cold-cache requests into a single DB rebuild", async () => {
+    const responses = await Promise.all([
+      request(app).get("/api/public/waleed-eltantawy/menu"),
+      request(app).get("/api/public/waleed-eltantawy/menu"),
+      request(app).get("/api/public/waleed-eltantawy/menu"),
+    ]);
+
+    for (const res of responses) {
+      expect(res.status).toBe(200);
+    }
+    expect(productFindSpy).toHaveBeenCalledTimes(1);
+    expect(categoryFindSpy).toHaveBeenCalledTimes(1);
+    expect(brandingFindOneSpy).toHaveBeenCalledTimes(1);
   });
 });
