@@ -37,7 +37,7 @@ export default async function handler(req, res) {
       `${apiBase}/public/${encodeURIComponent(parsed.tenantSlug)}/menu`,
       {
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(8500),
       },
     );
     if (response.ok) {
@@ -52,7 +52,12 @@ export default async function handler(req, res) {
 
   res.statusCode = 200;
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  res.setHeader(
+    "Cache-Control",
+    menuData
+      ? "public, s-maxage=300, stale-while-revalidate=600"
+      : "public, s-maxage=15, stale-while-revalidate=30",
+  );
   res.setHeader("Vary", "User-Agent");
   res.end(html);
 }
