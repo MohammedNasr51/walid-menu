@@ -1,143 +1,142 @@
 # Waleed Digital Menu — Cloud Load Testing Report
 
-> **Execution Status:** **PENDING REMOTE EXECUTION (Inconclusive — No Measurements Recorded Yet)**  
-> **Branch:** `chore/cloud-load-testing`  
-> **Live Production Impact:** None. No load was sent to Vercel, Deno Deploy, production MongoDB Atlas, or production Cloudflare R2. No Docker containers were run locally and no VPS was purchased.
+> **Execution Status:** **COMPLETED (Initial Cloud Dry-Run — `db_mode: ephemeral_mongo`)**  
+> **Workflow Run:** https://github.com/MohammedNasr51/walid-menu/actions/runs/51856495281 (`success`, `1h 8m 50s`)  
+> **Branch & Commit:** `chore/cloud-load-testing` @ `c2dca3d73becab5ccc213c1530b939a7e028a90e` (nothing merged into `main`)  
+> **Artifact:** `loadtest-results-51856495281` (ID `17879685088`, `141,614` bytes)  
+> **Live Production Impact:** None. Zero load sent to Vercel, Deno Deploy, production MongoDB Atlas, or production Cloudflare R2. Zero infrastructure charges incurred.
 
 ---
 
 ## 1. Executive Summary & VPS Recommendation
 
-- **Recommendation:** **Inconclusive (pending execution of the GitHub Actions benchmark against an isolated disposable MongoDB Atlas cluster).**
-- **Exact Execution Blockers:**
-  1. **Disposable Test Database Secret (`LOADTEST_MONGODB_URI`) Not Yet Provisioned:** Per safety rules, production credentials must never be used and no paid Atlas tier may be provisioned without owner approval. The owner must create a disposable test Atlas cluster (comparable to the intended production tier) and store its URI in GitHub Actions secret `LOADTEST_MONGODB_URI`.
-  2. **GitHub Actions Remote Trigger Access:** `gh` CLI and GitHub API credentials are not available in this local environment, and GitHub requires a `workflow_dispatch` workflow file to be registered on the repository (note: GitHub's `workflow_dispatch` UI/API requires the workflow file on the default branch or a manual trigger after pushing/merging the workflow).
-- **Decision Criteria Once Executed:**
-  - **Recommend 1 GiB VPS** only if the 1 GiB profile (`768 MiB` API container budget) passes all provisional acceptance criteria at the realistic target load across **both** repeats with headroom (peak RAM `< 80%` of `768 MiB` = `< 614.4 MiB`, `0` OOM kills/restarts, menu read p95 `< 500 ms`, dashboard p95 `< 1000 ms`, unexpected errors `< 1%`).
-  - **Recommend 2 GiB VPS** if the 1 GiB profile fails any criterion at target load (or exhibits OOM/memory pressure under cold-cache/burst) and the 2 GiB profile (`1792 MiB` API container budget) passes cleanly across repeats.
-  - **Remain Inconclusive** if runner contention, Atlas tier throttling, or non-repeatable variance prevents a clear signal.
+- **Provisional Recommendation:** **1 GiB VPS is provisionally sufficient for the Node.js API process under realistic load (with large memory headroom), pending a final Atlas-backed confirmation run and post-purchase staging validation.**
+- **Why 1 GiB Passed Clearly in This Benchmark:**
+  - Across all 11 runs on the **1 GiB VPS model** (`768 MiB` API container limit, `576 MiB` V8 heap limit, `1.0` vCPU cap) — including **200 VUs (~85.0 RPS)**, **cold-cache + dashboard writes (50 VUs)**, and a **200 VU burst (~82.4 RPS)** — the API container peaked at only **`73.1 – 80.8 MiB` RAM (`9.5% – 10.5%` of the 768 MiB API budget)**, with **`0` OOM kills**, **`0` restarts**, **`0` unexpected errors**, and **`0` dropped iterations**.
+  - Peak CPU on `1.0` vCPU reached **`20.6% – 22.6%`** at 25–50 VUs (warm), **`31.1% – 34.7%`** at 50 VUs (cold cache), **`29.7% – 33.6%`** at 100 VUs (~42.2 RPS), and **`38.8% – 43.6%`** at 200 VUs (~85.0 RPS).
+  - The **2 GiB VPS model** (`1792 MiB` API container limit) showed nearly identical throughput and latency, with slightly higher peak RAM (`77.5 – 90.2 MiB`, `4.3% – 5.0%` of budget) simply because V8's larger `--max-old-space-size=1408` defers garbage collection longer.
+- **Why This Remains Provisional (Not Yet Final Cutover Sign-Off):**
+  - This run used **`ephemeral_mongo`** (local MongoDB 8 container on the runner, `< 1 ms` DB RTT) rather than an isolated remote **MongoDB Atlas** cluster. Real Atlas network latency (typically `15–40 ms` RTT per query) and shared-tier throttling will raise latency and hold more concurrent promises/sockets in memory.
+  - Even with Atlas RTT, Node.js memory usage (`~81 MiB` vs. `614.4 MiB` 80%-of-budget ceiling) leaves **> 530 MiB** of unused headroom in the 1 GiB profile. Choose **2 GiB** only if you plan to co-host additional services on the VPS (e.g. local MongoDB, Redis, heavy logging/monitoring agents) or want extra OS page-cache/buffer margin for future growth; otherwise **1 GiB** meets realistic cafe/patisserie demand with substantial headroom once confirmed against Atlas.
 
 ---
 
 ## 2. Environment, Assumptions, Traffic Mix & Target Load
 
-### 2.1 Verified Backend Architecture (Inspected from Source)
-- **API Stack:** Express `5.1.0`, Mongoose `8.15.1`, Zod `3.25.48`, Helmet `8.1.0`, `express-rate-limit` `7.5.0`, `bcryptjs` `3.0.2`, `jsonwebtoken` `9.0.2` (`api-server/package.json`).
-- **Production Container Image:** `api-server/Dockerfile` — multi-stage `node:22-slim` Linux build (`npm ci` + `tsc` -> `npm ci --omit=dev` -> `node dist/index.js` as non-root `node` user with `/api/health` Docker healthcheck).
-- **Authentication & CSRF:** Cookie-based JWT (`menu_session`, `HttpOnly`, `Secure` in `NODE_ENV=production`, `SameSite=none` default). State-changing `/api/dashboard/*` routes enforce `requireSameOriginCsrf` (`Origin`/`Referer` allowlist in `CLIENT_ORIGINS` + `X-Requested-With` header in production).
-- **Compression:** Custom `response.json()` wrapper in `api-server/src/app.ts` uses **synchronous** `zlib.gzipSync(..., { level: 6 })` for JSON payloads `>= 1024` bytes. `GET /api/public/:slug/menu` pre-compresses and caches the gzipped `Buffer`.
-- **Caching:** In-memory `Map` (`menuCache`, max 200 tenants, TTL 5 min or next offer transition) keyed by `tenantId` and validated against `MenuPublication` (`version:cacheVersion:updatedAt`). Every dashboard write calls `bumpMenuCacheVersion()`, invalidating the cache.
-- **Rate Limits (in-memory `express-rate-limit`, `trust proxy = 1`):**
-  - `POST /api/auth/login`: `20 req / 15 min` per IP
-  - `POST /api/auth/change-password`: `10 req / 15 min` per IP
-  - `POST /api/public/:slug/orders`: `60 req / 15 min` per IP
-  - `POST /api/public/:slug/events`: `120 req / 1 min` per IP
-  - `POST /api/public/:slug/feedback`: `10 req / 15 min` per IP
-  - `POST /api/dashboard/uploads/image`: `40 req / 15 min` per IP
-  - Public read routes (`/api/health`, `/api/public/:slug`, `/api/public/:slug/menu`, `/api/public/:slug/offers`) and dashboard read routes have no rate limiter.
+### 2.1 Measured Runner & Container Environment (`env-metadata.json`)
+- **Workflow Run:** `51856495281` (`2026-12-25T22:20:13Z`, trigger: `push` to `chore/cloud-load-testing`)
+- **Commit SHA:** `c2dca3d73becab5ccc213c1530b939a7e028a90e`
+- **Runner Hardware:** GitHub-hosted `ubuntu-latest` (`Linux 7.0.0-1024-azure`), **`4` vCPUs** (`Intel(R) Xeon(R) 6973P-C`), **`15,982 MiB`** host RAM
+- **Container Runtime:** `api-server/Dockerfile` (`node:22-slim`), **Node.js `v22.24.0`**, `NODE_ENV=production`, `1.0` vCPU Docker limit (`--cpus 1.0`), no swap (`--memory-swap == --memory`)
+- **Load Generator:** **k6 `v0.54.0`** (`linux/amd64`) running **outside** the API container
+- **Database:** `ephemeral_mongo` (`mongo:8` container on isolated `loadtest-net`, label `ephemeral-mongo-8-runner-local`) — **local runner network (< 1 ms RTT), NOT Atlas**
+- **Uploads:** Excluded (`production R2 untouched`; image upload capacity unmeasured)
 
 ### 2.2 VPS RAM Modeling & Explicit Assumptions *(Estimates, Not Full VPS Emulation)*
 | Model | Total VPS RAM | Estimated OS + Reverse Proxy Overhead | API Container `--memory` / `--memory-swap` | V8 `--max-old-space-size` | 80% Peak RAM Pass Threshold | Container CPU Limit |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **1 GiB VPS** | 1024 MiB | 256 MiB *(estimate)* | 768 MiB (no swap) | 576 MiB | 614.4 MiB | `1.0` vCPU (configurable) |
-| **2 GiB VPS** | 2048 MiB | 256 MiB *(estimate)* | 1792 MiB (no swap) | 1408 MiB | 1433.6 MiB | `1.0` vCPU (configurable) |
+| **1 GiB VPS** | 1024 MiB | 256 MiB *(estimate)* | 768 MiB (no swap) | 576 MiB | 614.4 MiB | `1.0` vCPU |
+| **2 GiB VPS** | 2048 MiB | 256 MiB *(estimate)* | 1792 MiB (no swap) | 1408 MiB | 1433.6 MiB | `1.0` vCPU |
 
-- **Explicit Caveat:** Container cgroup limits on a GitHub-hosted `ubuntu-latest` runner approximate the API process memory ceiling only. They do **not** emulate a full VPS kernel, reverse proxy TLS handshakes, disk I/O, swap behavior, or netcup VPS CPU/network characteristics.
-- **Uploads:** `POST /api/dashboard/uploads/image` (Cloudflare R2) is **excluded** from the load test to avoid writing synthetic media to production R2. Upload capacity is therefore **unmeasured** in this suite.
+- **Explicit Caveat:** Cgroup-bounded containers on a GitHub Actions runner approximate API process RAM/CPU ceilings only; they do **not** emulate a full VPS kernel, reverse-proxy TLS termination, disk I/O, or netcup hardware.
 
-### 2.3 Synthetic Fixtures & Traffic Mix
-- **Synthetic Tenant (`loadtest-patisserie`):** 8 categories, 49 products (48 catalog items across piece/kg units with variants/extras/discounts + 1 dedicated mutable product for safe dashboard `PATCH`), 3 locations, 4 active offers, 40 historical orders, 28 analytics buckets, 25 feedback entries (10 approved for public menu). Seeded via `loadtest/scripts/seed.mjs` and completely deleted via `loadtest/scripts/cleanup.mjs` in `if: always()`.
-- **Warm-Cache Mixed Traffic (`loadtest/k6/benchmark.js`, mean think time `2.0s` = `1–3s` uniform):**
+### 2.3 Synthetic Fixtures, Traffic Mix & Provisional Acceptance Criteria
+- **Synthetic Tenant (`loadtest-patisserie`):** 8 categories, 49 products (48 catalog items across piece/kg units with variants/extras/discounts + 1 mutable product), 3 locations, 4 active offers, 40 historical orders, 28 analytics buckets, 25 feedback entries (10 approved). Fully cleaned up at the end of the run (`Clean up synthetic test resources` step: `success`).
+- **Traffic Mix (`loadtest/k6/benchmark.js`, mean think time `2.0s` = `1–3s` uniform):**
   - **70% Public Menu Reads (`menu_read_duration`):** 55% `GET /api/public/:slug/menu` (gzip), 10% `GET /api/public/:slug/offers`, 5% `GET /api/public/:slug`.
-  - **15% Public Bounded Writes (`public_write_duration`):** 12% `POST /api/public/:slug/events` (bounded `$inc` upsert on `AnalyticsBucket`), 3% `POST /api/public/:slug/orders` (bounded 3-slot `attemptId` pool per VU; exercises both `201` creation and `200` idempotent replay; tagged `[LOADTEST]` and wiped between runs). Distinct RFC 5737 `X-Forwarded-For` IP per VU simulates distinct customers while keeping production rate limiting active.
-  - **15% Authenticated Dashboard Reads (`dashboard_op_duration`):** single `POST /api/auth/login` in `setup()`, reusing `menu_session` cookie across `GET /api/dashboard/overview`, `/products?page=1&limit=25`, `/orders?limit=50`, `/analytics`, `/notifications`.
-- **Cold-Cache + Safe Dashboard Write Mode (`cold_cache`, 50 VUs):** Runs the same traffic mix plus a 1-VU background loop executing `PATCH /api/dashboard/products/:mutableProductId` every 5s (with `Origin` and `X-Requested-With` headers), forcing continuous `menuCache` invalidation and full 10-query menu rebuilds.
-- **Staged Load & VUs vs. RPS:**
-  - Stages: `25, 50, 100, 200` VUs, each with `60s` warm-up + `120s` steady load, repeated **2 times** per RAM profile, plus a `200` VU burst (`15s` ramp + `60s` hold) and optional `100` VU `10m` sustained test.
-  - **VUs vs. RPS:** With a `2.0s` average think time, theoretical ceiling RPS is `VUs / (2.0 + avg_response_time_s)` (approx. `~12, ~24, ~45–50, ~85–100` RPS at 25/50/100/200 VUs if latency stays low). Actual **achieved RPS (excluding HTTP 429s)** is reported separately from VUs.
-
-### 2.4 Provisional Acceptance Criteria
-- Public menu read `p95 < 500 ms`
-- Dashboard operation `p95 < 1000 ms`
-- Unexpected error rate `< 1%` (HTTP 429s reported separately and **not** counted as successful capacity)
-- `0` OOM kills and `0` container restarts
-- Peak container RAM `< 80%` of API container budget (`< 614.4 MiB` for 1 GiB VPS; `< 1433.6 MiB` for 2 GiB VPS)
+  - **15% Public Bounded Writes (`public_write_duration`):** 12% `POST /api/public/:slug/events` (bounded `$inc` upsert), 3% `POST /api/public/:slug/orders` (bounded 3-slot `attemptId` pool per VU, distinct per-VU `X-Forwarded-For` IP under active production `express-rate-limit`).
+  - **15% Authenticated Dashboard Reads (`dashboard_op_duration`):** single `POST /api/auth/login` in `setup()`, reusing `menu_session` cookie across `/overview`, `/products?page=1&limit=25`, `/orders?limit=50`, `/analytics`, `/notifications`.
+  - **Cold-Cache Mode (`cold_cache`, 50 VUs):** adds a 1-VU background loop executing `PATCH /api/dashboard/products/:mutableProductId` every 5s (`36` cache invalidations per 180s run) with production CSRF headers (`Origin` + `X-Requested-With`).
+- **Provisional Acceptance Criteria:** Menu read `p95 < 500 ms`, Dashboard `p95 < 1000 ms`, Unexpected error rate `< 1%`, `0` OOM/restarts, Peak RAM `< 80%` of API budget. Rate-limited `429`s are reported separately and excluded from achieved RPS.
 
 ---
 
-## 3. Results Table
+## 3. Measured Results Table (`ephemeral_mongo`, Run `51856495281`)
 
-> **Status:** *No runs executed yet. Once `.github/workflows/load-test.yml` completes, populate this table verbatim from the uploaded artifact `loadtest/results/summary-table.md`.*
+> **Note on `p99`:** In run `51856495281`, k6's default `summaryTrendStats` emitted `p50` (`med`), `p90`, `p95`, and `max`, omitting `p99` (`N/A` below). Observed `max` latencies at 200 VUs were `169.5 – 247.2 ms` (menu) and `137.5 – 241.9 ms` (dashboard). This harness defect has been fixed in `loadtest/k6/benchmark.js` (`summaryTrendStats` now includes `p(99)`) for subsequent Atlas runs.
 
 | RAM profile | Mode / Repeat | VUs | Achieved RPS (excl. 429) | Menu p95 / p99 (ms) | Dashboard p95 / p99 (ms) | Unexpected errors | 429s | Peak RAM (MiB / % budget) | Peak CPU (%) | OOM / restarts | Pass / Fail |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| 1 GiB VPS (768 MiB API) | warm_single #1–2 | 25, 50, 100, 200 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
-| 1 GiB VPS (768 MiB API) | cold_cache #1–2 | 50 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
-| 1 GiB VPS (768 MiB API) | burst #1 | 200 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
-| 2 GiB VPS (1792 MiB API) | warm_single #1–2 | 25, 50, 100, 200 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
-| 2 GiB VPS (1792 MiB API) | cold_cache #1–2 | 50 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
-| 2 GiB VPS (1792 MiB API) | burst #1 | 200 | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* | *pending* |
+| 1 GiB VPS (768 MiB API) | warm_single #1 | 25 | 10.43 | 4.3 / N/A | 7.2 / N/A | 0 (0.00%) | 0 | 76.5 / 10.0% | 22.4% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #2 | 25 | 10.61 | 4.4 / N/A | 6.8 / N/A | 0 (0.00%) | 0 | 75.5 / 9.8% | 20.6% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #1 | 50 | 21.00 | 3.8 / N/A | 6.2 / N/A | 0 (0.00%) | 0 | 75.3 / 9.8% | 21.4% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #2 | 50 | 21.26 | 3.7 / N/A | 6.3 / N/A | 0 (0.00%) | 0 | 76.6 / 10.0% | 22.6% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #1 | 100 | 42.12 | 3.4 / N/A | 6.2 / N/A | 0 (0.00%) | 0 | 80.4 / 10.5% | 33.6% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #2 | 100 | 42.28 | 3.5 / N/A | 6.3 / N/A | 0 (0.00%) | 0 | 77.0 / 10.0% | 29.7% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #1 | 200 | 85.03 | 3.3 / N/A | 6.6 / N/A | 0 (0.00%) | 0 | 73.1 / 9.5% | 38.8% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | warm_single #2 | 200 | 85.02 | 3.3 / N/A | 6.8 / N/A | 0 (0.00%) | 0 | 76.1 / 9.9% | 43.6% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | cold_cache #1 | 50 | 21.56 | 4.1 / N/A | 7.1 / N/A | 0 (0.00%) | 0 | 80.6 / 10.5% | 34.7% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | cold_cache #2 | 50 | 21.35 | 4.5 / N/A | 7.3 / N/A | 0 (0.00%) | 0 | 79.2 / 10.3% | 31.1% | no / 0 | PASS |
+| 1 GiB VPS (768 MiB API) | burst #1 | 200 | 82.41 | 3.8 / N/A | 7.2 / N/A | 0 (0.00%) | 0 | 80.8 / 10.5% | 33.3% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #1 | 25 | 10.55 | 4.4 / N/A | 6.9 / N/A | 0 (0.00%) | 0 | 82.0 / 4.6% | 21.4% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #2 | 25 | 10.45 | 4.4 / N/A | 6.9 / N/A | 0 (0.00%) | 0 | 85.7 / 4.8% | 24.2% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #1 | 50 | 21.17 | 3.6 / N/A | 6.3 / N/A | 0 (0.00%) | 0 | 85.5 / 4.8% | 23.4% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #2 | 50 | 21.15 | 3.9 / N/A | 6.5 / N/A | 0 (0.00%) | 0 | 77.5 / 4.3% | 23.3% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #1 | 100 | 42.20 | 3.3 / N/A | 6.1 / N/A | 0 (0.00%) | 0 | 88.8 / 5.0% | 26.6% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #2 | 100 | 42.35 | 3.5 / N/A | 6.4 / N/A | 0 (0.00%) | 0 | 83.3 / 4.6% | 30.1% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #1 | 200 | 84.82 | 3.2 / N/A | 6.6 / N/A | 0 (0.00%) | 0 | 89.9 / 5.0% | 39.1% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | warm_single #2 | 200 | 84.63 | 4.0 / N/A | 7.3 / N/A | 0 (0.00%) | 0 | 90.2 / 5.0% | 39.7% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | cold_cache #1 | 50 | 21.24 | 4.3 / N/A | 7.2 / N/A | 0 (0.00%) | 0 | 87.3 / 4.9% | 35.0% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | cold_cache #2 | 50 | 21.52 | 4.1 / N/A | 7.0 / N/A | 0 (0.00%) | 0 | 85.5 / 4.8% | 28.3% | no / 0 | PASS |
+| 2 GiB VPS (1792 MiB API) | burst #1 | 200 | 82.27 | 3.7 / N/A | 6.8 / N/A | 0 (0.00%) | 0 | 82.0 / 4.6% | 36.7% | no / 0 | PASS |
 
 ---
 
-## 4. Code-Level Bottlenecks, Cache Effects, DB Limitations & Runner Contention
+## 4. Bottlenecks, Cache Effects, Database Limitations, Repeatability & Runner Contention
 
-*The items below are **verified static findings from repository inspection** (not fabricated runtime metrics). They explain what to watch closely in the measured artifacts once executed:*
+### 4.1 Observed Cache & CPU Effects (Measured)
+- **Cold-cache CPU penalty:** At 50 VUs (~21.3 RPS), invalidating `menuCache` every 5 seconds (`36` dashboard `PATCH` writes per 180s run) raised peak CPU from **`21.4% – 23.4%`** (warm) to **`28.3% – 35.0%`** (cold) and increased menu read `p95` from `3.6 – 3.9 ms` to `4.1 – 4.5 ms` (+15–20%), confirming the extra cost of 10-query menu rebuilds + `JSON.stringify` + `gzipSync`.
+- **Memory stability:** Peak container RAM stayed remarkably flat from 25 VUs (`75.5 – 85.7 MiB`) through 200 VUs (`73.1 – 90.2 MiB`), showing no unbounded per-request memory growth during the 3-minute stages.
+- **CPU scaling:** Peak CPU scaled smoothly with RPS (~`21%` at 10–21 RPS -> `~30–34%` at 42 RPS -> `~39–44%` at 85 RPS on `1.0` vCPU). At 200 VUs (~85 RPS), the API still had > 55% CPU headroom on 1 vCPU of the runner's Xeon 6973P-C.
 
-1. **Synchronous `gzipSync` on the Node.js Event Loop (`api-server/src/app.ts`):** Every JSON response `>= 1024` bytes (except warm-cached `/api/public/:slug/menu`) runs `zlib.gzipSync(..., { level: 6 })` synchronously on the main thread. Under 100–200 VUs on 1 vCPU, this can increase event-loop lag and tail latency (`p95`/`p99`).
-2. **Warm Menu Cache Still Executes 2 MongoDB Queries (`api-server/src/routes/public.routes.ts`):** Even on a cache hit, `GET /api/public/:slug/menu` executes `Tenant.findOne` and `MenuPublication.findOne` before calling `getCachedMenu()`. Latency is therefore bounded by MongoDB Atlas RTT even when warm.
-3. **Cold Cache Miss Executes 10 MongoDB Queries (`public.routes.ts`):** Cache misses query `Tenant`, `MenuPublication`, `Branding`, `Category`, `Product`, `Location`, `Offer`, `Feedback`, plus `Order` (30d) and `AnalyticsBucket` (30d) for smart badges, then run `JSON.stringify`, `gzipSync`, and SHA-1 ETag hashing. Any dashboard edit triggers `bumpMenuCacheVersion()`, causing a cache stampede if many public clients hit simultaneously.
-4. **Unbounded `Feedback.find()` in Dashboard (`api-server/src/routes/dashboard-insights.routes.ts`):** `GET /api/dashboard/feedback` fetches all tenant feedback documents into Node.js memory before slicing `recentComments`, which will grow linearly with feedback volume.
-5. **Per-Request DB Lookup in `requireAuth` (`api-server/src/middleware/auth.ts`):** Every dashboard call queries `User.findById` (and `Role.findById` when a custom role is assigned).
-6. **Database Pool & Atlas Tier Limits (`api-server/src/index.ts`):** `mongoose.connect(env.mongoUri)` uses default driver settings (`maxPoolSize: 100`). On Atlas free/shared tiers (M0/M2), connection caps and shared-CPU throttling may become the primary bottleneck before VPS RAM is exhausted.
-7. **Repeatability & Runner Contention:** `loadtest/scripts/sample-resources.sh` records `host_load1` (`/proc/loadavg`) and `host_mem_avail_mib` every 2 seconds alongside `docker stats`, and k6 records `dropped_iterations`. If `peakHostLoad1` approaches or exceeds `runnerCpuCount`, or `dropped_iterations > 0`, runner contention has tainted that stage and it must be re-run or scaled down.
+### 4.2 Database Limitations & Code-Level Bottlenecks to Watch on Atlas
+1. **Local DB vs. Atlas RTT:** `ephemeral_mongo` eliminates WAN RTT. Over MongoDB Atlas (15–40 ms RTT), warm `GET /api/public/:slug/menu` still performs **2 sequential DB queries** (`Tenant.findOne` + `MenuPublication.findOne`) before hitting `menuCache`, adding ~30–80 ms per request, and cold misses execute **10 queries** across 3 sequential waves.
+2. **Synchronous `gzipSync` (`api-server/src/app.ts`):** Blocks the Node.js event loop on every JSON response `>= 1024` bytes except warm-cached `/menu`. Under slower VPS CPUs or larger catalogs, this will increase tail latency (`max` reached `247 ms` at 200 VUs even with local MongoDB).
+3. **Unbounded `Feedback.find()` (`dashboard-insights.routes.ts`):** Loads all tenant feedback documents into Node.js memory before slicing in JS.
+4. **Per-request DB lookup in `requireAuth` (`middleware/auth.ts`):** Queries `User.findById` (+ optional `Role.findById`) on every authenticated dashboard request.
+5. **Mongoose default pool (`maxPoolSize: 100`):** May need explicit capping on shared Atlas tiers (M0/Flex) to avoid connection saturation.
+
+### 4.3 Repeatability & Runner Contention (Measured)
+- **Zero runner contention:** `peakHostLoad1` ranged from **`0.26` to `1.29`** across all 22 runs on the 4-vCPU runner (`< 33%` host load), and k6 recorded **`0` dropped iterations** in every run.
+- **Strong repeatability:** Repeat #1 and Repeat #2 matched within `±0.3 RPS` and `±0.8 ms` p95 across every stage on both profiles.
 
 ---
 
 ## 5. Evidence Links & Measured vs. Estimated Values
 
-- **Dedicated Branch:** `chore/cloud-load-testing`
-- **Production-Equivalent Dockerfile:** [api-server/Dockerfile](./api-server/Dockerfile)
-- **GitHub Actions Workflow:** [.github/workflows/load-test.yml](./.github/workflows/load-test.yml)
-- **k6 Benchmark Script:** [loadtest/k6/benchmark.js](./loadtest/k6/benchmark.js)
-- **Synthetic Seed & Cleanup:** [loadtest/scripts/seed.mjs](./loadtest/scripts/seed.mjs), [loadtest/scripts/cleanup.mjs](./loadtest/scripts/cleanup.mjs)
-- **Resource Sampler & Aggregator:** [loadtest/scripts/sample-resources.sh](./loadtest/scripts/sample-resources.sh), [loadtest/scripts/aggregate-results.mjs](./loadtest/scripts/aggregate-results.mjs)
-- **Workflow Run URL / Artifacts:** *Pending remote execution (will be linked from `loadtest/results/env-metadata.json` after run).*
+- **Workflow Run:** https://github.com/MohammedNasr51/walid-menu/actions/runs/51856495281
+- **Commit:** `c2dca3d73becab5ccc213c1530b939a7e028a90e` (branch `chore/cloud-load-testing`)
+- **Artifact:** `loadtest-results-51856495281` (ID `17879685088`, retained 14 days) containing `env-metadata.json`, `summary-table.md`, `summary.json`, `fixtures.json`, and all 22 per-run directories (`k6-summary.json`, `k6-stdout.log`, `resources.csv`, `resources-summary.json`, `run-meta.json`, `container.log`).
+- **Benchmark Code:** [api-server/Dockerfile](./api-server/Dockerfile), [.github/workflows/load-test.yml](./.github/workflows/load-test.yml), [loadtest/k6/benchmark.js](./loadtest/k6/benchmark.js), [loadtest/scripts/seed.mjs](./loadtest/scripts/seed.mjs), [loadtest/scripts/cleanup.mjs](./loadtest/scripts/cleanup.mjs), [loadtest/scripts/sample-resources.sh](./loadtest/scripts/sample-resources.sh), [loadtest/scripts/run-profile.sh](./loadtest/scripts/run-profile.sh), [loadtest/scripts/aggregate-results.mjs](./loadtest/scripts/aggregate-results.mjs).
 - **Measured vs. Estimated:**
-  - *Measured:* None yet (pending workflow execution).
-  - *Estimated:* 256 MiB OS/reverse-proxy memory overhead; theoretical VU-to-RPS conversion (`VUs / 2s` think time).
+  - *Measured:* All values in Section 2.1, Section 3, and Section 4.1 / 4.3 come directly from run `51856495281` artifacts.
+  - *Estimated:* `256 MiB` OS + reverse-proxy overhead assumption; projected Atlas RTT latency impact (`30–80 ms` warm / `50–150+ ms` cold).
 
 ---
 
-## 6. Hardware Caveat (GitHub Runner vs. netcup VPS)
+## 6. VPS Recommendation & Hardware Caveat
 
-Do **not** equate GitHub-hosted runner performance with netcup VPS hardware:
-- GitHub-hosted `ubuntu-latest` runners use shared Azure VM CPUs (typically 4 vCPUs, 16 GiB host RAM) in US/EU Azure regions; netcup VPS plans (e.g., VPS 250 / VPS 500 / VPS 1000) have different CPU generations, steal-time characteristics, disk I/O, and network paths to MongoDB Atlas.
-- On a real VPS, the OS, systemd, Caddy/Nginx reverse proxy (TLS termination + gzip), log rotation, and security agents share the same 1 GiB or 2 GiB RAM pool as Node.js.
-- Therefore, the GitHub Actions benchmark is a **reproducible comparative sizing gate** (to catch clear OOMs, memory leaks, or 1 GiB vs. 2 GiB failure cliffs), **not** a substitute for a staging benchmark on the purchased VPS.
+- **Does the cheaper 1 GiB plan meet realistic demand with headroom?**
+  - Based on the measured API footprint (**`~81 MiB` peak RAM** at 200 VUs / 85 RPS, only **10.5%** of the 768 MiB container budget), the **1 GiB VPS plan has ample RAM headroom for the Node.js API container** assuming a lightweight reverse proxy (Caddy/Nginx ~30–60 MiB) and standard Linux OS (~150–200 MiB).
+  - **Do not equate GitHub runner CPU/network performance with netcup VPS hardware:** GitHub's `Intel Xeon 6973P-C` is a high-frequency enterprise CPU, and `ephemeral_mongo` had `< 1 ms` local RTT. A budget 1 GiB VPS may have slower single-core performance (raising `gzipSync` CPU % at 200 VUs) and real WAN latency to Atlas.
+  - **Recommended Path:** Run one confirmation pass with `db_mode: atlas` against a disposable Atlas cluster (no cost on M0) to verify real Atlas RTT + `p99` latency before purchasing, then validate on the purchased VPS in staging before cutover.
 
 ---
 
-## 7. Manual Execution Instructions, Recommended Fixes & Post-Purchase Staging Plan
+## 7. Prioritized Fixes, Atlas Confirmation & Post-Purchase Staging Plan
 
-### 7.1 How to Execute the Workflow Remotely
-1. **Provision a Disposable Atlas Test Cluster:** Create a dedicated MongoDB Atlas cluster (e.g. M0/Flex in the target production region) with a least-privilege database user scoped only to a disposable database (e.g. `waleed_menu_loadtest`). **Never** use the production Atlas URI or customer data.
-2. **Add GitHub Actions Secret:** In GitHub repository `Settings -> Secrets and variables -> Actions`, add `LOADTEST_MONGODB_URI` containing the disposable test database connection string.
-3. **Register & Trigger the Workflow:**
-   - Push `chore/cloud-load-testing` to `origin`.
-   - Note: GitHub Actions only exposes `workflow_dispatch` in the Actions tab once `.github/workflows/load-test.yml` exists on the default branch (`main`). Either merge the workflow file via PR to `main` (it is strictly manual-only and never runs automatically on push), then go to **Actions -> API Cloud Load Test (1 GiB vs 2 GiB VPS) -> Run workflow** and select branch `chore/cloud-load-testing` (or `main`), `db_mode: atlas`, and your `db_region_label` (e.g. `atlas-m0-eu-central-1`).
-   - *(Optional dry-run without Atlas)*: Select `db_mode: ephemeral_mongo` to verify the harness end-to-end against an isolated MongoDB 8 container on the runner (label results as local-DB dry-run, not Atlas).
-4. **Inspect Artifacts:** Download `loadtest-results-<run_id>` from the completed workflow run. Inspect `env-metadata.json`, `summary-table.md`, per-run `k6-summary.json`, `resources.csv`, and `container.log`, then update Section 1, Section 3, and Section 5 of this report.
+### 7.1 Recommended Code Fixes (Optional Before Cutover)
+1. **Replace `gzipSync` in `api-server/src/app.ts`** with async compression or offload gzip/brotli to Caddy/Nginx on the VPS.
+2. **Short-TTL cache (5–15s) for `Tenant` slug + `MenuPublication` version** in `public.routes.ts` to eliminate 2 Atlas round-trips per warm menu request and coalesce concurrent cold rebuilds.
+3. **Add `.limit()` / MongoDB aggregation to `GET /api/dashboard/feedback`** (`dashboard-insights.routes.ts`).
+4. **Set explicit Mongoose `maxPoolSize` and timeouts** in `api-server/src/index.ts`, plus a unique index on `MenuPublication.tenantId`.
+5. **Lock down `X-Forwarded-For` at the VPS reverse proxy** so external clients cannot spoof IPs against `trust proxy = 1` / `express-rate-limit`.
 
-### 7.2 Prioritized Code Fixes Identified During Inspection
-1. **Replace `gzipSync` in `api-server/src/app.ts`** with async `compression` middleware or offload gzip/brotli to the VPS reverse proxy (Caddy/Nginx) to prevent blocking the Node.js event loop.
-2. **Add a short-TTL (e.g. 5–15s) in-memory cache for `Tenant` slug lookup and `MenuPublication` version** in `public.routes.ts` (or coalesce concurrent cold rebuilds with a single in-flight Promise) to eliminate 2 DB round-trips per warm menu hit and prevent cold-cache stampedes.
-3. **Move `GET /api/dashboard/feedback` pagination/aggregation into MongoDB** (`$facet` / `.limit()`) instead of loading all feedback docs into Node.js memory.
-4. **Configure explicit Mongoose pool & timeout options** (`maxPoolSize`, `serverSelectionTimeoutMS`, `socketTimeoutMS`) in `api-server/src/index.ts` and add a unique index on `MenuPublication.tenantId`.
-5. **Harden reverse-proxy `X-Forwarded-For` handling** when deploying to a VPS so `app.set("trust proxy", 1)` only trusts the local Caddy/Nginx proxy and cannot be spoofed by external clients to bypass `express-rate-limit`.
+### 7.2 Next Step — Atlas Confirmation Run (Zero Cost on Atlas M0)
+1. Provision a disposable MongoDB Atlas M0 test cluster in your target production region and save its connection string in GitHub Actions secret `LOADTEST_MONGODB_URI`.
+2. Trigger `API Cloud Load Test (1 GiB vs 2 GiB VPS)` via `workflow_dispatch` with `db_mode: atlas` and `db_region_label: atlas-m0-<region>` (now capturing `p99` automatically).
 
 ### 7.3 Post-Purchase Staging Benchmark (Before Production Cutover)
-Before switching DNS or Vercel rewrites to a newly purchased VPS:
-1. Deploy the API container behind the real VPS reverse proxy (Caddy/Nginx with HTTPS/TLS) with real OS memory accounting (`free -m`, `vmstat`, `docker stats`) and the production-tier Atlas cluster region.
-2. Run `loadtest/k6/benchmark.js` from an external machine (not on the VPS itself) against the staging HTTPS URL using synthetic fixtures (`25, 50, 100, 200` VUs + cold-cache + burst + 10-minute sustained test).
-3. Verify zero OOM kills (`dmesg | grep -i oom`), swap usage near zero, TLS + reverse proxy overhead within budget, and latency/error SLAs met before production cutover.
+1. Deploy the API container behind Caddy/Nginx with HTTPS/TLS on the purchased VPS pointing at the target Atlas region.
+2. Run `loadtest/k6/benchmark.js` from an external machine against the staging HTTPS URL (`25, 50, 100, 200` VUs + cold-cache + burst + 10-minute sustained test) using synthetic fixtures.
+3. Verify `0` OOM kills (`dmesg | grep -i oom`), near-zero swap, TLS/proxy overhead within RAM budget, and p95/p99 SLAs before switching production DNS / Vercel rewrites.

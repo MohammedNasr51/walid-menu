@@ -95,6 +95,16 @@ function main() {
     rows.push(evaluateRun(meta || { runId: dir }, k6, res));
   }
 
+  const modeOrder = { warm_single: 1, cold_cache: 2, burst: 3, sustained: 4 };
+  rows.sort((a, b) => {
+    if (a.profile !== b.profile) return a.profile.localeCompare(b.profile);
+    const ma = modeOrder[a.mode] ?? 99;
+    const mb = modeOrder[b.mode] ?? 99;
+    if (ma !== mb) return ma - mb;
+    if (a.vus !== b.vus) return a.vus - b.vus;
+    return a.repeat - b.repeat;
+  });
+
   const lines = [
     "| RAM profile | Mode / Repeat | VUs | Achieved RPS (excl. 429) | Menu p95 / p99 (ms) | Dashboard p95 / p99 (ms) | Unexpected errors | 429s | Peak RAM (MiB / % budget) | Peak CPU (%) | OOM / restarts | Pass / Fail |",
     "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",

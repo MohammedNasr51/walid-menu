@@ -56,13 +56,6 @@ on:
         required: false
         default: false
         type: boolean
-  push:
-    branches:
-      - "chore/cloud-load-testing"
-    paths:
-      - ".github/workflows/load-test.yml"
-      - "loadtest/**"
-      - "api-server/Dockerfile"
 
 permissions:
   contents: read

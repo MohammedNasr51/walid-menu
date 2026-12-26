@@ -82,6 +82,7 @@ function buildScenarios() {
 export const options = {
   scenarios: buildScenarios(),
   discardResponseBodies: true,
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
   thresholds: {
     // Soft reporting thresholds (abortOnFail: false so artifacts are always collected)
     menu_read_duration: [{ threshold: "p(95)<500", abortOnFail: false }],
