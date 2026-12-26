@@ -633,6 +633,11 @@
 - **Stay on Same Product After Adding to Cart (`menu-web/src/components/ProductModal.tsx`):**
   - Removed the automatic `requestClose()` call from the **«أضف إلى السلة» / «Add to cart»** click handler so adding a product adds it to the cart and shows the confirmation toast without closing the product modal or navigating away, letting customers immediately add additional sizes/options of the same product.
 
+### 1.47 Fix Landing Section Link Hover Text Contrast in Light & Dark Modes (2026-12-26)
+
+- **Scoped Eyebrow Selector (`menu-web/src/styles.css`):**
+  - Scoped `.landing-section-head span` and `[data-theme="dark"] .landing-section-head span` to `.landing-section-head > div > span` so they no longer override the `<span>` text color inside `.landing-section-link` buttons (**«المنيو الكامل» / «Full menu»** and **«عرض كل الأصناف» / «See all items»**), restoring crisp white text on teal hover in light mode and dark `#102423` text on gold hover in dark mode.
+
 ---
 
 ## 2. Key File Map
