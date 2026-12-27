@@ -149,6 +149,18 @@ describe("Cloudflare R2 HD image upload endpoint", () => {
     expect(extractTenantR2ObjectKey("/products/local.jpg", tenantId.toString())).toBeNull();
   });
 
+  it("also extracts valid tenant-scoped keys from CF_R2_LEGACY_PUBLIC_URLS during domain migration", () => {
+    process.env.CF_R2_PUBLIC_URL = "https://media.waleed-eltantawy.com";
+    process.env.CF_R2_LEGACY_PUBLIC_URLS = "https://pub-demo.r2.dev";
+    const legacyUrl = `https://pub-demo.r2.dev/tenants/${tenantId.toString()}/products/old-item.webp`;
+    expect(extractTenantR2ObjectKey(legacyUrl, tenantId.toString())).toBe(
+      `tenants/${tenantId.toString()}/products/old-item.webp`,
+    );
+    expect(
+      extractTenantR2ObjectKey(`https://evil.example/tenants/${tenantId.toString()}/products/old-item.webp`, tenantId.toString()),
+    ).toBeNull();
+  });
+
   it("deletes a product's R2 image when the product is deleted and no other item references it", async () => {
     process.env.CF_ACCOUNT_ID = "acc123";
     process.env.CF_R2_BUCKET = "waleed-media";

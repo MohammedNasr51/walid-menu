@@ -118,7 +118,7 @@ export function parseOgRequest(rawPathname = "/", searchParams = new URLSearchPa
 }
 
 export function toAbsoluteUrl(url, origin) {
-  const safeOrigin = String(origin || "https://walid-menu.vercel.app").replace(/\/+$/, "");
+  const safeOrigin = String(origin || "https://waleed-eltantawy.com").replace(/\/+$/, "");
   if (!url || typeof url !== "string") return `${safeOrigin}/products/seasonal-offers.jpg`;
   const trimmed = url.trim();
   if (!trimmed) return `${safeOrigin}/products/seasonal-offers.jpg`;
@@ -140,7 +140,7 @@ function pickLocalized(obj) {
 }
 
 export function resolveOgMeta({ parsed, origin, data }) {
-  const safeOrigin = String(origin || "https://walid-menu.vercel.app").replace(/\/+$/, "");
+  const safeOrigin = String(origin || "https://waleed-eltantawy.com").replace(/\/+$/, "");
   const branding = data?.branding || {};
   const products = Array.isArray(data?.products) ? data.products : [];
   const categories = Array.isArray(data?.categories) ? data.categories : [];

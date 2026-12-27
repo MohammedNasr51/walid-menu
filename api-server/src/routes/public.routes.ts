@@ -237,7 +237,7 @@ publicRouter.get("/:slug/sitemap.xml", asyncHandler(async (request, response) =>
   const products = await Product.find({ tenantId: tenant._id, deletedAt: null }).sort("sortOrder").lean();
   const withSlugs = attachUniqueProductSlugs(products);
 
-  const baseOrigin = (process.env.PUBLIC_MENU_ORIGIN || "https://walid-menu.vercel.app").replace(/\/+$/, "");
+  const baseOrigin = (process.env.PUBLIC_MENU_ORIGIN || "https://waleed-eltantawy.com").replace(/\/+$/, "");
   const menuPath = `${baseOrigin}/${encodeURIComponent(String(tenant.slug || request.params.slug))}`;
   const today = new Date().toISOString().slice(0, 10);
 

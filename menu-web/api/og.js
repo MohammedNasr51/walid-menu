@@ -6,7 +6,7 @@ function getRequestOrigin(req) {
   const protoHeader = req.headers?.["x-forwarded-proto"];
   const hostHeader = req.headers?.["x-forwarded-host"] || req.headers?.host;
   const proto = Array.isArray(protoHeader) ? protoHeader[0] : protoHeader || "https";
-  const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader || "walid-menu.vercel.app";
+  const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader || "waleed-eltantawy.com";
   return `${proto}://${host}`;
 }
 

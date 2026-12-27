@@ -83,7 +83,7 @@
         { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://walid-menu.mohamednasr.deno.net https://*.deno.net https://*.r2.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://walid-menu.mohamednasr.deno.net https://*.deno.net https://media.waleed-eltantawy.com https://*.r2.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     },

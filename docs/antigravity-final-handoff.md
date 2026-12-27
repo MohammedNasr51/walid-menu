@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-26
+- **Last Updated:** 2026-12-27
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -10,23 +10,29 @@
 ## 0. Live Deployment, Infrastructure & Current Handoff State
 
 ### Live Environments
-- **API Server (Deno Deploy):** `https://walid-menu.mohamednasr.deno.net` (API base `/api`, health check `/api/health`)
-- **Public Menu (Vercel):** `https://walid-menu.vercel.app` (restaurant route `/waleed-eltantawy`)
-- **Dashboard (Vercel):** `https://walid-menu-dashboard.vercel.app`
+- **Production Domain (Cloudflare Zone `2a190ca33aabf971d35c78f85f31cb23`):** `waleed-eltantawy.com`
+- **Public Menu (Production — Cloudflare Worker `waleedeltantawy`):** `https://waleed-eltantawy.com` (`www.waleed-eltantawy.com` 301-redirects to apex; portfolio/LinkedIn demo branch `vercel-demo` remains on `https://walid-menu.vercel.app`)
+- **Dashboard (Production — Cloudflare Worker `waleed-dashboard`):** `https://dashboard.waleed-eltantawy.com` (portfolio/LinkedIn demo branch `vercel-demo` remains on `https://walid-menu-dashboard.vercel.app`)
+- **API Server (Deno Deploy — temporary until VPS migration):** `https://walid-menu.mohamednasr.deno.net` (API base `/api`, health check `/api/health`)
 - **Database:** MongoDB Atlas (ensure `MONGODB_URI` targets `/waleed_menu` explicitly)
 - **Image Storage (Cloudflare R2 — active & provisioned):**
   - Account ID: `c63cf7cf777999213f66bd6c220a66d7`
   - Bucket: `waleed-menu-media` (Region: `EEUR`, Storage Class: `Standard`)
-  - Public Managed Domain (`r2.dev`): `https://pub-8d12f597aea448e7a0f0d5c6699ffdab.r2.dev`
+  - **Custom Domain (active, TLS 1.2+):** `https://media.waleed-eltantawy.com`
+  - Legacy Managed Domain (`r2.dev`, kept for existing records): `https://pub-8d12f597aea448e7a0f0d5c6699ffdab.r2.dev`
   - Live `PUT` + `DELETE` smoke test verified via Cloudflare MCP.
 
 ### Critical Deployment Env Vars (never commit secrets)
-- **Vercel (`menu-web`):** `VITE_API_URL=https://walid-menu.mohamednasr.deno.net/api` (must end with `/api`). The production dashboard uses same-origin `/api` through `dashboard-web/vercel.json`; its old `VITE_API_URL` value is ignored by the new build.
+- **Cloudflare Workers (`menu-web` / `waleedeltantawy`):** Build var `VITE_API_URL=https://walid-menu.mohamednasr.deno.net/api` (must end with `/api`); Worker var `API_ORIGIN=https://walid-menu.mohamednasr.deno.net` (swap to VPS origin when ready).
+- **Cloudflare Workers (`dashboard-web` / `waleed-dashboard`):** Worker var `API_ORIGIN=https://walid-menu.mohamednasr.deno.net` — proxies same-origin `/api/*` so auth cookies stay first-party on Safari/iOS & Chrome.
 - **Deno Deploy (`api-server`):**
-  - `CLIENT_ORIGINS=https://walid-menu.vercel.app,https://walid-menu-dashboard.vercel.app` (strictly HTTPS, comma-separated, no trailing slashes or quotes)
+  - `CLIENT_ORIGINS=https://waleed-eltantawy.com,https://www.waleed-eltantawy.com,https://dashboard.waleed-eltantawy.com,https://walid-menu.vercel.app,https://walid-menu-dashboard.vercel.app` (strictly HTTPS, comma-separated, no trailing slashes or quotes)
+  - `PUBLIC_MENU_URL=https://waleed-eltantawy.com/waleed-eltantawy`
+  - `PUBLIC_MENU_ORIGIN=https://waleed-eltantawy.com`
   - `CF_ACCOUNT_ID=c63cf7cf777999213f66bd6c220a66d7`
   - `CF_R2_BUCKET=waleed-menu-media`
-  - `CF_R2_PUBLIC_URL=https://pub-8d12f597aea448e7a0f0d5c6699ffdab.r2.dev`
+  - `CF_R2_PUBLIC_URL=https://media.waleed-eltantawy.com`
+  - `CF_R2_LEGACY_PUBLIC_URLS=https://pub-8d12f597aea448e7a0f0d5c6699ffdab.r2.dev` (allows safe R2 auto-cleanup of older images uploaded before the custom domain cutover)
   - `CF_R2_API_TOKEN=<Cloudflare API Token with Account -> Workers R2 Storage -> Edit>` (**Bearer REST API token**, NOT an R2 S3 Access Key/Secret)
 
 ### Exact State at Handoff (What to Do Next in a New Chat)
@@ -682,6 +688,21 @@
   - Triggered a lightweight ETag-backed `menuQuery.refetch()` on `openCart()` and on checkout `400/404/409` errors so deleted/unavailable products, price changes, or ended offers reconcile immediately inside `CartDrawer`.
   - Added `localizeCheckoutError()` in `CartDrawer.tsx` so backend English order validation messages (such as `"One or more products are unavailable"`) render in clear Arabic when browsing in Arabic.
 
+### 1.54 Custom Domain (`waleed-eltantawy.com`), Cloudflare Workers + Static Assets Migration & `vercel-demo` Branch Split (2026-12-27)
+
+- **Branching Strategy (`vercel-demo` vs `main`):**
+  - Created and pushed `origin/vercel-demo` at commit `3720809` (pre-custom-domain) so Vercel (`walid-menu.vercel.app` & `walid-menu-dashboard.vercel.app`) stays isolated for LinkedIn/portfolio demos while `main` tracks production on Cloudflare.
+  - Audited `origin/chore/cloud-load-testing`: noted commit `55ea46e` (API async gzip, MongoDB pool tuning, proxy hardening) for cherry-picking when the VPS backend plan is ready; skipped `37558e1` (superseded by Section 1.46).
+- **Cloudflare Infrastructure & Custom Domains:**
+  - Attached `media.waleed-eltantawy.com` as a custom domain (TLS 1.2+) on R2 bucket `waleed-menu-media`.
+  - Attached `waleed-eltantawy.com` and `www.waleed-eltantawy.com` directly as Cloudflare Workers Custom Domains on Worker `waleedeltantawy` (with SSL certs issued).
+- **Cloudflare Workers + Static Assets Entrypoints (`menu-web/wrangler.jsonc`, `menu-web/worker.js`, `menu-web/public/_headers`, `dashboard-web/wrangler.jsonc`, `dashboard-web/worker.js`, `dashboard-web/public/_headers`):**
+  - Configured `menu-web` (`waleedeltantawy`) with `ASSETS` SPA fallback, `run_worker_first` on HTML routes for live social-crawler OG rendering (reusing `menu-web/api/_og-render.js`), `www` → apex 301 redirect, `observability` logs & traces, and OWASP security + `index.html` no-store headers.
+  - Configured `dashboard-web` (`waleed-dashboard`) with `ASSETS` SPA fallback, `run_worker_first: ["/api/*"]` first-party reverse proxy to `API_ORIGIN` (preserving `Cookie`/`Set-Cookie` headers for Chrome & Safari), `observability` logs & traces, and OWASP security headers.
+- **Production Domain URLs & Legacy R2 Cleanup (`menu-web/index.html`, `public/robots.txt`, `public/sitemap.xml`, `api/og.js`, `api/_og-render.js`, `vercel.json`, `dashboard-web/index.html`, `dashboard-web/vercel.json`, `api-server/src/routes/public.routes.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/tests/uploads.test.ts`):**
+  - Updated canonical, Open Graph, Twitter Card, JSON-LD, fallback origin, `robots.txt`, `sitemap.xml`, and API dynamic sitemap defaults to `https://waleed-eltantawy.com`, and added `https://media.waleed-eltantawy.com` to preconnects and CSP `connect-src`.
+  - Added optional comma-separated `CF_R2_LEGACY_PUBLIC_URLS` support in `extractTenantR2ObjectKey` (`cloudflare-storage.ts`) + unit test in `uploads.test.ts` so older images stored with `r2.dev` URLs still clean up safely after switching `CF_R2_PUBLIC_URL` to `https://media.waleed-eltantawy.com`.
+
 ---
 
 ## 2. Key File Map
@@ -691,9 +712,9 @@
 | **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
-| **Dashboard Pages & Components** | `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
+| **Dashboard Pages & Components** | `dashboard-web/wrangler.jsonc`, `dashboard-web/worker.js`, `dashboard-web/public/_headers`, `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
-| **Menu Components & Logic** | `menu-web/middleware.js`, `menu-web/api/og.js`, `menu-web/api/_og-render.js`, `menu-web/vercel.json`, `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/MenuErrorBoundary.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
+| **Menu Components & Logic** | `menu-web/wrangler.jsonc`, `menu-web/worker.js`, `menu-web/public/_headers`, `menu-web/middleware.js`, `menu-web/api/og.js`, `menu-web/api/_og-render.js`, `menu-web/vercel.json`, `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/MenuErrorBoundary.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `og.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
 | **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
@@ -701,13 +722,13 @@
 
 ## 3. Verification History (not rerun for this commit)
 
-Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-26` after Section 1.49):
+Tests and builds were intentionally skipped during this handoff commit (per `/handoff-commit-push`). Latest previously observed verification results (`2026-12-27` earlier in this session, plus `2026-12-26` full suites):
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | 18 files / 87 tests passed (`npm test --prefix menu-web`, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
-| `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-26`) |
-| `api-server` | 13 files / 88 tests passed (`npm test --prefix api-server`, `2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-26`) |
+| `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
+| `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
+| `api-server` | Targeted `tests/uploads.test.ts`: 10/10 passed (`2026-12-27`); full suite 13 files / 88 tests passed (`2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-27`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

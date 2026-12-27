@@ -112,8 +112,12 @@ export function getCloudflareStorageConfig() {
   const r2Bucket = (process.env.CF_R2_BUCKET || "").trim();
   const r2Token = (process.env.CF_R2_API_TOKEN || process.env.CF_API_TOKEN || "").trim();
   const r2PublicUrl = (process.env.CF_R2_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+  const r2LegacyPublicUrls = (process.env.CF_R2_LEGACY_PUBLIC_URLS || "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
   const imagesToken = (process.env.CF_IMAGES_API_TOKEN || "").trim();
-  return { accountId, r2Bucket, r2Token, r2PublicUrl, imagesToken };
+  return { accountId, r2Bucket, r2Token, r2PublicUrl, r2LegacyPublicUrls, imagesToken };
 }
 
 export async function uploadImageToCloudflare(params: {
@@ -204,20 +208,31 @@ const VALID_TENANT_R2_KEY = /^tenants\/([a-zA-Z0-9_-]+)\/(products|offers|brandi
 export function extractTenantR2ObjectKey(imageUrl: string | null | undefined, tenantId: string): string | null {
   if (!imageUrl || typeof imageUrl !== "string") return null;
   const cfg = getCloudflareStorageConfig();
-  if (!cfg.r2PublicUrl) return null;
+  const allowedBaseUrls = [cfg.r2PublicUrl, ...cfg.r2LegacyPublicUrls].filter(Boolean);
+  if (allowedBaseUrls.length === 0) return null;
 
   let parsedImage: URL;
-  let parsedBase: URL;
   try {
     parsedImage = new URL(imageUrl.trim());
-    parsedBase = new URL(cfg.r2PublicUrl);
   } catch {
     return null;
   }
 
-  if (parsedImage.origin.toLowerCase() !== parsedBase.origin.toLowerCase()) return null;
+  let matchedBase: URL | null = null;
+  for (const baseUrl of allowedBaseUrls) {
+    try {
+      const candidate = new URL(baseUrl);
+      if (parsedImage.origin.toLowerCase() === candidate.origin.toLowerCase()) {
+        matchedBase = candidate;
+        break;
+      }
+    } catch {
+      // Ignore malformed legacy URL entries
+    }
+  }
+  if (!matchedBase) return null;
 
-  const basePath = parsedBase.pathname.replace(/\/+$/, "");
+  const basePath = matchedBase.pathname.replace(/\/+$/, "");
   const imagePath = parsedImage.pathname;
   const expectedPrefix = `${basePath}/`;
   if (!imagePath.startsWith(expectedPrefix)) return null;
