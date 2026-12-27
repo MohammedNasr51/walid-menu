@@ -724,6 +724,15 @@
 - **Frontend Production API Cutover (`menu-web` & `dashboard-web`):**
   - Switched `API_ORIGIN`, `DEFAULT_API_ORIGIN`, `DEFAULT_API_URL`, `preconnect`, `robots.txt` dynamic sitemap, CSP `connect-src`, and `/api/*` proxy targets from Deno Deploy (`walid-menu.mohamednasr.deno.net`) to `https://api.waleed-eltantawy.com` across `menu-web/wrangler.jsonc`, `worker.js`, `public/_headers`, `index.html`, `public/robots.txt`, `api/og.js`, `vercel.json`, and `dashboard-web/wrangler.jsonc`, `worker.js`, `public/_headers`, `index.html`, `vercel.json`.
 
+### 1.57 Live End-to-End Verification & Full-Bleed Adaptive Maskable PWA Icons (2026-12-28)
+
+- **Live Cloudflare + VPS Verification:**
+  - Deployed `waleed-dashboard` Worker and attached Custom Domain `dashboard.waleed-eltantawy.com` (SSL active); updated production `API_URL` fallback in `menu-web/src/App.tsx` and `menu-web/src/insights.ts` (`9644a88`).
+  - Verified all live endpoints: `https://api.waleed-eltantawy.com/health` (`200`), `https://dashboard.waleed-eltantawy.com/api/health` (`200` JSON via Worker proxy → Tunnel → VPS), `https://waleed-eltantawy.com/` (`200`, live JS bundle `index-CWA3NCwK.js` confirmed 100% on `api.waleed-eltantawy.com` with zero Deno Deploy references), `https://www.waleed-eltantawy.com/` (`301` → apex), and WhatsApp bot OG preview (`200` with live uploaded `og:image`).
+- **Full-Bleed Android Adaptive Maskable PWA Icons (`menu-web/public/manifest.webmanifest`, `dashboard-web/public/manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-192.png`, `icon-maskable-512.png`):**
+  - Generated dedicated `any` (`192×192`, `512×512`) and `maskable` (`192×192`, `512×512` with `#186462` full-bleed background and 78% safe-zone scaling) PNG icons for both `menu-web` and `dashboard-web` so Android home-screen icons fill the circular mask cleanly without a white border ring.
+  - Updated `menu-web/public/manifest.webmanifest` `start_url` from `/waleed-eltantawy` to `/`.
+
 ---
 
 ## 2. Key File Map
