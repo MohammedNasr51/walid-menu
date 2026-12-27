@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-27
+- **Last Updated:** 2026-12-28
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -13,11 +13,12 @@
 - **Production Domain (Cloudflare Zone `2a190ca33aabf971d35c78f85f31cb23`):** `waleed-eltantawy.com`
 - **Public Menu (Production — Cloudflare Worker `waleedeltantawy`):** `https://waleed-eltantawy.com` (`www.waleed-eltantawy.com` 301-redirects to apex; portfolio/LinkedIn demo branch `vercel-demo` remains on `https://walid-menu.vercel.app`)
 - **Dashboard (Production — Cloudflare Worker `waleed-dashboard`):** `https://dashboard.waleed-eltantawy.com` (portfolio/LinkedIn demo branch `vercel-demo` remains on `https://walid-menu-dashboard.vercel.app`)
-- **API Server (Deno Deploy — temporary until VPS migration):** `https://walid-menu.mohamednasr.deno.net` (API base `/api`, health check `/api/health`)
-- **Database:** MongoDB Atlas (ensure `MONGODB_URI` targets `/waleed_menu` explicitly)
-- **Image Storage (Cloudflare R2 — active & provisioned):**
+- **API Server (Production — VPS behind Cloudflare Tunnel `waleed-production`):** `https://api.waleed-eltantawy.com` (health checks `/health` and `/api/health`; Deno Deploy `https://walid-menu.mohamednasr.deno.net` kept during transition)
+- **Database:** MongoDB Atlas (ensure `MONGODB_URI` targets `/waleed_menu` explicitly; `maxPoolSize: 10`)
+- **Image Storage & Backups (Cloudflare R2 — active & provisioned):**
   - Account ID: `c63cf7cf777999213f66bd6c220a66d7`
-  - Bucket: `waleed-menu-media` (Region: `EEUR`, Storage Class: `Standard`)
+  - Media Bucket: `waleed-menu-media` (Region: `EEUR`, Storage Class: `Standard`)
+  - Backups Bucket: `waleed-menu-backups` (private, `EEUR`, 30-day object deletion lifecycle + 1-day multipart cleanup)
   - **Custom Domain (active, TLS 1.2+):** `https://media.waleed-eltantawy.com`
   - Legacy Managed Domain (`r2.dev`, kept for existing records): `https://pub-8d12f597aea448e7a0f0d5c6699ffdab.r2.dev`
   - Live `PUT` + `DELETE` smoke test verified via Cloudflare MCP.
@@ -703,20 +704,32 @@
   - Updated canonical, Open Graph, Twitter Card, JSON-LD, fallback origin, `robots.txt`, `sitemap.xml`, and API dynamic sitemap defaults to `https://waleed-eltantawy.com`, and added `https://media.waleed-eltantawy.com` to preconnects and CSP `connect-src`.
   - Added optional comma-separated `CF_R2_LEGACY_PUBLIC_URLS` support in `extractTenantR2ObjectKey` (`cloudflare-storage.ts`) + unit test in `uploads.test.ts` so older images stored with `r2.dev` URLs still clean up safely after switching `CF_R2_PUBLIC_URL` to `https://media.waleed-eltantawy.com`.
 
+### 1.55 VPS Container Hardening, Cloudflare Security/Backups & Monorepo GitHub Actions CI/CD (2026-12-28)
+
+- **API Server VPS & Cloudflare Tunnel Readiness (`api-server/src/config.ts`, `index.ts`, `app.ts`, `middleware/rate-limit-ip.ts`, `routes/*.ts`, `menu-cache.ts`, `tests/menu-cache.test.ts`, `tests/security-hardening.test.ts`):**
+  - Bound Express explicitly to `HOST` (default `127.0.0.1`) and `PORT`, added MongoDB pool limits (`maxPoolSize: 10`, timeouts), and added graceful `SIGTERM`/`SIGINT` shutdown (draining HTTP + disconnecting Mongoose with a 10s timeout).
+  - Disabled `x-powered-by`, exposed both `GET /health` and `GET /api/health` (`{ ok: true, status: "ok" }`) before rate limiting, and switched response compression from blocking `gzipSync` to async `gzip`.
+  - Added `getVisitorIpKey` (`middleware/rate-limit-ip.ts`) reading `cf-connecting-ip` (with IPv4-mapped and IPv6 `/64` normalization) across all rate limiters (`auth`, `upload`, `orders`, `insights`, and a new global `/api` limiter).
+  - Ported VPS performance optimizations from `chore/cloud-load-testing` (`55ea46e`): short-TTL tenant/publication cache, concurrent cold-cache menu rebuild coalescing with async `gzipAsync`, bounded `Feedback` aggregation query, and configurable `TRUST_PROXY`.
+- **GitHub Actions CI/CD & Dependabot (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/dependabot.yml`):**
+  - Added SHA-pinned Node 24 PR CI covering `api-server`, `menu-web`, and `dashboard-web`, plus an automated `api-server` VPS release/rsync/health-check/rollback workflow (`deploy.yml`) and weekly/monthly Dependabot rules.
+- **Cloudflare Zone Hardening & Backups Bucket:**
+  - Enabled DNSSEC, set SSL/TLS to `Full (strict)`, enabled `Always Use HTTPS`, set Minimum TLS to `1.2`, added a Cache Rule bypassing cache on `api.waleed-eltantawy.com`, and provisioned private R2 bucket `waleed-menu-backups` (`EEUR`) with a 30-day object deletion lifecycle.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/middleware/rate-limit-ip.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/wrangler.jsonc`, `dashboard-web/worker.js`, `dashboard-web/public/_headers`, `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
 | **Dashboard Tests** | `dashboard-web/src/app.test.ts`, `api/errors.test.ts`, `auditFormat.test.ts`, `dateRange.test.ts`, `demo/demoSandbox.test.ts`, `resourceFilter.test.ts`, `pages/OrdersPage.test.tsx`, `pages/PhaseA.test.tsx`, `pages/PhaseB.test.tsx`, `pages/PhaseC.test.tsx` |
 | **Menu Components & Logic** | `menu-web/wrangler.jsonc`, `menu-web/worker.js`, `menu-web/public/_headers`, `menu-web/middleware.js`, `menu-web/api/og.js`, `menu-web/api/_og-render.js`, `menu-web/vercel.json`, `menu-web/src/cart.ts`, `quantity.ts`, `insights.ts`, `productSearch.ts`, `recommendations.ts`, `workingHours.ts`, `seo.ts`, `pwa.ts`, `scrollLock.ts`, `utils.ts`, `hooks/useFocusTrap.ts`, `components/SmartImage.tsx`, `components/MenuErrorBoundary.tsx`, `components/LandingPage.tsx`, `components/FilterModal.tsx`, `components/ProductSkeleton.tsx`, `components/CartDrawer.tsx`, `CategorySidebar.tsx`, `ClosedFloatingBadge.tsx`, `Locations.tsx`, `ProductCard.tsx`, `ProductModal.tsx`, `OffersBanner.tsx`, `ScrollReveal.tsx`, `FeedbackSection.tsx`, `Footer.tsx`, `MenuSkeleton.tsx`, `QuantityStepper.tsx`, `styles.css`, `public/manifest.webmanifest`, `public/robots.txt`, `public/sitemap.xml` |
 | **Menu Tests** | `menu-web/src/app.test.ts`, `og.test.ts`, `cart.test.ts`, `quantity.test.ts`, `insights.test.ts`, `productSearch.test.ts`, `workingHours.test.ts`, `seo.test.ts`, `pwa.test.ts`, `scrollLock.test.ts`, `components/CartDrawer.test.tsx`, `Locations.test.tsx`, `MenuSkeleton.test.tsx`, `ProductCard.test.tsx`, `FeedbackSection.test.tsx`, `Footer.test.tsx`, `OffersBanner.test.tsx`, `ProductModal.test.tsx` |
-| **Workspace Docs & Skills** | `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
+| **Workspace Docs & Skills** | `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, `.github/dependabot.yml`, `docs/antigravity-final-handoff.md`, `docs/production-deployment-guide.md`, `.agents/skills/handoff-commit-push/SKILL.md` |
 
 ---
 
@@ -728,7 +741,7 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 | --- | --- | --- |
 | `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
 | `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
-| `api-server` | Targeted `tests/uploads.test.ts`: 10/10 passed (`2026-12-27`); full suite 13 files / 88 tests passed (`2026-12-24`) | `tsc -p api-server/tsconfig.json --noEmit` passed (`2026-12-27`) |
+| `api-server` | Full suite: 13 files / 93 tests passed (`npm test --prefix api-server`, `2026-12-27`) | `npm run build --prefix api-server` (`tsc`) passed (`2026-12-27`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

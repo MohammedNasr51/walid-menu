@@ -7,6 +7,7 @@ import { recordAudit } from "../audit.ts";
 import { env } from "../config.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth } from "../middleware/auth.ts";
+import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
 import { requireSameOriginCsrf } from "../middleware/csrf.ts";
 import { User } from "../models.ts";
 import { resolveUserAccess } from "../permissions.ts";
@@ -49,6 +50,7 @@ const loginLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getVisitorIpKey,
 });
 
 const changePasswordLimiter = rateLimit({
@@ -56,6 +58,7 @@ const changePasswordLimiter = rateLimit({
   limit: process.env.NODE_ENV === "test" ? 1000 : 10,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getVisitorIpKey,
   message: { message: "Too many password change attempts, please try again later" },
 });
 

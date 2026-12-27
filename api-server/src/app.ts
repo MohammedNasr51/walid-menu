@@ -1,11 +1,13 @@
-import { gzipSync } from "node:zlib";
+import { gzip } from "node:zlib";
 import express from "express";
 import cors from "cors";
+import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config.ts";
 import { requireSameOriginCsrf } from "./middleware/csrf.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
+import { getVisitorIpKey } from "./middleware/rate-limit-ip.ts";
 import { authRouter } from "./routes/auth.routes.ts";
 import { dashboardRouter } from "./routes/dashboard.routes.ts";
 import { dashboardAuditRouter } from "./routes/dashboard-audit.routes.ts";
@@ -21,7 +23,8 @@ import { publicOrderRouter } from "./routes/public-order.routes.ts";
 
 const app = express();
 
-app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.set("trust proxy", env.trustProxy);
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -57,14 +60,38 @@ app.use((request, response, next) => {
       return originalJson(body);
     }
     response.vary("Accept-Encoding");
-    response.setHeader("Content-Encoding", "gzip");
-    response.setHeader("Content-Type", "application/json; charset=utf-8");
-    return response.send(gzipSync(Buffer.from(serialized, "utf8"), { level: 6 }));
+    gzip(Buffer.from(serialized, "utf8"), { level: 6 }, (err, compressed) => {
+      if (response.headersSent) return;
+      if (err || !compressed) {
+        originalJson(body);
+        return;
+      }
+      response.setHeader("Content-Encoding", "gzip");
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      response.send(compressed);
+    });
+    return response;
   }) as typeof response.json;
   next();
 });
 
-app.get("/api/health", (_request, response) => response.json({ ok: true }));
+const healthPayload = { ok: true, status: "ok" };
+app.get("/health", (_request, response) => response.json(healthPayload));
+app.get("/api/health", (_request, response) => response.json(healthPayload));
+
+if (process.env.NODE_ENV !== "test") {
+  app.use(
+    "/api",
+    rateLimit({
+      windowMs: 60_000,
+      limit: 180,
+      standardHeaders: true,
+      legacyHeaders: false,
+      keyGenerator: getVisitorIpKey,
+      message: { message: "Too many requests, please slow down" },
+    }),
+  );
+}
 app.use("/api/auth", authRouter);
 app.use("/api/public", publicRouter);
 app.use("/api/public", publicOrderRouter);

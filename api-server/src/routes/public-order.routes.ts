@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/async-handler.ts";
+import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
 import { Offer, Order, Product, Tenant } from "../models.ts";
 import {
   applyOfferDiscountToLineTotals,
@@ -154,6 +155,7 @@ const orderCheckoutLimiter = rateLimit({
   limit: 60,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getVisitorIpKey,
   message: { message: "Too many order requests, please try again later" },
 });
 

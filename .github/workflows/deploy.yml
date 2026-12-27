@@ -1,0 +1,67 @@
+name: deploy-api
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api-server/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+concurrency:
+  group: deploy-api
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: api-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api-server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm prune --omit=dev
+      - name: Upload and switch release
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          SSH="ssh -i $HOME/.ssh/id_deploy -p 2222 -o IdentitiesOnly=yes"
+          rsync -az --delete \
+            --exclude .git \
+            --exclude '.env*' \
+            --exclude src \
+            --exclude tests \
+            --exclude tsconfig.json \
+            -e "$SSH" ./ "deployer@$SSH_HOST:/srv/api/releases/$GITHUB_SHA/"
+          $SSH "deployer@$SSH_HOST" bash -s -- "$GITHUB_SHA" <<'REMOTE'
+          set -euo pipefail
+          cd /srv/api
+          prev=$(readlink current || true)
+          healthy() { for _ in $(seq 1 20); do curl -fsS -m 2 http://127.0.0.1:3000/health >/dev/null 2>&1 && return 0; sleep 2; done; return 1; }
+          ln -sfn "releases/$1" current
+          if sudo -n /usr/bin/systemctl restart api && healthy; then
+            touch "releases/$1"
+            ls -1dt releases/*/ | tail -n +4 | xargs -r rm -rf --
+            echo "deployed $1"
+          else
+            echo "health check failed"
+            if [ -n "$prev" ]; then ln -sfn "$prev" current; sudo -n /usr/bin/systemctl restart api; echo "rolled back to $prev"; fi
+            exit 1
+          fi
+          REMOTE

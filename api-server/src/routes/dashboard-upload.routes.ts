@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady } from "../middleware/auth.ts";
+import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
 import { ImageUploadError, uploadImageToCloudflare, type UploadFolder } from "../cloudflare-storage.ts";
 import { cleanupUnusedTenantImage } from "../media-cleanup.ts";
 import { hasSectionPermission, type SectionKey } from "../permissions.ts";
@@ -14,6 +15,7 @@ const uploadLimiter = rateLimit({
   limit: process.env.NODE_ENV === "test" ? 1000 : 40,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: getVisitorIpKey,
   message: { message: "Too many image uploads, please try again shortly" },
 });
 

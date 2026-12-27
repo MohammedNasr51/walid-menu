@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { asyncHandler } from "../middleware/async-handler.ts";
+import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
 import { AnalyticsBucket, Feedback, Product, Tenant } from "../models.ts";
 
 export const ANALYTICS_EVENT_TYPES = [
@@ -53,6 +54,7 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
     limit: options.eventLimit ?? 120,
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: getVisitorIpKey,
     message: { message: "Too many analytics events, please slow down" },
   });
 
@@ -61,6 +63,7 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
     limit: options.feedbackLimit ?? 10,
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: getVisitorIpKey,
     message: { message: "Too many feedback submissions, please try again later" },
   });
 

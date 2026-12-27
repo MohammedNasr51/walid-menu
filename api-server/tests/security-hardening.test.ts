@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import app from "../src/app.ts";
 import { env } from "../src/config.ts";
+import { getVisitorIpKey } from "../src/middleware/rate-limit-ip.ts";
 import { AuditLog, Branding, Product, User } from "../src/models.ts";
 
 const makeQuery = <T>(value: T) => ({
@@ -121,5 +122,27 @@ describe("OWASP security hardening controls", () => {
 
     expect(res.status).toBe(400);
     expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it("exposes both /health and /api/health with 200 OK for VPS deploys and monitors", async () => {
+    const rootHealth = await request(app).get("/health");
+    expect(rootHealth.status).toBe(200);
+    expect(rootHealth.body).toEqual({ ok: true, status: "ok" });
+
+    const apiHealth = await request(app).get("/api/health");
+    expect(apiHealth.status).toBe(200);
+    expect(apiHealth.body).toEqual({ ok: true, status: "ok" });
+  });
+
+  it("extracts real visitor IP from cf-connecting-ip and normalizes IPv4-mapped / IPv6 addresses", () => {
+    expect(
+      getVisitorIpKey({ headers: { "cf-connecting-ip": "203.0.113.42" }, ip: "127.0.0.1" } as any),
+    ).toBe("203.0.113.42");
+    expect(
+      getVisitorIpKey({ headers: {}, ip: "::ffff:198.51.100.7" } as any),
+    ).toBe("198.51.100.7");
+    expect(
+      getVisitorIpKey({ headers: { "cf-connecting-ip": "2001:db8:abcd:0012:ffff:1111:2222:3333" } } as any),
+    ).toBe("2001:db8:abcd:0012::/64");
   });
 });
