@@ -1,4 +1,4 @@
-const DEFAULT_API_ORIGIN = "https://walid-menu.mohamednasr.deno.net";
+const DEFAULT_API_ORIGIN = "https://api.waleed-eltantawy.com";
 
 export default {
   async fetch(request, env) {

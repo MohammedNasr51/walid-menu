@@ -1,6 +1,6 @@
 import { OG_BOT_UA_REGEX, parseOgRequest, renderOgHtml, resolveOgMeta } from "./api/_og-render.js";
 
-const DEFAULT_API_ORIGIN = "https://walid-menu.mohamednasr.deno.net";
+const DEFAULT_API_ORIGIN = "https://api.waleed-eltantawy.com";
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -9,7 +9,7 @@ const SECURITY_HEADERS = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
   "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://walid-menu.mohamednasr.deno.net https://*.deno.net https://media.waleed-eltantawy.com https://*.r2.dev https://api.waleed-eltantawy.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.waleed-eltantawy.com https://media.waleed-eltantawy.com https://*.r2.dev; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
 };
 
 export default {

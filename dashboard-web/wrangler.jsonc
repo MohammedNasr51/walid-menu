@@ -9,7 +9,7 @@
     }
   },
   "vars": {
-    "API_ORIGIN": "https://walid-menu.mohamednasr.deno.net"
+    "API_ORIGIN": "https://api.waleed-eltantawy.com"
   },
   "assets": {
     "directory": "./dist",

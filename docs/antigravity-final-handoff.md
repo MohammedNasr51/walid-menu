@@ -24,9 +24,9 @@
   - Live `PUT` + `DELETE` smoke test verified via Cloudflare MCP.
 
 ### Critical Deployment Env Vars (never commit secrets)
-- **Cloudflare Workers (`menu-web` / `waleedeltantawy`):** Build var `VITE_API_URL=https://walid-menu.mohamednasr.deno.net/api` (must end with `/api`); Worker var `API_ORIGIN=https://walid-menu.mohamednasr.deno.net` (swap to VPS origin when ready).
-- **Cloudflare Workers (`dashboard-web` / `waleed-dashboard`):** Worker var `API_ORIGIN=https://walid-menu.mohamednasr.deno.net` — proxies same-origin `/api/*` so auth cookies stay first-party on Safari/iOS & Chrome.
-- **Deno Deploy (`api-server`):**
+- **Cloudflare Workers (`menu-web` / `waleedeltantawy`):** Build var `VITE_API_URL=https://api.waleed-eltantawy.com/api` (must end with `/api`); Worker var `API_ORIGIN=https://api.waleed-eltantawy.com`.
+- **Cloudflare Workers (`dashboard-web` / `waleed-dashboard`):** Worker var `API_ORIGIN=https://api.waleed-eltantawy.com` — proxies same-origin `/api/*` so auth cookies stay first-party on Safari/iOS & Chrome.
+- **VPS (`/etc/api.env`) & Deno Deploy (legacy transition):**
   - `CLIENT_ORIGINS=https://waleed-eltantawy.com,https://www.waleed-eltantawy.com,https://dashboard.waleed-eltantawy.com,https://walid-menu.vercel.app,https://walid-menu-dashboard.vercel.app` (strictly HTTPS, comma-separated, no trailing slashes or quotes)
   - `PUBLIC_MENU_URL=https://waleed-eltantawy.com/waleed-eltantawy`
   - `PUBLIC_MENU_ORIGIN=https://waleed-eltantawy.com`
@@ -716,6 +716,14 @@
 - **Cloudflare Zone Hardening & Backups Bucket:**
   - Enabled DNSSEC, set SSL/TLS to `Full (strict)`, enabled `Always Use HTTPS`, set Minimum TLS to `1.2`, added a Cache Rule bypassing cache on `api.waleed-eltantawy.com`, and provisioned private R2 bucket `waleed-menu-backups` (`EEUR`) with a 30-day object deletion lifecycle.
 
+### 1.56 Live VPS Cutover (`api.waleed-eltantawy.com`) & Frontend Origin Switch (2026-12-28)
+
+- **VPS API Live & Verified:**
+  - Fixed root-anchored `rsync` excludes (`--exclude /src`, `--exclude /tests`, `--exclude /tsconfig.json`) in `.github/workflows/deploy.yml` and grouped/capped Dependabot PRs in `.github/dependabot.yml` (`7b524fd`).
+  - First automated `deploy-api` release succeeded on the VPS container and `https://api.waleed-eltantawy.com/health` verified live (`{"ok":true,"status":"ok"}`).
+- **Frontend Production API Cutover (`menu-web` & `dashboard-web`):**
+  - Switched `API_ORIGIN`, `DEFAULT_API_ORIGIN`, `DEFAULT_API_URL`, `preconnect`, `robots.txt` dynamic sitemap, CSP `connect-src`, and `/api/*` proxy targets from Deno Deploy (`walid-menu.mohamednasr.deno.net`) to `https://api.waleed-eltantawy.com` across `menu-web/wrangler.jsonc`, `worker.js`, `public/_headers`, `index.html`, `public/robots.txt`, `api/og.js`, `vercel.json`, and `dashboard-web/wrangler.jsonc`, `worker.js`, `public/_headers`, `index.html`, `vercel.json`.
+
 ---
 
 ## 2. Key File Map
@@ -739,8 +747,8 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 
 | App | Tests | Build |
 | --- | --- | --- |
-| `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
-| `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-27`) |
+| `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`) |
+| `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`) |
 | `api-server` | Full suite: 13 files / 93 tests passed (`npm test --prefix api-server`, `2026-12-27`) | `npm run build --prefix api-server` (`tsc`) passed (`2026-12-27`) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 

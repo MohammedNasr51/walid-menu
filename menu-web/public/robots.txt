@@ -2,5 +2,5 @@ User-agent: *
 Allow: /
 
 Sitemap: https://waleed-eltantawy.com/sitemap.xml
-Sitemap: https://walid-menu.mohamednasr.deno.net/api/public/waleed-eltantawy/sitemap.xml
+Sitemap: https://api.waleed-eltantawy.com/api/public/waleed-eltantawy/sitemap.xml
 

@@ -1,6 +1,6 @@
 import { parseOgRequest, renderOgHtml, resolveOgMeta } from "./_og-render.js";
 
-const DEFAULT_API_URL = "https://walid-menu.mohamednasr.deno.net/api";
+const DEFAULT_API_URL = "https://api.waleed-eltantawy.com/api";
 
 function getRequestOrigin(req) {
   const protoHeader = req.headers?.["x-forwarded-proto"];
