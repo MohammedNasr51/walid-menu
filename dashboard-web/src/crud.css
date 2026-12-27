@@ -303,47 +303,48 @@
   border: 1px solid transparent;
   display: grid;
   place-items: center;
+  -webkit-tap-highlight-color: transparent;
   transition: color .2s, background-color .2s, border-color .2s, opacity .2s;
 }
 
 .actions .view-action {
   color: #1d6496;
-  background: rgba(29, 100, 150, 0.09);
-  border-color: rgba(29, 100, 150, 0.16);
+  background: #ebf1f6;
+  border-color: #dae6ef;
 }
 .actions .view-action:hover {
   color: #124870;
-  background: rgba(29, 100, 150, 0.16);
+  background: #dce7f0;
 }
 
 .actions .edit-action {
   color: #17605d;
-  background: rgba(23, 96, 93, 0.09);
-  border-color: rgba(23, 96, 93, 0.16);
+  background: #eaf1f1;
+  border-color: #d9e6e5;
 }
 .actions .edit-action:hover {
   color: #0f4542;
-  background: rgba(23, 96, 93, 0.17);
+  background: #d7e5e4;
 }
 
 .actions .copy-action {
   color: #9a6523;
-  background: rgba(205, 145, 77, 0.13);
-  border-color: rgba(205, 145, 77, 0.24);
+  background: #f9f1e8;
+  border-color: #f3e5d4;
 }
 .actions .copy-action:hover {
   color: #774b14;
-  background: rgba(205, 145, 77, 0.24);
+  background: #f3e4d4;
 }
 
 .actions .delete-action {
   color: #b9323a;
-  background: rgba(201, 59, 68, 0.08);
-  border-color: rgba(201, 59, 68, 0.16);
+  background: #fbefef;
+  border-color: #f6dfe1;
 }
 .actions .delete-action:hover {
   color: #921f26;
-  background: rgba(201, 59, 68, 0.16);
+  background: #f6dfe1;
 }
 
 .item-title-btn {
@@ -4205,49 +4206,49 @@ html[data-theme="dark"] .table .actions button {
   border-color: #254b47;
 }
 html[data-theme="dark"] .table .actions button.view-action {
-  background: rgba(56, 189, 248, 0.13);
-  border-color: rgba(56, 189, 248, 0.28);
+  background: #173b42;
+  border-color: #1f5162;
   color: #7dd3fc;
 }
 html[data-theme="dark"] .table .actions button.view-action:hover {
-  background: rgba(56, 189, 248, 0.24);
+  background: #1c4c59;
   color: #e0f2fe;
 }
 html[data-theme="dark"] .table .actions button.edit-action {
-  background: rgba(45, 212, 191, 0.13);
-  border-color: rgba(45, 212, 191, 0.28);
+  background: #163e3a;
+  border-color: #1c5750;
   color: #7ce6b0;
 }
 html[data-theme="dark"] .table .actions button.edit-action:hover {
-  background: rgba(45, 212, 191, 0.24);
+  background: #1a524a;
   color: #ffffff;
 }
 html[data-theme="dark"] .table .actions button.copy-action {
-  background: rgba(234, 194, 143, 0.14);
-  border-color: rgba(234, 194, 143, 0.3);
+  background: #303d35;
+  border-color: #535645;
   color: #eac28f;
 }
 html[data-theme="dark"] .table .actions button.copy-action:hover {
-  background: rgba(234, 194, 143, 0.24);
+  background: #464c3f;
   color: #fff3df;
 }
 html[data-theme="dark"] .table .actions button.delete-action {
-  background: rgba(201, 59, 68, 0.15);
-  border-color: rgba(242, 121, 130, 0.28);
+  background: #2e2a2c;
+  border-color: #4d3e42;
   color: #fca5ab;
 }
 html[data-theme="dark"] .table .actions button.delete-action:hover,
 html[data-theme="dark"] .remove-size {
-  background: rgba(201, 59, 68, 0.28);
-  border-color: rgba(242, 121, 130, 0.42);
+  background: #452d30;
+  border-color: #6b454a;
   color: #ffd0d4;
 }
 html[data-theme="dark"] .item-en {
   color: #93b0aa;
 }
 html[data-theme="dark"] .item-cat-pill {
-  background: rgba(234, 194, 143, 0.14);
-  border-color: rgba(234, 194, 143, 0.28);
+  background: #303d35;
+  border-color: #4e5343;
   color: #eac28f;
 }
 html[data-theme="dark"] .item-date {

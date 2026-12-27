@@ -733,6 +733,11 @@
   - Generated dedicated `any` (`192×192`, `512×512`) and `maskable` (`192×192`, `512×512` with `#186462` full-bleed background and 78% safe-zone scaling) PNG icons for both `menu-web` and `dashboard-web` so Android home-screen icons fill the circular mask cleanly without a white border ring.
   - Updated `menu-web/public/manifest.webmanifest` `start_url` from `/waleed-eltantawy` to `/`.
 
+### 1.58 Fix Android Chrome GPU Tile Artifacts on Dashboard Table Action Buttons (2026-12-28)
+
+- **Opaque Hex Action Buttons & Tap Highlight (`dashboard-web/src/crud.css`):**
+  - Replaced translucent `rgba(...)` backgrounds and borders on `.actions .view-action`, `.edit-action`, `.copy-action`, `.delete-action` (light and dark modes), and dark-mode `.item-cat-pill` with matching solid opaque hex colors to prevent Android Chrome / PWA Skia GPU tile artifacts, and added `-webkit-tap-highlight-color: transparent` on `.actions button`.
+
 ---
 
 ## 2. Key File Map
