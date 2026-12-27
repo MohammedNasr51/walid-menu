@@ -60,7 +60,9 @@ const preloadCartDrawer = () => {
   void loadCartDrawer();
 };
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? "https://api.waleed-eltantawy.com/api" : "http://localhost:4000/api");
 const MENU_CACHE_PREFIX = "waleed-menu-cache-v1:";
 const FAVORITES_CACHE_PREFIX = "waleed-menu-favorites-v1:";
 const MENU_CACHE_MAX_AGE_MS = 10 * 60_000;

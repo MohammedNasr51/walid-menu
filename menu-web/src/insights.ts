@@ -1,7 +1,9 @@
 import type { Language } from "./types";
 import { getTenantSlug } from "./utils";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? "https://api.waleed-eltantawy.com/api" : "http://localhost:4000/api");
 const publicUrl = () => `${API_URL}/public/${encodeURIComponent(getTenantSlug())}`;
 
 export type MenuEvent = "menu_view" | "product_view" | "add_to_cart" | "checkout_click";
