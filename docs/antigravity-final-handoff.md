@@ -769,6 +769,14 @@
   - Populated tailored Arabic + English descriptions across all 196 products (20 categories, 0 missing descriptions), preserving existing ingredient lists on cocktails, soda mixes, Red Bull mixes, and sweet crepes.
   - Added `updateCafeDescriptions()` triggered via `--update-descriptions` or `UPDATE_DESCRIPTIONS_ONLY=true`, matching products strictly by `(tenantId, categoryId, name.ar)` to update only `description` without altering prices, images, variants, extras, or dashboard edits, and incrementing `MenuPublication.cacheVersion` to bust the public menu cache immediately.
 
+### 1.64 R2 Category Placeholder Images, `--update-images` Mode & Category Media-Cleanup Guard (2026-12-28)
+
+- **Cloudflare R2 Category Placeholders (`api-server/src/seed-cafe-menu.ts`):**
+  - Replaced local `/products/drinks.jpg` and `/products/desserts.jpg` defaults across all 20 categories with their uploaded `https://media.waleed-eltantawy.com/...webp` R2 URLs.
+  - Added `updateCafeImages()` (`--update-images` / `UPDATE_IMAGES_ONLY=true`) that updates only `Category.image` and `Product.image` records still using empty or `/products/...` placeholders (preserving all individually uploaded R2 product photos) and increments `MenuPublication.cacheVersion`.
+- **Category Reference Guard in R2 Auto-Cleanup (`api-server/src/media-cleanup.ts`):**
+  - Added `Category.countDocuments` reference checking to `cleanupUnusedTenantImage` so replacing individual product photos never deletes a shared R2 image still referenced by a category cover.
+
 ---
 
 ## 2. Key File Map

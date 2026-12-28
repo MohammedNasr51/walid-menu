@@ -1,5 +1,5 @@
 import { deleteImageFromCloudflare, extractTenantR2ObjectKey } from "./cloudflare-storage.ts";
-import { Branding, Offer, Product } from "./models.ts";
+import { Branding, Category, Offer, Product } from "./models.ts";
 
 export async function cleanupUnusedTenantImage(params: {
   tenantId: unknown;
@@ -33,8 +33,13 @@ export async function cleanupUnusedTenantImage(params: {
       offerFilter._id = { $ne: params.excludeOfferId };
     }
 
-    const [productRefs, offerRefs, brandingRefs] = await Promise.all([
+    const [productRefs, categoryRefs, offerRefs, brandingRefs] = await Promise.all([
       Product.countDocuments(productFilter),
+      Category.countDocuments({
+        tenantId: params.tenantId,
+        deletedAt: null,
+        image: trimmedUrl,
+      }),
       Offer.countDocuments(offerFilter),
       Branding.countDocuments({
         tenantId: params.tenantId,
@@ -42,7 +47,7 @@ export async function cleanupUnusedTenantImage(params: {
       }),
     ]);
 
-    if (productRefs + offerRefs + brandingRefs > 0) {
+    if (productRefs + categoryRefs + offerRefs + brandingRefs > 0) {
       return false;
     }
 

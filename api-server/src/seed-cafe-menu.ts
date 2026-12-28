@@ -93,7 +93,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("مشروبات ساخنة", "Hot Drinks"),
     description: localized("تشكيلة شاي ساخنة محضّرة بعناية", "Carefully brewed hot tea selections"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/6f3f537a-1f46-4671-9c04-f01318a0bb7e.webp",
     items: [
       {
         name: localized("شاي أحمد", "Ahmad Tea"),
@@ -143,7 +143,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("أعشاب", "Herbal Drinks"),
     description: localized("مشروبات أعشاب دافئة وطبيعية", "Warm natural herbal infusions"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/24585d30-ec3d-4db9-ad48-21e677f38234.webp",
     items: [
       {
         name: localized("قرفة", "Cinnamon"),
@@ -203,7 +203,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
       "تقدم بدون سكر ويضاف السكر حسب الرغبة",
       "Served unsweetened; sugar added upon request",
     ),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/07475c8c-eed3-4442-a40c-b219f15e281a.webp",
     items: [
       {
         name: localized("كريم بروليه آيس لاتيه", "Crème Brûlée Iced Latte"),
@@ -300,7 +300,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("مشروبات ساخنة كلاسيكية", "Classic Hot Drinks"),
     description: localized("هوت شوكليت وسحلب بنكهات غنية", "Rich hot chocolate and sahlab varieties"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/0f1b707e-8893-4bd2-89e4-643382682fa1.webp",
     items: [
       {
         name: localized("هوت شوكليت", "Hot Chocolate"),
@@ -358,7 +358,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("اسبريسو", "Espresso"),
     description: localized("قهوة اسبريسو ومشروبات القهوة المختصة الساخنة", "Freshly pulled espresso and hot specialty coffee"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/3a2d6d15-519a-4f6e-a121-d3531043397d.webp",
     items: [
       {
         name: localized("اسبريسو", "Espresso"),
@@ -462,7 +462,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("القهوة", "Turkish & Colombian Coffee"),
     description: localized("قهوة تركي وكولومبي بتحميص فاتح أو وسط أو غامق", "Turkish and Colombian coffee in light, medium, or dark roast"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/e688c2c2-5fa7-4a56-a480-d05ec351d184.webp",
     items: [
       {
         name: localized("قهوة تركي سادة", "Plain Turkish Coffee"),
@@ -487,7 +487,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("قهوة فرنسية", "French Coffee"),
     description: localized("قهوة فرنسية كريمية بنكهات متنوعة", "Creamy French coffee in classic and specialty flavors"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/d74d089b-24de-4dd6-8574-31700166aead.webp",
     items: [
       {
         name: localized("فرنسي كلاسيك", "Classic French Coffee"),
@@ -519,7 +519,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("شاي مثلج", "Iced Tea"),
     description: localized("بوبا تي وشاي مثلج منعش بنكهات الفواكه", "Refreshing iced teas and boba tea flavors"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/b90b84e1-3e31-45c0-a3e3-bac082ae825d.webp",
     items: [
       {
         name: localized("بوبا تي", "Boba Tea"),
@@ -594,7 +594,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("عصائر فريش", "Fresh Juices"),
     description: localized("عصائر فواكه طازجة 100%", "Freshly squeezed natural fruit juices"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/cb43b6e5-f7b8-42bf-90b3-276d4e2a9357.webp",
     items: [
       {
         name: localized("أفوكادو عسل", "Avocado Honey"),
@@ -667,7 +667,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("سموزي", "Smoothies"),
     description: localized("سموزي بارد ومنعش حسب اختيارك", "Chilled refreshing smoothies made to order"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/406f8a30-6008-47ea-ae3e-bfa1ddd89768.webp",
     items: [
       {
         name: localized("سموزي (أي طعم تريد)", "Smoothie (Any Flavor)"),
@@ -679,7 +679,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("كوكتيلات", "Cocktails"),
     description: localized("خلطات فواكه طبيعية ومكسرات غنية", "Signature fresh fruit and nut blends"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/59ca53e9-5068-4d13-b3ac-f8d44438925d.webp",
     items: [
       {
         name: localized("فياجرا", "Viagra Cocktail"),
@@ -722,7 +722,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("ميلك شيك & زبادي", "Milkshake & Yogurt"),
     description: localized("ميلك شيك كريمي أو زبادي خلاط بنكهاتك المفضلة", "Creamy milkshakes or blended yogurt in your favorite flavors"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/bdb6434b-7e92-4b51-8c13-2c99eb23ee8d.webp",
     items: [
       {
         name: localized("لبان", "Bubblegum"),
@@ -849,7 +849,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("ميكسات صودا", "Soda Mixes"),
     description: localized("موهيتو وميكسات صودا منعشة بالنعناع الفريش", "Refreshing mojitos and signature soda mixes with fresh mint"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/7262eda1-6c07-4fe3-853e-7ac2a3281a35.webp",
     items: [
       {
         name: localized("إيطاليانو", "Italiano"),
@@ -911,7 +911,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("ميكسات ريدبول", "Red Bull Mixes"),
     description: localized("ميكسات ريدبول باردة بنكهات الفواكه المنعشة", "Chilled Red Bull fruit infusions"),
-    image: "/products/drinks.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/b7139be5-92fc-4210-bc73-fbf92a74b059.webp",
     items: [
       {
         name: localized("باور ريد", "Power Red"),
@@ -958,7 +958,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("وافل", "Waffles"),
     description: localized("وافل طازج ومقرمش بصوصات غنية", "Fresh crispy waffles with rich toppings"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/e6e3ee2b-89de-4d32-9c99-01d2facdf989.webp",
     items: [
       {
         name: localized("وافل سنيكرز", "Snickers Waffle"),
@@ -1050,7 +1050,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("بان كيك & ميني بان كيك", "Pancakes & Mini Pancakes"),
     description: localized("بان كيك وميني بان كيك طازج بأشهى الصوصات", "Fluffy pancakes & mini pancakes with signature toppings"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/335b7ad1-8084-43bb-a519-a39c96e1dcfb.webp",
     items: [
       {
         name: localized("نوتيلا", "Nutella"),
@@ -1149,7 +1149,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("كريب حلو", "Sweet Crepes"),
     description: localized("كريب حلو محشو كيك وكريمة وأفخم الشوكولاتات", "Sweet crepes stuffed with cake, cream, and premium chocolates"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/96549cdb-0be1-457a-a2b9-5536802d7813.webp",
     items: [
       {
         name: localized("كريب دبي", "Dubai Crepe"),
@@ -1258,7 +1258,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("إضافات", "Add-ons"),
     description: localized("إضافات لذيذة للحلويات والمشروبات", "Delicious add-ons for desserts and drinks"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/34e42516-4392-411a-9e7b-045f1de36396.webp",
     items: [
       {
         name: localized("مكسرات", "Nuts"),
@@ -1285,7 +1285,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("فروت سلاد", "Fruit Salad"),
     description: localized("أطباق فواكه طازجة وفروت سلاد", "Fresh seasonal fruit platters and fruit salads"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/ecf56784-9f94-4806-94b3-dd9936f31c78.webp",
     items: [
       {
         name: localized("طبق فواكه M", "Fruit Platter M"),
@@ -1317,7 +1317,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
   {
     name: localized("مادنس", "Madness"),
     description: localized("حلويات مادنس غنية بالصوصات والشوكولاتة", "Rich Madness desserts loaded with premium sauces"),
-    image: "/products/desserts.jpg",
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/54d37f14-862f-4005-8409-6a1b205953d0.webp",
     items: [
       {
         name: localized("مادنس أوريو", "Oreo Madness"),
@@ -1442,6 +1442,65 @@ export async function updateCafeDescriptions() {
   if (missing.length > 0) {
     console.log("Not found:", missing.slice(0, 10).join(", "));
   }
+  await mongoose.disconnect();
+}
+
+export async function updateCafeImages() {
+  const targetUri = (process.env.TARGET_MONGODB_URI || process.env.MONGODB_URI || "").trim();
+  if (!targetUri) {
+    throw new Error("Missing TARGET_MONGODB_URI (or MONGODB_URI).");
+  }
+
+  const tenantSlug = (process.env.TENANT_SLUG || "waleed-eltantawy").trim().toLowerCase();
+  await mongoose.connect(targetUri);
+
+  const dbName = mongoose.connection.name;
+  const tenant = await Tenant.findOne({ slug: tenantSlug }).lean();
+  if (!tenant) {
+    await mongoose.disconnect();
+    throw new Error(`Tenant "${tenantSlug}" not found in database "${dbName}".`);
+  }
+
+  const existingCategories = await Category.find({ tenantId: tenant._id, deletedAt: null }).lean();
+  const categoryByAr = new Map<string, (typeof existingCategories)[number]>();
+  for (const cat of existingCategories) {
+    const arName = cat.name?.ar?.trim();
+    if (arName) categoryByAr.set(arName, cat);
+  }
+
+  const placeholderImageFilter = {
+    $or: [{ image: "" }, { image: null }, { image: { $exists: false } }, { image: /^\/products\// }],
+  };
+
+  let categoriesUpdated = 0;
+  let productsUpdated = 0;
+
+  for (const category of CAFE_MENU_CATEGORIES) {
+    const existing = categoryByAr.get(category.name.ar.trim());
+    if (!existing) continue;
+
+    const catResult = await Category.updateOne(
+      { _id: existing._id, ...placeholderImageFilter },
+      { $set: { image: category.image } },
+    );
+    categoriesUpdated += catResult.modifiedCount;
+
+    const prodResult = await Product.updateMany(
+      { tenantId: tenant._id, categoryId: existing._id, deletedAt: null, ...placeholderImageFilter },
+      { $set: { image: category.image } },
+    );
+    productsUpdated += prodResult.modifiedCount;
+  }
+
+  await MenuPublication.updateOne(
+    { tenantId: tenant._id },
+    { $inc: { cacheVersion: 1 } },
+  );
+
+  console.log(
+    `Updated placeholder images in database "${dbName}" (slug: "${tenantSlug}"): ` +
+      `categoriesUpdated=${categoriesUpdated}, productsUpdated=${productsUpdated}.`,
+  );
   await mongoose.disconnect();
 }
 
@@ -1578,8 +1637,15 @@ if (process.argv[1]?.endsWith("seed-cafe-menu.ts") || process.argv[1]?.endsWith(
   const descriptionsOnly =
     process.env.UPDATE_DESCRIPTIONS_ONLY === "true" ||
     process.argv.includes("--update-descriptions");
+  const imagesOnly =
+    process.env.UPDATE_IMAGES_ONLY === "true" ||
+    process.argv.includes("--update-images");
 
-  const runner = descriptionsOnly ? updateCafeDescriptions : seedCafeMenu;
+  const runner = imagesOnly
+    ? updateCafeImages
+    : descriptionsOnly
+      ? updateCafeDescriptions
+      : seedCafeMenu;
   runner().catch((error) => {
     console.error(error);
     process.exit(1);
