@@ -124,12 +124,23 @@ function getInitialViewMode(): "grid" | "list" {
   return saved === "list" ? "list" : "grid";
 }
 
+class MenuFetchError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "MenuFetchError";
+    this.status = status;
+  }
+}
+
 async function fetchMenu(): Promise<MenuData> {
   const slug = getTenantSlug();
   const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`, {
     cache: "no-cache",
   });
-  if (!response.ok) throw new Error("Menu request failed");
+  if (!response.ok) {
+    throw new MenuFetchError("Menu request failed", response.status);
+  }
   const data = (await response.json()) as MenuData;
   writeMenuCache(slug, data);
   return data;
@@ -223,6 +234,10 @@ export function App() {
     queryFn: fetchMenu,
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
+    retry: (failureCount, error) => {
+      if (error instanceof MenuFetchError && error.status === 404) return false;
+      return failureCount < 2;
+    },
     placeholderData: cachedMenu?.data,
   });
   const text = getCopy(language);
@@ -886,23 +901,50 @@ export function App() {
       />
     );
   }
-  if (!menuQuery.data) return (
-    <main className="center" dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme}>
-      <div className="menu-error-card" role="alert">
-        <img src="/logo.png" alt="" width={96} height={96} />
-        <h1>{text.loadingError}</h1>
-        <p>
-          {language === "ar"
-            ? "تعذر الاتصال بالخادم حاليًا. تحقق من اتصال الإنترنت ثم أعد المحاولة."
-            : "We couldn’t reach the menu right now. Check your connection and try again."}
-        </p>
-        <button type="button" onClick={() => menuQuery.refetch()}>
-          <RotateCcw aria-hidden="true" />
-          <span>{text.retry}</span>
-        </button>
-      </div>
-    </main>
-  );
+  if (!menuQuery.data) {
+    const isNotFound = menuQuery.error instanceof MenuFetchError && menuQuery.error.status === 404;
+    if (isNotFound) {
+      return (
+        <main className="center" dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme}>
+          <div className="menu-error-card" role="alert">
+            <img src="/logo.png" alt="" width={96} height={96} />
+            <span className="menu-error-code">404</span>
+            <h1>{language === "ar" ? "الصفحة غير موجودة" : "Page Not Found"}</h1>
+            <p>
+              {language === "ar"
+                ? "الرابط الذي تحاول فتحه غير موجود أو قد يكون غير صحيح."
+                : "The page you’re looking for doesn’t exist or the link may be incorrect."}
+            </p>
+            <div className="menu-error-actions">
+              <a className="menu-error-primary" href="/">
+                {language === "ar" ? "العودة للرئيسية" : "Back to Home"}
+              </a>
+              <a className="menu-error-secondary" href="/menu">
+                {language === "ar" ? "تصفح المنيو" : "Browse Menu"}
+              </a>
+            </div>
+          </div>
+        </main>
+      );
+    }
+    return (
+      <main className="center" dir={language === "ar" ? "rtl" : "ltr"} data-theme={theme}>
+        <div className="menu-error-card" role="alert">
+          <img src="/logo.png" alt="" width={96} height={96} />
+          <h1>{text.loadingError}</h1>
+          <p>
+            {language === "ar"
+              ? "تعذر الاتصال بالخادم حاليًا. تحقق من اتصال الإنترنت ثم أعد المحاولة."
+              : "We couldn’t reach the menu right now. Check your connection and try again."}
+          </p>
+          <button type="button" onClick={() => menuQuery.refetch()}>
+            <RotateCcw aria-hidden="true" />
+            <span>{text.retry}</span>
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   const data = menuQuery.data;
   const closedCopy = !workingHoursStatus.isOpen ? getClosedCopy(workingHoursStatus, language) : null;

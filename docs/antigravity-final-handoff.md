@@ -783,6 +783,11 @@
   - Added `overflow-x: hidden` on desktop `.category-list` and `scrollbar-gutter: stable` on `html` so hover `translateX` no longer triggers horizontal overflow and switching between 196-item and 1-item categories no longer shifts the layout when the page scrollbar toggles.
   - Replaced `button.scrollIntoView()` in `CategorySidebar.tsx` with explicit `list.scrollTo({ top })` only when the selected category is clipped outside the visible vertical sidebar bounds, and gated horizontal pill centering strictly on `flexDirection === "row"`.
 
+### 1.66 Dedicated 404 Not Found Screen on Public Menu (2026-12-28)
+
+- **Distinguish HTTP 404 from Network Errors (`menu-web/src/App.tsx`, `menu-web/src/styles.css`):**
+  - Added `MenuFetchError` preserving HTTP `status` in `fetchMenu()`, disabled React Query retries on `404`, and rendered a branded bilingual **404 — الصفحة غير موجودة / Page Not Found** card with **العودة للرئيسية** (`/`) and **تصفح المنيو** (`/menu`) links instead of showing a misleading connection error for unknown routes.
+
 ---
 
 ## 2. Key File Map
