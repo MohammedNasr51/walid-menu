@@ -74,16 +74,20 @@ export function CategorySidebar({
 
     const list = listRef.current;
     const button = activeButtonRef.current;
-    if (!list || !button || list.scrollWidth <= list.clientWidth) return;
+    if (!list || !button) return;
 
-    const listRect = list.getBoundingClientRect();
-    const buttonRect = button.getBoundingClientRect();
-    const delta =
-      buttonRect.left - listRect.left - (listRect.width - buttonRect.width) / 2;
-    list.scrollTo({
-      left: list.scrollLeft + delta,
-      behavior: "smooth",
-    });
+    if (list.scrollWidth > list.clientWidth) {
+      const listRect = list.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      const delta =
+        buttonRect.left - listRect.left - (listRect.width - buttonRect.width) / 2;
+      list.scrollTo({
+        left: list.scrollLeft + delta,
+        behavior: "smooth",
+      });
+    } else if (list.scrollHeight > list.clientHeight) {
+      button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
   }, [selectedId]);
 
   const closeExplorer = (afterClose?: () => void) => {

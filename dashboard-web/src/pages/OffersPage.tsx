@@ -20,6 +20,7 @@ import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { TablePagination } from "../components/TablePagination";
 import { canEditSection } from "../permissions";
 import type { DashboardOffer, OfferChoiceSelection, ResourceItem, User } from "../types";
 
@@ -1040,29 +1041,14 @@ export function OffersPage({ user }: { user?: User }) {
           </article>
         ))}
         {(offersQuery.data.totalPages ?? 1) > 1 && (
-          <div className="table-pagination">
-            <span className="table-pagination-info">
-              صفحة {offersQuery.data.page ?? offersPage} من {offersQuery.data.totalPages} · إجمالي {offersQuery.data.total ?? offersQuery.data.offers.length} عرض
-            </span>
-            <div className="table-pagination-controls">
-              <button
-                type="button"
-                className="secondary small-button"
-                disabled={(offersQuery.data.page ?? offersPage) <= 1 || offersQuery.isFetching}
-                onClick={() => setOffersPage((p) => Math.max(1, p - 1))}
-              >
-                السابق
-              </button>
-              <button
-                type="button"
-                className="secondary small-button"
-                disabled={(offersQuery.data.page ?? offersPage) >= (offersQuery.data.totalPages ?? 1) || offersQuery.isFetching}
-                onClick={() => setOffersPage((p) => p + 1)}
-              >
-                التالي
-              </button>
-            </div>
-          </div>
+          <TablePagination
+            currentPage={offersQuery.data.page ?? offersPage}
+            totalPages={offersQuery.data.totalPages ?? 1}
+            totalItems={offersQuery.data.total ?? offersQuery.data.offers.length}
+            itemLabel="عرض"
+            disabled={offersQuery.isFetching}
+            onPageChange={(nextPage) => setOffersPage(nextPage)}
+          />
         )}
       </div>
     )}

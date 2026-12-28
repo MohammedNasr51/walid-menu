@@ -21,6 +21,7 @@ import { CreateResourceModal } from "../components/CreateResourceModal";
 import { DeliveryTimingCard } from "../components/DeliveryTimingCard";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { ResourceDetailModal } from "../components/ResourceDetailModal";
+import { TablePagination } from "../components/TablePagination";
 import { canEditSection } from "../permissions";
 import {
   DEFAULT_RESOURCE_FILTERS,
@@ -354,29 +355,14 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
         </div>;
       })}
       {!query.isLoading && !query.isError && totalPages > 1 && (
-        <div className="table-pagination">
-          <span className="table-pagination-info">
-            صفحة {currentPage} من {totalPages} · إجمالي {totalCount} عنصر
-          </span>
-          <div className="table-pagination-controls">
-            <button
-              type="button"
-              className="secondary small-button"
-              disabled={currentPage <= 1 || query.isFetching}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              السابق
-            </button>
-            <button
-              type="button"
-              className="secondary small-button"
-              disabled={currentPage >= totalPages || query.isFetching}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              التالي
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalCount}
+          itemLabel="عنصر"
+          disabled={query.isFetching}
+          onPageChange={(nextPage) => setPage(nextPage)}
+        />
       )}
       {!query.isLoading && !query.isError && visibleItems.length === 0 && (
         <div className="table-empty">
