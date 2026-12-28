@@ -60,7 +60,7 @@ export function TablePagination({
       <span className="table-pagination-info">
         صفحة {safeCurrent} من {totalPages} · إجمالي {totalItems} {itemLabel}
       </span>
-      <nav className="table-pagination-controls" aria-label="التنقل بين الصفحات">
+      <div className="table-pagination-controls" role="navigation" aria-label="التنقل بين الصفحات">
         <button
           type="button"
           className="secondary small-button"
@@ -102,7 +102,7 @@ export function TablePagination({
         >
           التالي
         </button>
-      </nav>
+      </div>
     </div>
   );
 }

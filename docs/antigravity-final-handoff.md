@@ -753,6 +753,11 @@
 - **Numbered Pagination in Dashboard (`dashboard-web/src/components/TablePagination.tsx`, `TablePagination.test.tsx`, `crud.css`, `ResourcesPage.tsx`, `OffersPage.tsx`):**
   - Added reusable `TablePagination` component with smart ellipsis windowing (`buildPaginationTokens`), active page highlight, light/dark mode styling, and Previous/Next controls across `ResourcesPage` and `OffersPage`.
 
+### 1.61 Fix Dashboard Pagination Layout & Light-Mode Colors (2026-12-28)
+
+- **Avoid Sidebar `.app nav` CSS Collision (`dashboard-web/src/components/TablePagination.tsx`):**
+  - Replaced `<nav className="table-pagination-controls">` with `<div className="table-pagination-controls" role="navigation">` so global `.app nav` / `.app nav button` sidebar rules in `dashboard-web/src/styles.css` no longer stack Previous/Next vertically or wash out light-mode button text colors.
+
 ---
 
 ## 2. Key File Map
