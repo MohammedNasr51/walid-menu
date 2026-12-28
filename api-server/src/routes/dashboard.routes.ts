@@ -670,3 +670,208 @@ dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (
     png,
   });
 }));
+
+const bulkImportItemSchema = z.object({
+  name: z.object({
+    ar: z.string().trim().min(1).max(140).transform(stripAngles),
+    en: z.string().trim().max(140).optional().default("").transform(stripAngles),
+  }),
+  description: z.object({
+    ar: z.string().trim().max(500).optional().default("").transform(stripAngles),
+    en: z.string().trim().max(500).optional().default("").transform(stripAngles),
+  }).optional().default({ ar: "", en: "" }),
+  basePrice: z.number().finite().min(0).max(100000),
+  salesUnit: z.enum(["piece", "kg"]).optional().default("piece"),
+});
+
+const bulkImportCategorySchema = z.object({
+  name: z.object({
+    ar: z.string().trim().min(1).max(120).transform(stripAngles),
+    en: z.string().trim().max(120).optional().default("").transform(stripAngles),
+  }),
+  description: z.object({
+    ar: z.string().trim().max(400).optional().default("").transform(stripAngles),
+    en: z.string().trim().max(400).optional().default("").transform(stripAngles),
+  }).optional().default({ ar: "", en: "" }),
+  items: z.array(bulkImportItemSchema).min(1).max(300),
+});
+
+const bulkImportSchema = z.object({
+  mode: z.enum(["append", "upsert"]).optional().default("append"),
+  categories: z.array(bulkImportCategorySchema).min(1).max(60),
+});
+
+dashboardRouter.post("/menu-import", requirePermission("products", "edit"), asyncHandler(async (request, response) => {
+  const user = getUser(request);
+  const parsed = bulkImportSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return void response.status(400).json({ message: "Invalid menu import payload" });
+  }
+
+  const totalIncomingItems = parsed.data.categories.reduce((sum, cat) => sum + cat.items.length, 0);
+  if (totalIncomingItems > 500) {
+    return void response.status(400).json({ message: "Maximum 500 items per import" });
+  }
+
+  const [existingCategories, existingProducts] = await Promise.all([
+    Category.find({ tenantId: user.tenantId, deletedAt: null }).lean(),
+    Product.find({ tenantId: user.tenantId, deletedAt: null }).lean(),
+  ]);
+
+  const categoryByNormName = new Map<string, { _id: mongoose.Types.ObjectId; image?: string }>();
+  let maxCategorySort = -1;
+  for (const cat of existingCategories) {
+    const arKey = String(cat.name?.ar ?? "").trim().toLowerCase();
+    if (arKey) categoryByNormName.set(arKey, { _id: cat._id as mongoose.Types.ObjectId, image: cat.image ?? "" });
+    if (typeof cat.sortOrder === "number" && cat.sortOrder > maxCategorySort) {
+      maxCategorySort = cat.sortOrder;
+    }
+  }
+
+  const productByCatAndName = new Map<string, Record<string, any>>();
+  const maxProductSortByCat = new Map<string, number>();
+  const usedSlugs = new Set<string>();
+  for (const prod of existingProducts) {
+    const catKey = String(prod.categoryId);
+    const arKey = String(prod.name?.ar ?? "").trim().toLowerCase();
+    if (arKey) productByCatAndName.set(`${catKey}:${arKey}`, prod);
+    const sortVal = typeof prod.sortOrder === "number" ? prod.sortOrder : -1;
+    if (sortVal > (maxProductSortByCat.get(catKey) ?? -1)) {
+      maxProductSortByCat.set(catKey, sortVal);
+    }
+    if (typeof prod.slug === "string" && prod.slug.trim()) {
+      usedSlugs.add(prod.slug.trim());
+    }
+  }
+
+  const allocateUniqueSlug = (name: { ar: string; en?: string }, id: mongoose.Types.ObjectId): string => {
+    const base = slugifyProductName(name) || String(id);
+    if (!usedSlugs.has(base)) {
+      usedSlugs.add(base);
+      return base;
+    }
+    let counter = 2;
+    while (usedSlugs.has(`${base}-${counter}`)) counter += 1;
+    const candidate = `${base}-${counter}`;
+    usedSlugs.add(candidate);
+    return candidate;
+  };
+
+  let categoriesCreated = 0;
+  let productsUpdated = 0;
+  let productsSkipped = 0;
+  const productsToInsert: Array<Record<string, unknown>> = [];
+  const bulkUpdates: Array<{ updateOne: { filter: Record<string, unknown>; update: Record<string, unknown> } }> = [];
+
+  for (const incomingCat of parsed.data.categories) {
+    const normCatName = incomingCat.name.ar.trim().toLowerCase();
+    let catEntry = categoryByNormName.get(normCatName);
+
+    if (!catEntry) {
+      maxCategorySort += 1;
+      const createdCat = await Category.create({
+        tenantId: user.tenantId,
+        name: incomingCat.name,
+        description: incomingCat.description,
+        image: "",
+        sortOrder: maxCategorySort,
+        visible: true,
+      });
+      catEntry = { _id: createdCat._id as mongoose.Types.ObjectId, image: "" };
+      categoryByNormName.set(normCatName, catEntry);
+      categoriesCreated += 1;
+    }
+
+    const catIdStr = String(catEntry._id);
+    let nextSort = (maxProductSortByCat.get(catIdStr) ?? -1) + 1;
+
+    for (const item of incomingCat.items) {
+      const normItemName = item.name.ar.trim().toLowerCase();
+      const lookupKey = `${catIdStr}:${normItemName}`;
+      const existingProd = productByCatAndName.get(lookupKey);
+
+      if (existingProd) {
+        if (parsed.data.mode === "upsert") {
+          const updateFields: Record<string, unknown> = { basePrice: item.basePrice };
+          if (item.description.ar || item.description.en) {
+            updateFields.description = {
+              ar: item.description.ar || existingProd.description?.ar || "",
+              en: item.description.en || existingProd.description?.en || "",
+            };
+          }
+          if (item.name.en && !existingProd.name?.en) {
+            updateFields["name.en"] = item.name.en;
+          }
+          bulkUpdates.push({
+            updateOne: {
+              filter: { _id: existingProd._id, tenantId: user.tenantId },
+              update: { $set: updateFields },
+            },
+          });
+          productsUpdated += 1;
+        } else {
+          productsSkipped += 1;
+        }
+        continue;
+      }
+
+      const newId = new mongoose.Types.ObjectId();
+      const slug = allocateUniqueSlug(item.name, newId);
+      const doc = {
+        _id: newId,
+        tenantId: user.tenantId,
+        categoryId: catEntry._id,
+        slug,
+        name: item.name,
+        description: item.description,
+        image: catEntry.image || "",
+        salesUnit: item.salesUnit,
+        basePrice: item.basePrice,
+        discount: { type: "none", value: 0 },
+        available: true,
+        featured: false,
+        tags: [],
+        variantGroups: [],
+        extraGroups: [],
+        sortOrder: nextSort,
+      };
+      nextSort += 1;
+      productsToInsert.push(doc);
+      productByCatAndName.set(lookupKey, doc);
+    }
+    maxProductSortByCat.set(catIdStr, nextSort - 1);
+  }
+
+  const dbOps: Array<Promise<unknown>> = [];
+  if (productsToInsert.length > 0) {
+    dbOps.push(Product.insertMany(productsToInsert));
+  }
+  if (bulkUpdates.length > 0) {
+    dbOps.push(Product.bulkWrite(bulkUpdates as any));
+  }
+  await Promise.all(dbOps);
+
+  await recordAudit({
+    user,
+    action: "create",
+    entity: "product",
+    summary: `Bulk menu import (${parsed.data.mode}): +${categoriesCreated} categories, +${productsToInsert.length} products, ~${productsUpdated} updated, ${productsSkipped} skipped`,
+    after: {
+      mode: parsed.data.mode,
+      categoriesCreated,
+      productsCreated: productsToInsert.length,
+      productsUpdated,
+      productsSkipped,
+    },
+  });
+
+  invalidateMenuCache(user.tenantId);
+  await bumpMenuCacheVersion(user.tenantId);
+
+  response.status(201).json({
+    categoriesCreated,
+    productsCreated: productsToInsert.length,
+    productsUpdated,
+    productsSkipped,
+  });
+}));

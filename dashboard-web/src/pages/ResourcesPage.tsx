@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
   LuRotateCcw as RotateCcw,
   LuSearch as Search,
   LuTrash2 as Trash2,
+  LuUpload as Upload,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
@@ -46,6 +47,8 @@ function formatAddedDate(item: ResourceItem): string {
   return new Date(ts).toLocaleDateString("ar-EG", { day: "numeric", month: "short", year: "numeric" });
 }
 
+const BulkImportModal = lazy(() => import("../components/BulkImportModal"));
+
 const RESOURCE_PAGE_SIZE = 25;
 
 type PaginatedResourcesResponse = {
@@ -60,6 +63,7 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, type) : true;
   const [formItem, setFormItem] = useState<ResourceItem | "new" | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [viewItem, setViewItem] = useState<ResourceItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<ResourceItem | null>(null);
   const [filters, setFilters] = useState<ResourceFilterState>(DEFAULT_RESOURCE_FILTERS);
@@ -175,15 +179,28 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
       eyebrow="إدارة المحتوى"
       title={labels[type].title}
       action={canEdit ? (
-        <button
-          type="button"
-          className="primary"
-          onClick={() => setFormItem("new")}
-          aria-label={`إضافة ${labels[type].singular}`}
-          title={`إضافة ${labels[type].singular}`}
-        >
-          <Plus aria-hidden="true" /> إضافة {labels[type].singular}
-        </button>
+        <div className="resource-title-actions">
+          {type === "products" ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setImportOpen(true)}
+              aria-label="استيراد منيو من نص أو ملف"
+              title="استيراد منيو جماعي"
+            >
+              <Upload aria-hidden="true" /> استيراد منيو
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="primary"
+            onClick={() => setFormItem("new")}
+            aria-label={`إضافة ${labels[type].singular}`}
+            title={`إضافة ${labels[type].singular}`}
+          >
+            <Plus aria-hidden="true" /> إضافة {labels[type].singular}
+          </button>
+        </div>
       ) : undefined}
     />
     <div className="toolbar resource-toolbar">
@@ -396,6 +413,18 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
       />
     )}
     {formItem && <CreateResourceModal type={type} item={formItem === "new" ? undefined : formItem} onClose={() => setFormItem(null)} />}
+    {importOpen ? (
+      <Suspense fallback={null}>
+        <BulkImportModal
+          onClose={() => setImportOpen(false)}
+          onImported={() => {
+            void queryClient.invalidateQueries({ queryKey: ["products"] });
+            void queryClient.invalidateQueries({ queryKey: ["categories"] });
+            void queryClient.invalidateQueries({ queryKey: ["overview"] });
+          }}
+        />
+      </Suspense>
+    ) : null}
     {deleteItem && <ConfirmDialog
       title={`حذف ${labels[type].singular}`}
       message={`هل أنت متأكد من حذف «${itemName}»؟ لن يظهر هذا العنصر في القائمة بعد الحذف.`}
