@@ -738,13 +738,20 @@
 - **Opaque Hex Action Buttons & Tap Highlight (`dashboard-web/src/crud.css`):**
   - Replaced translucent `rgba(...)` backgrounds and borders on `.actions .view-action`, `.edit-action`, `.copy-action`, `.delete-action` (light and dark modes), and dark-mode `.item-cat-pill` with matching solid opaque hex colors to prevent Android Chrome / PWA Skia GPU tile artifacts, and added `-webkit-tap-highlight-color: transparent` on `.actions button`.
 
+### 1.59 Bilingual Cafe Menu Production Seed Script (2026-12-28)
+
+- **Safe Multi-Database Cafe Menu Importer (`api-server/src/seed-cafe-menu.ts`, `api-server/package.json`):**
+  - Added `api-server/src/seed-cafe-menu.ts` (and `"seed:cafe"` npm script) to seed a complete bilingual (Arabic + English) 20-category, 196-product cafe menu into a **new, separate MongoDB database** (e.g. `/waleed_cafe`) so the existing demo database (`/waleed_menu`) stays untouched while both `/` and `/menu` work seamlessly via `slug: "waleed-eltantawy"`.
+  - Includes required `variantGroups` (Ahmad Tea flavors, Iced Frappuccino flavors, Espresso Single/Double, Turkish & Colombian Coffee Single/Double + Light/Medium/Dark roast, Boba Tea flavors, Milkshake/Yogurt style, Pancake/Mini Pancake style, Hohos/Twinkies roll) and attaches shared dessert `extraGroups` (Nuts +50, Fruits +40, Ice Cream 1 Scoop +15, Marshmallow +20) to Waffles, Pancakes, Sweet Crepes, and Madness in addition to a standalone `إضافات` / `Add-ons` category.
+  - Compiles to `dist/seed-cafe-menu.js` for direct `node /srv/api/current/dist/seed-cafe-menu.js` execution on the VPS, and refuses to run against any non-empty database unless `ALLOW_RESET=true` is explicitly provided.
+
 ---
 
 ## 2. Key File Map
 
 | Area | Key Files |
 | --- | --- |
-| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/middleware/rate-limit-ip.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
+| **API Models, Storage & Pricing** | `api-server/src/models.ts`, `api-server/src/config.ts`, `api-server/src/concurrency.ts`, `api-server/src/menu-cache.ts`, `api-server/src/permissions.ts`, `api-server/src/branding-defaults.ts`, `api-server/src/cloudflare-storage.ts`, `api-server/src/media-cleanup.ts`, `api-server/src/slug.ts`, `api-server/src/working-hours.ts`, `api-server/src/product-badges.ts`, `api-server/src/seed-cafe-menu.ts`, `api-server/src/middleware/csrf.ts`, `api-server/src/middleware/rate-limit-ip.ts`, `api-server/src/order-pricing.ts`, `api-server/src/offer-pricing.ts`, `api-server/src/audit.ts` |
 | **API Routes** | `api-server/src/routes/public.routes.ts`, `public-order.routes.ts`, `public-insights.routes.ts`, `dashboard.routes.ts`, `dashboard-upload.routes.ts`, `dashboard-order.routes.ts`, `dashboard-roles.routes.ts`, `dashboard-staff.routes.ts`, `dashboard-audit.routes.ts`, `dashboard-insights.routes.ts`, `dashboard-offer.routes.ts`, `auth.routes.ts` |
 | **API Tests** | `api-server/tests/contracts.test.ts`, `concurrency.test.ts`, `menu-cache.test.ts`, `ordering-settings.test.ts`, `orders.test.ts`, `working-hours.test.ts`, `product-badges.test.ts`, `staff-and-audit.test.ts`, `roles-and-branding.test.ts`, `insights-and-feedback.test.ts`, `offers.test.ts`, `uploads.test.ts`, `security-hardening.test.ts` |
 | **Dashboard Pages & Components** | `dashboard-web/wrangler.jsonc`, `dashboard-web/worker.js`, `dashboard-web/public/_headers`, `dashboard-web/src/pages/OrdersPage.tsx`, `OrderingSettingsPage.tsx`, `OffersPage.tsx`, `AnalyticsPage.tsx`, `FeedbackPage.tsx`, `StaffPage.tsx`, `RolesPage.tsx`, `AuditLogsPage.tsx`, `BrandingPage.tsx`, `QrPage.tsx`, `ResourcesPage.tsx`, `ChangePasswordPage.tsx`, `AccountPage.tsx`, `components/DashboardLayout.tsx`, `components/DashboardErrorBoundary.tsx`, `components/DeliveryTimingCard.tsx`, `components/BrandLoader.tsx`, `components/PeriodFilter.tsx`, `components/ScrollToTop.tsx`, `components/CreateResourceModal.tsx`, `components/ResourceDetailModal.tsx`, `components/ImageUploadField.tsx`, `components/ChartHost.tsx`, `components/PageTitle.tsx`, `routing.ts`, `permissions.ts`, `dateRange.ts`, `pwa.ts`, `demo/demoSandbox.ts`, `utils/imageOptimize.ts`, `api/client.ts`, `api/errors.ts`, `resourceFilter.ts`, `auditFormat.ts`, `crud.css`, `identity.css`, `public/manifest.webmanifest` |
@@ -763,7 +770,7 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 | --- | --- | --- |
 | `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`) |
 | `dashboard-web` | 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`) |
-| `api-server` | Full suite: 13 files / 93 tests passed (`npm test --prefix api-server`, `2026-12-27`) | `npm run build --prefix api-server` (`tsc`) passed (`2026-12-27`) |
+| `api-server` | Full suite: 13 files / 93 tests passed (`npm test --prefix api-server`, `2026-12-27`) | `npm run build --prefix api-server` (`tsc`) & `tsc --noEmit` passed (`2026-12-28`, earlier in session) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.
