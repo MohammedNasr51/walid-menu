@@ -612,17 +612,61 @@ dashboardRouter.post("/publication/publish", requirePermission("overview", "edit
   response.json(publication);
 }));
 
+async function fetchLogoAsDataUrl(url: string): Promise<string> {
+  if (!/^https:\/\//i.test(url)) return "";
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(url, { signal: controller.signal });
+      if (!res.ok) return "";
+      const contentType = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+      if (!contentType.startsWith("image/")) return "";
+      const buffer = Buffer.from(await res.arrayBuffer());
+      if (buffer.byteLength === 0 || buffer.byteLength > 2 * 1024 * 1024) return "";
+      return `data:${contentType};base64,${buffer.toString("base64")}`;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return "";
+  }
+}
+
 dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (request, response) => {
   const target = request.query.target === "menu" ? "menu" : "home";
   const homeUrl = env.publicMenuUrl.replace(/\/+$/, "");
   const menuUrl = homeUrl.endsWith("/menu") ? homeUrl : `${homeUrl}/menu`;
   const url = target === "menu" ? menuUrl : homeUrl;
+  const user = getUser(request);
+  const branding = await Branding.findOne({ tenantId: user.tenantId }).lean();
+  const rawColor = typeof branding?.primaryColor === "string" ? branding.primaryColor.trim() : "";
+  const brandColor = /^#[0-9a-f]{6}$/i.test(rawColor) ? rawColor : "#186462";
+  const logoUrl = typeof branding?.logo === "string" && branding.logo.trim() ? branding.logo.trim() : "/logo.png";
+  const [svg, png, logoDataUrl] = await Promise.all([
+    QRCode.toString(url, {
+      type: "svg",
+      errorCorrectionLevel: "H",
+      margin: 2,
+      color: { dark: brandColor, light: "#ffffff" },
+    }),
+    QRCode.toDataURL(url, {
+      width: 1024,
+      errorCorrectionLevel: "H",
+      margin: 2,
+      color: { dark: brandColor, light: "#ffffff" },
+    }),
+    fetchLogoAsDataUrl(logoUrl),
+  ]);
   response.json({
     url,
     homeUrl,
     menuUrl,
     target,
-    svg: await QRCode.toString(url, { type: "svg", color: { dark: "#103f3e", light: "#ffffff" } }),
-    png: await QRCode.toDataURL(url, { width: 640 }),
+    brandColor,
+    logoUrl,
+    logoDataUrl,
+    svg,
+    png,
   });
 }));

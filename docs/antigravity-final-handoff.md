@@ -788,6 +788,13 @@
 - **Distinguish HTTP 404 from Network Errors (`menu-web/src/App.tsx`, `menu-web/src/styles.css`):**
   - Added `MenuFetchError` preserving HTTP `status` in `fetchMenu()`, disabled React Query retries on `404`, and rendered a branded bilingual **404 — الصفحة غير موجودة / Page Not Found** card with **العودة للرئيسية** (`/`) and **تصفح المنيو** (`/menu`) links instead of showing a misleading connection error for unknown routes.
 
+### 1.67 Brand-Colored QR Code with Centered Logo & 1024px Print PNG (2026-12-28)
+
+- **Branded High-Error-Correction QR API (`api-server/src/routes/dashboard.routes.ts`):**
+  - Updated `GET /api/dashboard/qr` to read `Branding.primaryColor` (fallback `#186462`) and `Branding.logo` (fallback `/logo.png`), generate deterministic `SVG` + `1024×1024` `PNG` with `errorCorrectionLevel: "H"` (30% redundancy) and `margin: 2` in the menu's brand color, and return a server-fetched `logoDataUrl` for HTTPS R2 logos so browser canvas export has zero CORS issues.
+- **Centered Logo Preview & Print-Ready PNG Export (`dashboard-web/src/pages/QrPage.tsx`, `dashboard-web/src/crud.css`):**
+  - Framed the QR preview with a circular white-haloed, brand-ringed logo badge centered over the SVG, and composited the same logo badge onto a `1024×1024` offscreen canvas when clicking **تحميل PNG**.
+
 ---
 
 ## 2. Key File Map
