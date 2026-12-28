@@ -777,6 +777,12 @@
 - **Category Reference Guard in R2 Auto-Cleanup (`api-server/src/media-cleanup.ts`, `api-server/tests/uploads.test.ts`):**
   - Added `Category.countDocuments` reference checking to `cleanupUnusedTenantImage` so replacing individual product photos never deletes a shared R2 image still referenced by a category cover, and mocked `Category.countDocuments` in `api-server/tests/uploads.test.ts` (`10/10` passing).
 
+### 1.65 Fix Category Sidebar Shift on Selection (2026-12-28)
+
+- **Prevent Horizontal & Vertical Sidebar Jump (`menu-web/src/styles.css`, `menu-web/src/components/CategorySidebar.tsx`):**
+  - Added `overflow-x: hidden` on desktop `.category-list` and `scrollbar-gutter: stable` on `html` so hover `translateX` no longer triggers horizontal overflow and switching between 196-item and 1-item categories no longer shifts the layout when the page scrollbar toggles.
+  - Replaced `button.scrollIntoView()` in `CategorySidebar.tsx` with explicit `list.scrollTo({ top })` only when the selected category is clipped outside the visible vertical sidebar bounds, and gated horizontal pill centering strictly on `flexDirection === "row"`.
+
 ---
 
 ## 2. Key File Map

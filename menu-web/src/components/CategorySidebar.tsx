@@ -76,7 +76,11 @@ export function CategorySidebar({
     const button = activeButtonRef.current;
     if (!list || !button) return;
 
-    if (list.scrollWidth > list.clientWidth) {
+    const isHorizontal =
+      typeof window !== "undefined" &&
+      window.getComputedStyle(list).flexDirection === "row";
+
+    if (isHorizontal && list.scrollWidth > list.clientWidth) {
       const listRect = list.getBoundingClientRect();
       const buttonRect = button.getBoundingClientRect();
       const delta =
@@ -85,8 +89,20 @@ export function CategorySidebar({
         left: list.scrollLeft + delta,
         behavior: "smooth",
       });
-    } else if (list.scrollHeight > list.clientHeight) {
-      button.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } else if (!isHorizontal && list.scrollHeight > list.clientHeight) {
+      const listRect = list.getBoundingClientRect();
+      const buttonRect = button.getBoundingClientRect();
+      if (buttonRect.top < listRect.top) {
+        list.scrollTo({
+          top: list.scrollTop - (listRect.top - buttonRect.top) - 6,
+          behavior: "smooth",
+        });
+      } else if (buttonRect.bottom > listRect.bottom) {
+        list.scrollTo({
+          top: list.scrollTop + (buttonRect.bottom - listRect.bottom) + 6,
+          behavior: "smooth",
+        });
+      }
     }
   }, [selectedId]);
 

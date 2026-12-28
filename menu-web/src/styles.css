@@ -47,6 +47,7 @@ html[data-theme="dark"] {
 * { box-sizing: border-box; -webkit-tap-highlight-color: #cd914d33; }
 html {
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #18646288 #efe7d7;
 }
@@ -342,6 +343,7 @@ svg { display: block; width: 19px; height: 19px; flex-shrink: 0; }
   gap: 7px;
   flex: 1 1 auto;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: none;
