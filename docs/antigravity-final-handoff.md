@@ -758,6 +758,11 @@
 - **Avoid Sidebar `.app nav` CSS Collision (`dashboard-web/src/components/TablePagination.tsx`):**
   - Replaced `<nav className="table-pagination-controls">` with `<div className="table-pagination-controls" role="navigation">` so global `.app nav` / `.app nav button` sidebar rules in `dashboard-web/src/styles.css` no longer stack Previous/Next vertically or wash out light-mode button text colors.
 
+### 1.62 Hide Native Scrollbar on Desktop Category Sidebar (2026-12-28)
+
+- **Clean Scrollbarless Desktop Category List (`menu-web/src/styles.css`):**
+  - Applied `scrollbar-width: none`, `-ms-overflow-style: none`, and `::-webkit-scrollbar { display: none; width: 0; height: 0; }` on `.category-list` (removing extra inline-end gutter padding) so Windows Chromium no longer renders a thick arrowed native scrollbar or squeezes category labels onto two lines while retaining smooth independent wheel/trackpad scrolling.
+
 ---
 
 ## 2. Key File Map
