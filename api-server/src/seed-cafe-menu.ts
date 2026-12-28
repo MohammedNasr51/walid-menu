@@ -17,7 +17,7 @@ type OptionGroupInput = {
 type ProductInput = {
   name: { ar: string; en: string };
   basePrice: number;
-  description?: { ar: string; en: string };
+  description: { ar: string; en: string };
   variantGroups?: OptionGroupInput[];
   extraGroups?: OptionGroupInput[];
   featured?: boolean;
@@ -98,6 +98,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
       {
         name: localized("شاي أحمد", "Ahmad Tea"),
         basePrice: 25,
+        description: localized("شاي أحمد الفاخر محضّر ساخناً بنكهتك المفضلة", "Fine Ahmad Tea steeped hot in your choice of blend"),
         variantGroups: [
           {
             name: localized("النكهة", "Flavor"),
@@ -112,11 +113,31 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
           },
         ],
       },
-      { name: localized("شاي براد", "Teapot Tea"), basePrice: 45 },
-      { name: localized("شاي حليب", "Milk Tea"), basePrice: 40 },
-      { name: localized("شاي كرك", "Karak Tea"), basePrice: 50 },
-      { name: localized("شاي عدني", "Adani Tea"), basePrice: 50 },
-      { name: localized("شاي ماتشا", "Matcha Tea"), basePrice: 50 },
+      {
+        name: localized("شاي براد", "Teapot Tea"),
+        basePrice: 45,
+        description: localized("براد شاي أسود ساخن مضبوط ومثالي للمشاركة", "A freshly brewed pot of rich black tea, ideal for sharing"),
+      },
+      {
+        name: localized("شاي حليب", "Milk Tea"),
+        basePrice: 40,
+        description: localized("شاي أسود غني ممزوج بالحليب الساخن الكريمي", "Full-bodied black tea blended with hot creamy milk"),
+      },
+      {
+        name: localized("شاي كرك", "Karak Tea"),
+        basePrice: 50,
+        description: localized("شاي كرك خليجي غني بالحليب المبخر والهيل العطري", "Velvety Gulf-style tea simmered with evaporated milk and cardamom"),
+      },
+      {
+        name: localized("شاي عدني", "Adani Tea"),
+        basePrice: 50,
+        description: localized("شاي عدني متبّل بالحليب والهيل والقرنفل والقرفة", "Aromatic Yemeni spiced milk tea infused with cardamom, clove, and cinnamon"),
+      },
+      {
+        name: localized("شاي ماتشا", "Matcha Tea"),
+        basePrice: 50,
+        description: localized("شاي ماتشا أخضر ياباني أصلي مخفوق ساخناً بطعم ناعم", "Authentic Japanese green matcha whisked hot for a smooth, earthy taste"),
+      },
     ],
   },
   {
@@ -124,16 +145,56 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("مشروبات أعشاب دافئة وطبيعية", "Warm natural herbal infusions"),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("قرفة", "Cinnamon"), basePrice: 40 },
-      { name: localized("قرفة حليب", "Cinnamon Milk"), basePrice: 50 },
-      { name: localized("زنجبيل", "Ginger"), basePrice: 40 },
-      { name: localized("زنجبيل حليب", "Ginger Milk"), basePrice: 50 },
-      { name: localized("كركديه", "Hibiscus"), basePrice: 25 },
-      { name: localized("نعناع", "Mint"), basePrice: 25 },
-      { name: localized("ينسون", "Anise"), basePrice: 25 },
-      { name: localized("هوت سيدر", "Hot Cider"), basePrice: 45 },
-      { name: localized("هوت بينابل سيدر", "Hot Pineapple Cider"), basePrice: 45 },
-      { name: localized("كوكتيل أعشاب", "Herbal Cocktail"), basePrice: 45 },
+      {
+        name: localized("قرفة", "Cinnamon"),
+        basePrice: 40,
+        description: localized("مشروب قرفة دافئ برائحة عطرية غنية ومذاق مريح", "Warm aromatic cinnamon infusion with a naturally sweet spice note"),
+      },
+      {
+        name: localized("قرفة حليب", "Cinnamon Milk"),
+        basePrice: 50,
+        description: localized("قرفة ساخنة ممزوجة بالحليب الدافئ وقوام كريمي ناعم", "Steamed creamy milk infused with fragrant warm cinnamon"),
+      },
+      {
+        name: localized("زنجبيل", "Ginger"),
+        basePrice: 40,
+        description: localized("مشروب زنجبيل ساخن ومنعش يمنحك دفئاً وحيوية", "Soothing hot ginger infusion with a lively, warming kick"),
+      },
+      {
+        name: localized("زنجبيل حليب", "Ginger Milk"),
+        basePrice: 50,
+        description: localized("زنجبيل دافئ مع حليب ساخن لمذاق متوازن وكريمي", "Warming ginger smoothly blended with hot steamed milk"),
+      },
+      {
+        name: localized("كركديه", "Hibiscus"),
+        basePrice: 25,
+        description: localized("كركديه طبيعي ساخن بنكهة زهرية منعشة ومميزة", "Hot ruby-red hibiscus flower infusion with a crisp floral tang"),
+      },
+      {
+        name: localized("نعناع", "Mint"),
+        basePrice: 25,
+        description: localized("مشروب نعناع ساخن ومهدّئ برائحة عشبية منعشة", "Calming hot mint tea with a clean, refreshing herbal aroma"),
+      },
+      {
+        name: localized("ينسون", "Anise"),
+        basePrice: 25,
+        description: localized("ينسون طبيعي ساخن ومريح بلمسة عطرية ناعمة", "Soothing hot anise seed infusion with a gentle sweet aroma"),
+      },
+      {
+        name: localized("هوت سيدر", "Hot Cider"),
+        basePrice: 45,
+        description: localized("عصير تفاح ساخن متبّل بالقرفة بنكهة دافئة ومميزة", "Spiced hot apple cider simmered with warm cinnamon notes"),
+      },
+      {
+        name: localized("هوت بينابل سيدر", "Hot Pineapple Cider"),
+        basePrice: 45,
+        description: localized("أناناس ساخن متبّل بتوابل السيدر الدافئة لطعم استوائي فريد", "Warm pineapple cider infused with cozy spices for a tropical twist"),
+      },
+      {
+        name: localized("كوكتيل أعشاب", "Herbal Cocktail"),
+        basePrice: 45,
+        description: localized("خلطة أعشاب طبيعية دافئة ومهدّئة محضّرة بعناية", "A comforting hot blend of selected natural soothing herbs"),
+      },
     ],
   },
   {
@@ -144,16 +205,47 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     ),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("كريم بروليه آيس لاتيه", "Crème Brûlée Iced Latte"), basePrice: 100, featured: true },
-      { name: localized("آيس كوكيز آند كريم لاتيه", "Iced Cookies & Cream Latte"), basePrice: 110 },
-      { name: localized("آيس بستاشيو روز", "Iced Pistachio Rose"), basePrice: 110, featured: true },
-      { name: localized("آيس بوبا لاتيه", "Iced Boba Latte"), basePrice: 90 },
-      { name: localized("آيس سولتد كراميل", "Iced Salted Caramel"), basePrice: 85 },
-      { name: localized("آيس ماتشا لاتيه", "Iced Matcha Latte"), basePrice: 95 },
-      { name: localized("آيس بستاشيو لاتيه", "Iced Pistachio Latte"), basePrice: 100 },
+      {
+        name: localized("كريم بروليه آيس لاتيه", "Crème Brûlée Iced Latte"),
+        basePrice: 100,
+        featured: true,
+        description: localized("اسبريسو بارد مع حليب ونكهة الكريم بروليه المكرمل الغني", "Chilled espresso and milk infused with rich caramelized crème brûlée"),
+      },
+      {
+        name: localized("آيس كوكيز آند كريم لاتيه", "Iced Cookies & Cream Latte"),
+        basePrice: 110,
+        description: localized("آيس لاتيه كريمي ممزوج بقطع الكوكيز وكريمة غنية", "Creamy iced latte blended with chocolate cookie crumbles and sweet cream"),
+      },
+      {
+        name: localized("آيس بستاشيو روز", "Iced Pistachio Rose"),
+        basePrice: 110,
+        featured: true,
+        description: localized("اسبريسو بارد مع كريمة الفستق الفاخر ولمسة ورد عطرية", "Iced espresso layered with luscious pistachio cream and a delicate rose note"),
+      },
+      {
+        name: localized("آيس بوبا لاتيه", "Iced Boba Latte"),
+        basePrice: 90,
+        description: localized("آيس لاتيه بارد مع حبيبات البوبا الطرية لتجربة ممتعة", "Chilled milk latte with espresso and chewy boba pearls"),
+      },
+      {
+        name: localized("آيس سولتد كراميل", "Iced Salted Caramel"),
+        basePrice: 85,
+        description: localized("اسبريسو وحليب بارد مع صوص السولتد كراميل المتوازن", "Iced espresso and milk swirled with sweet-and-salty caramel sauce"),
+      },
+      {
+        name: localized("آيس ماتشا لاتيه", "Iced Matcha Latte"),
+        basePrice: 95,
+        description: localized("ماتشا ياباني أصلي مخفوق مع حليب بارد وثلج", "Authentic Japanese matcha whisked over chilled milk and ice"),
+      },
+      {
+        name: localized("آيس بستاشيو لاتيه", "Iced Pistachio Latte"),
+        basePrice: 100,
+        description: localized("لاتيه بارد غني بنكهة الفستق الكريمي الناعم", "Smooth iced latte enriched with creamy roasted pistachio flavor"),
+      },
       {
         name: localized("آيس فرابتشينو", "Iced Frappuccino"),
         basePrice: 115,
+        description: localized("قهوة مثلجة مخفوقة بالثلج والكريمة بنكهتك المختارة", "Ice-blended creamy coffee frappuccino in your chosen flavor"),
         variantGroups: [
           {
             name: localized("النكهة", "Flavor"),
@@ -167,13 +259,42 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
           },
         ],
       },
-      { name: localized("آيس موكا", "Iced Mocha"), basePrice: 90 },
-      { name: localized("آيس وايت موكا", "Iced White Mocha"), basePrice: 90 },
-      { name: localized("آيس كراميل لاتيه", "Iced Caramel Latte"), basePrice: 90 },
-      { name: localized("آيس سبانش لاتيه", "Iced Spanish Latte"), basePrice: 100, featured: true },
-      { name: localized("آيس كراميل ميكاتو", "Iced Caramel Macchiato"), basePrice: 95 },
-      { name: localized("آيس أمريكانو", "Iced Americano"), basePrice: 70 },
-      { name: localized("آيس لاتيه", "Iced Latte"), basePrice: 85 },
+      {
+        name: localized("آيس موكا", "Iced Mocha"),
+        basePrice: 90,
+        description: localized("اسبريسو بارد ممزوج بالشوكولاتة الداكنة والحليب المثلج", "Chilled espresso combined with rich chocolate sauce and cold milk"),
+      },
+      {
+        name: localized("آيس وايت موكا", "Iced White Mocha"),
+        basePrice: 90,
+        description: localized("اسبريسو بارد مع صوص الشوكولاتة البيضاء الكريمية والحليب", "Iced espresso sweetened with velvety white chocolate and cold milk"),
+      },
+      {
+        name: localized("آيس كراميل لاتيه", "Iced Caramel Latte"),
+        basePrice: 90,
+        description: localized("آيس لاتيه ناعم مع صوص الكراميل الذهبي اللذيذ", "Smooth chilled latte finished with golden caramel drizzle"),
+      },
+      {
+        name: localized("آيس سبانش لاتيه", "Iced Spanish Latte"),
+        basePrice: 100,
+        featured: true,
+        description: localized("اسبريسو بارد مع حليب مكثف محلى وحليب طازج مثلج", "Rich iced espresso layered with fresh milk and sweet condensed milk"),
+      },
+      {
+        name: localized("آيس كراميل ميكاتو", "Iced Caramel Macchiato"),
+        basePrice: 95,
+        description: localized("طبقات حليب بارد وفانيلا واسبريسو مع كراميل على الوجه", "Layered cold milk, vanilla, and espresso topped with caramel drizzle"),
+      },
+      {
+        name: localized("آيس أمريكانو", "Iced Americano"),
+        basePrice: 70,
+        description: localized("اسبريسو غني مخفف بالماء البارد والثلج لطعم قهوة صافي", "Bold espresso poured over cold water and ice for a crisp coffee finish"),
+      },
+      {
+        name: localized("آيس لاتيه", "Iced Latte"),
+        basePrice: 85,
+        description: localized("اسبريسو طازج مع حليب بارد وثلج بطعم كلاسيكي ناعم", "Freshly pulled espresso poured over chilled milk and ice"),
+      },
     ],
   },
   {
@@ -181,16 +302,57 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("هوت شوكليت وسحلب بنكهات غنية", "Rich hot chocolate and sahlab varieties"),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("هوت شوكليت", "Hot Chocolate"), basePrice: 60 },
-      { name: localized("هوت مارشميلو", "Hot Marshmallow"), basePrice: 65 },
-      { name: localized("هوت لوتس", "Hot Lotus"), basePrice: 70 },
-      { name: localized("هوت فستق", "Hot Pistachio"), basePrice: 90, featured: true },
-      { name: localized("هوت أوريو", "Hot Oreo"), basePrice: 70 },
-      { name: localized("هوت كيندر", "Hot Kinder"), basePrice: 80 },
-      { name: localized("سحلب سادة", "Plain Sahlab"), basePrice: 45 },
-      { name: localized("سحلب مكسرات", "Nuts Sahlab"), basePrice: 80 },
-      { name: localized("سحلب فواكه", "Fruits Sahlab"), basePrice: 60 },
-      { name: localized("سحلب نوتيلا", "Nutella Sahlab"), basePrice: 70 },
+      {
+        name: localized("هوت شوكليت", "Hot Chocolate"),
+        basePrice: 60,
+        description: localized("شوكولاتة ساخنة غنية وكريمية محضّرة بالحليب الطازج", "Rich, velvety hot chocolate crafted with steamed fresh milk"),
+      },
+      {
+        name: localized("هوت مارشميلو", "Hot Marshmallow"),
+        basePrice: 65,
+        description: localized("هوت شوكليت دافئ مغطى بقطع المارشميلو الذائبة", "Creamy hot chocolate topped with soft, melting marshmallows"),
+      },
+      {
+        name: localized("هوت لوتس", "Hot Lotus"),
+        basePrice: 70,
+        description: localized("مشروب ساخن غني بزبدة وبسكويت اللوتس المكرمل", "Warm creamy drink infused with spiced caramelized Lotus Biscoff"),
+      },
+      {
+        name: localized("هوت فستق", "Hot Pistachio"),
+        basePrice: 90,
+        featured: true,
+        description: localized("مشروب ساخن فاخر بكريمة الفستق الغنية والحليب الدافئ", "Indulgent hot steamed milk blended with rich pistachio cream"),
+      },
+      {
+        name: localized("هوت أوريو", "Hot Oreo"),
+        basePrice: 70,
+        description: localized("شوكولاتة ساخنة كريمية ممزوجة بقطع بسكويت الأوريو", "Warm chocolate milk blended with crunchy Oreo cookie crumbles"),
+      },
+      {
+        name: localized("هوت كيندر", "Hot Kinder"),
+        basePrice: 80,
+        description: localized("مشروب ساخن كريمي بنكهة شوكولاتة الكيندر الذائبة", "Silky hot drink melted with creamy Kinder milk chocolate"),
+      },
+      {
+        name: localized("سحلب سادة", "Plain Sahlab"),
+        basePrice: 45,
+        description: localized("سحلب مصري دافئ بقوام كريمي ناعم ورشة قرفة وجوز هند", "Traditional warm creamy sahlab dusted with cinnamon and coconut"),
+      },
+      {
+        name: localized("سحلب مكسرات", "Nuts Sahlab"),
+        basePrice: 80,
+        description: localized("سحلب كريمي ساخن غني بتشكيلة مكسرات محمّصة فاخرة", "Rich warm sahlab generously topped with roasted assorted nuts"),
+      },
+      {
+        name: localized("سحلب فواكه", "Fruits Sahlab"),
+        basePrice: 60,
+        description: localized("سحلب دافئ وكريمي مزين بقطع فواكه طازجة موسمية", "Velvety warm sahlab topped with colorful fresh seasonal fruits"),
+      },
+      {
+        name: localized("سحلب نوتيلا", "Nutella Sahlab"),
+        basePrice: 70,
+        description: localized("سحلب ساخن ممزوج بصوص شوكولاتة النوتيلا الغنية بالبندق", "Warm creamy sahlab swirled with rich hazelnut Nutella"),
+      },
     ],
   },
   {
@@ -201,6 +363,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
       {
         name: localized("اسبريسو", "Espresso"),
         basePrice: 45,
+        description: localized("جرعة اسبريسو مركّزة بكريما ذهبية غنية ونكهة قوية", "Intense freshly pulled espresso shot crowned with golden crema"),
         variantGroups: [
           {
             name: localized("الحجم", "Size"),
@@ -213,22 +376,87 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
           },
         ],
       },
-      { name: localized("أفوجاتو", "Affogato"), basePrice: 65 },
-      { name: localized("كومبانا", "Espresso Con Panna"), basePrice: 60 },
-      { name: localized("أمريكانو", "Americano"), basePrice: 55 },
-      { name: localized("كابتشينو كلاسيك", "Classic Cappuccino"), basePrice: 65 },
-      { name: localized("كابتشينو فليفر", "Flavored Cappuccino"), basePrice: 70 },
-      { name: localized("لاتيه", "Latte"), basePrice: 60 },
-      { name: localized("ميكاتو", "Macchiato"), basePrice: 55 },
-      { name: localized("كورتادو", "Cortado"), basePrice: 60 },
-      { name: localized("فلات وايت", "Flat White"), basePrice: 55 },
-      { name: localized("سينابون لاتيه", "Cinnabon Latte"), basePrice: 70 },
-      { name: localized("سبانش لاتيه", "Spanish Latte"), basePrice: 80, featured: true },
-      { name: localized("موكا كلاسيك", "Classic Mocha"), basePrice: 70 },
-      { name: localized("ماتشا لاتيه", "Matcha Latte"), basePrice: 85 },
-      { name: localized("موكا لوتس", "Lotus Mocha"), basePrice: 75 },
-      { name: localized("وايت موكا", "White Mocha"), basePrice: 70 },
-      { name: localized("موكا فستق", "Pistachio Mocha"), basePrice: 85 },
+      {
+        name: localized("أفوجاتو", "Affogato"),
+        basePrice: 65,
+        description: localized("بولة آيس كريم فانيلا غارقة في جرعة اسبريسو ساخنة", "Creamy vanilla ice cream drowned in a hot shot of rich espresso"),
+      },
+      {
+        name: localized("كومبانا", "Espresso Con Panna"),
+        basePrice: 60,
+        description: localized("اسبريسو ساخن قوي مزين بطبقة كريمة مخفوقة ناعمة", "Bold hot espresso topped with a dollop of velvety whipped cream"),
+      },
+      {
+        name: localized("أمريكانو", "Americano"),
+        basePrice: 55,
+        description: localized("اسبريسو غني ممزوج بالماء الساخن لمذاق قهوة متوازن", "Fresh espresso lengthened with hot water for a smooth, clean cup"),
+      },
+      {
+        name: localized("كابتشينو كلاسيك", "Classic Cappuccino"),
+        basePrice: 65,
+        description: localized("توازن مثالي بين الاسبريسو والحليب المبخر والفوم الكثيف", "Classic balance of espresso, steamed milk, and thick velvety foam"),
+      },
+      {
+        name: localized("كابتشينو فليفر", "Flavored Cappuccino"),
+        basePrice: 70,
+        description: localized("كابتشينو كريمي ساخن مضاف إليه نكهتك المفضلة", "Creamy hot cappuccino infused with your choice of sweet syrup"),
+      },
+      {
+        name: localized("لاتيه", "Latte"),
+        basePrice: 60,
+        description: localized("اسبريسو ناعم مع حليب مبخر دافئ وطبقة فوم خفيفة", "Smooth espresso combined with steamed milk and a light microfoam"),
+      },
+      {
+        name: localized("ميكاتو", "Macchiato"),
+        basePrice: 55,
+        description: localized("اسبريسو مركز مزيّن بلمسة خفيفة من فوم الحليب", "Rich espresso marked with a delicate touch of steamed milk foam"),
+      },
+      {
+        name: localized("كورتادو", "Cortado"),
+        basePrice: 60,
+        description: localized("كمية متساوية من الاسبريسو والحليب الدافئ لمذاق قوي وناعم", "Equal parts bold espresso and warm milk for a balanced, silky sip"),
+      },
+      {
+        name: localized("فلات وايت", "Flat White"),
+        basePrice: 55,
+        description: localized("اسبريسو غني مع حليب مخملي وفوم ناعم رقيق", "Velvety microfoamed milk poured over a rich double espresso base"),
+      },
+      {
+        name: localized("سينابون لاتيه", "Cinnabon Latte"),
+        basePrice: 70,
+        description: localized("لاتيه دافئ بنكهة السينابون والقرفة والسكر البني الغني", "Warm latte infused with cinnamon roll spice and sweet caramelized notes"),
+      },
+      {
+        name: localized("سبانش لاتيه", "Spanish Latte"),
+        basePrice: 80,
+        featured: true,
+        description: localized("اسبريسو ساخن مع حليب مبخر وحليب مكثف محلى كريمي", "Hot espresso blended with steamed milk and rich sweetened condensed milk"),
+      },
+      {
+        name: localized("موكا كلاسيك", "Classic Mocha"),
+        basePrice: 70,
+        description: localized("مزيج دافئ من الاسبريسو والشوكولاتة الغنية والحليب المبخر", "Warm fusion of espresso, rich dark chocolate, and steamed milk"),
+      },
+      {
+        name: localized("ماتشا لاتيه", "Matcha Latte"),
+        basePrice: 85,
+        description: localized("شاي ماتشا أخضر ياباني مخفوق مع حليب ساخن كريمي", "Ceremonial-style green matcha whisked into silky steamed milk"),
+      },
+      {
+        name: localized("موكا لوتس", "Lotus Mocha"),
+        basePrice: 75,
+        description: localized("اسبريسو وشوكولاتة مع زبدة اللوتس المكرملة والحليب الساخن", "Hot mocha enriched with caramelized Lotus Biscoff spread and steamed milk"),
+      },
+      {
+        name: localized("وايت موكا", "White Mocha"),
+        basePrice: 70,
+        description: localized("اسبريسو دافئ ممزوج بالشوكولاتة البيضاء الكريمية والحليب", "Smooth espresso melted with sweet white chocolate and steamed milk"),
+      },
+      {
+        name: localized("موكا فستق", "Pistachio Mocha"),
+        basePrice: 85,
+        description: localized("اسبريسو وشوكولاتة مع كريمة الفستق الفاخرة والحليب الساخن", "Rich hot mocha layered with creamy roasted pistachio and espresso"),
+      },
     ],
   },
   {
@@ -239,16 +467,19 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
       {
         name: localized("قهوة تركي سادة", "Plain Turkish Coffee"),
         basePrice: 35,
+        description: localized("قهوة تركي أصيلة بوِش غني محضّرة بدرجة التحميص المفضلة", "Authentic finely ground Turkish coffee brewed with rich foam to your roast preference"),
         variantGroups: SINGLE_DOUBLE_COFFEE_GROUPS,
       },
       {
         name: localized("قهوة تركي محوج", "Spiced Turkish Coffee"),
         basePrice: 35,
+        description: localized("قهوة تركي محوجة بالهيل والتوابل العطرية الشرقية الأصيلة", "Traditional Turkish coffee infused with aromatic cardamom and oriental spices"),
         variantGroups: SINGLE_DOUBLE_COFFEE_GROUPS,
       },
       {
         name: localized("قهوة كولومبي", "Colombian Coffee"),
         basePrice: 35,
+        description: localized("بن كولومبي فاخر بقوام متوازن ونكهة غنية بدرجة تحميصك", "Premium Colombian coffee with a smooth body and rich aroma in your chosen roast"),
         variantGroups: SINGLE_DOUBLE_COFFEE_GROUPS,
       },
     ],
@@ -258,11 +489,31 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("قهوة فرنسية كريمية بنكهات متنوعة", "Creamy French coffee in classic and specialty flavors"),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("فرنسي كلاسيك", "Classic French Coffee"), basePrice: 60 },
-      { name: localized("فرنسي بندق", "Hazelnut French Coffee"), basePrice: 70 },
-      { name: localized("فرنسي شوكولاتة", "Chocolate French Coffee"), basePrice: 60 },
-      { name: localized("فرنسي فستق", "Pistachio French Coffee"), basePrice: 80 },
-      { name: localized("فرنسي كراميل", "Caramel French Coffee"), basePrice: 60 },
+      {
+        name: localized("فرنسي كلاسيك", "Classic French Coffee"),
+        basePrice: 60,
+        description: localized("قهوة فرنسية ناعمة مطبوخة بالحليب الساخن وقوام كريمي", "Smooth classic French coffee simmered with hot creamy milk"),
+      },
+      {
+        name: localized("فرنسي بندق", "Hazelnut French Coffee"),
+        basePrice: 70,
+        description: localized("قهوة فرنسية بالحليب غنية بنكهة البندق المحمّص العطري", "Creamy French coffee infused with warm roasted hazelnut flavor"),
+      },
+      {
+        name: localized("فرنسي شوكولاتة", "Chocolate French Coffee"),
+        basePrice: 60,
+        description: localized("قهوة فرنسية بالحليب ممزوجة بلمسة شوكولاتة غنية ودافئة", "Velvety French milk coffee blended with rich chocolate notes"),
+      },
+      {
+        name: localized("فرنسي فستق", "Pistachio French Coffee"),
+        basePrice: 80,
+        description: localized("قهوة فرنسية كريمية بنكهة الفستق الفاخر والمميز", "Luxurious creamy French coffee infused with roasted pistachio"),
+      },
+      {
+        name: localized("فرنسي كراميل", "Caramel French Coffee"),
+        basePrice: 60,
+        description: localized("قهوة فرنسية بالحليب محلاة بصوص الكراميل الذهبي الدافئ", "Silky French milk coffee swirled with sweet golden caramel"),
+      },
     ],
   },
   {
@@ -274,6 +525,7 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
         name: localized("بوبا تي", "Boba Tea"),
         basePrice: 50,
         featured: true,
+        description: localized("مشروب بوبا مثلج ومنعش مع كرات البوبا بنكهتك المفضلة", "Chilled refreshing boba tea served with popping pearls in your chosen flavor"),
         variantGroups: [
           {
             name: localized("النكهة", "Flavor"),
@@ -292,15 +544,51 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
           },
         ],
       },
-      { name: localized("آيس تي بندق", "Hazelnut Iced Tea"), basePrice: 45 },
-      { name: localized("آيس بلاك تي", "Iced Black Tea"), basePrice: 40 },
-      { name: localized("آيس تي فانيلا", "Vanilla Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي ليمون", "Lemon Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي خوخ", "Peach Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي باشون فروت", "Passion Fruit Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي فراولة", "Strawberry Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي بلوبيري", "Blueberry Iced Tea"), basePrice: 45 },
-      { name: localized("آيس تي ميكس بيري", "Mix Berry Iced Tea"), basePrice: 45 },
+      {
+        name: localized("آيس تي بندق", "Hazelnut Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج بارد بنكهة البندق المحمّص الناعمة والمميزة", "Chilled brewed iced tea infused with smooth roasted hazelnut"),
+      },
+      {
+        name: localized("آيس بلاك تي", "Iced Black Tea"),
+        basePrice: 40,
+        description: localized("شاي أسود مثلج ومنعش يقدم مع الثلج لطعم نقي وكلاسيكي", "Crisp freshly brewed black tea served cold over ice"),
+      },
+      {
+        name: localized("آيس تي فانيلا", "Vanilla Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج ناعم بلمسة فانيلا عطرية ومنعشة", "Refreshing iced tea delicately scented with sweet vanilla"),
+      },
+      {
+        name: localized("آيس تي ليمون", "Lemon Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج منعش ممزوج بعصير الليمون الحامض البارد", "Zesty chilled iced tea brightened with crisp lemon flavor"),
+      },
+      {
+        name: localized("آيس تي خوخ", "Peach Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج بارد بنكهة الخوخ الصيفي الحلو والمنعش", "Cool brewed iced tea infused with juicy sweet peach"),
+      },
+      {
+        name: localized("آيس تي باشون فروت", "Passion Fruit Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج استوائي بنكهة الباشون فروت المنعشة", "Vibrant chilled iced tea bursting with tangy tropical passion fruit"),
+      },
+      {
+        name: localized("آيس تي فراولة", "Strawberry Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج بارد ممزوج بنكهة الفراولة الحلوة المنعشة", "Chilled iced tea blended with sweet, fruity strawberry notes"),
+      },
+      {
+        name: localized("آيس تي بلوبيري", "Blueberry Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج منعش بنكهة التوت الأزرق الغني", "Refreshing iced tea infused with juicy wild blueberry"),
+      },
+      {
+        name: localized("آيس تي ميكس بيري", "Mix Berry Iced Tea"),
+        basePrice: 45,
+        description: localized("شاي مثلج بارد بخليط التوت المشكل المنعش", "Cool iced tea packed with a vibrant mixed berry blend"),
+      },
     ],
   },
   {
@@ -308,19 +596,72 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("عصائر فواكه طازجة 100%", "Freshly squeezed natural fruit juices"),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("أفوكادو عسل", "Avocado Honey"), basePrice: 90 },
-      { name: localized("أفوكادو عسل ومكسرات", "Avocado Honey & Nuts"), basePrice: 130, featured: true },
-      { name: localized("كيوي", "Kiwi"), basePrice: 85 },
-      { name: localized("فراولة", "Strawberry"), basePrice: 60 },
-      { name: localized("بطيخ", "Watermelon"), basePrice: 65 },
-      { name: localized("مانجو", "Mango"), basePrice: 70 },
-      { name: localized("موز حليب", "Banana Milk"), basePrice: 60 },
-      { name: localized("بلح حليب", "Dates Milk"), basePrice: 60 },
-      { name: localized("خوخ", "Peach"), basePrice: 60 },
-      { name: localized("رمان", "Pomegranate"), basePrice: 60 },
-      { name: localized("ليمون نعناع", "Lemon Mint"), basePrice: 50 },
-      { name: localized("برتقال", "Orange"), basePrice: 60 },
-      { name: localized("برتقال بيور", "Pure Orange"), basePrice: 80 },
+      {
+        name: localized("أفوكادو عسل", "Avocado Honey"),
+        basePrice: 90,
+        description: localized("أفوكادو طازج كريمي محلى بعسل النحل الطبيعي", "Creamy fresh avocado blended smoothly with natural honey"),
+      },
+      {
+        name: localized("أفوكادو عسل ومكسرات", "Avocado Honey & Nuts"),
+        basePrice: 130,
+        featured: true,
+        description: localized("أفوكادو طازج غني بالعسل الطبيعي وتشكيلة مكسرات فاخرة", "Rich fresh avocado smoothie topped with pure honey and crunchy nuts"),
+      },
+      {
+        name: localized("كيوي", "Kiwi"),
+        basePrice: 85,
+        description: localized("عصير كيوي طازج ومنعش بطعم حلو وحامض متوازن", "Freshly blended kiwi juice with a bright sweet-tart flavor"),
+      },
+      {
+        name: localized("فراولة", "Strawberry"),
+        basePrice: 60,
+        description: localized("عصير فراولة طبيعي طازج بقوام غني ومذاق حلو", "Fresh natural strawberry juice blended thick and sweet"),
+      },
+      {
+        name: localized("بطيخ", "Watermelon"),
+        basePrice: 65,
+        description: localized("عصير بطيخ طازج مثلج ومنعش مثالي للأيام الحارة", "Chilled freshly pressed watermelon juice, light and ultra-refreshing"),
+      },
+      {
+        name: localized("مانجو", "Mango"),
+        basePrice: 70,
+        description: localized("عصير مانجو طبيعي ثقيل وغني بأجود أنواع المانجو", "Thick, luscious fresh mango juice made from ripe sweet mangoes"),
+      },
+      {
+        name: localized("موز حليب", "Banana Milk"),
+        basePrice: 60,
+        description: localized("موز طازج مخفوق مع الحليب البارد لقوام كريمي مغذّي", "Ripe bananas blended with cold fresh milk for a creamy classic"),
+      },
+      {
+        name: localized("بلح حليب", "Dates Milk"),
+        basePrice: 60,
+        description: localized("بلح طبيعي غني مخفوق مع الحليب البارد لطاقة طبيعية", "Naturally sweet dates blended with cold milk for a wholesome treat"),
+      },
+      {
+        name: localized("خوخ", "Peach"),
+        basePrice: 60,
+        description: localized("عصير خوخ طازج ناعم بطعم فاكهي غني ومنعش", "Smooth, refreshing juice pressed from sweet ripe peaches"),
+      },
+      {
+        name: localized("رمان", "Pomegranate"),
+        basePrice: 60,
+        description: localized("عصير رمان طبيعي طازج غني بمضادات الأكسدة", "Freshly pressed ruby pomegranate juice with a crisp natural tang"),
+      },
+      {
+        name: localized("ليمون نعناع", "Lemon Mint"),
+        basePrice: 50,
+        description: localized("ليمون طازج مخفوق مع أوراق النعناع الفريش والثلج", "Zesty fresh lemon blended with crisp mint leaves and crushed ice"),
+      },
+      {
+        name: localized("برتقال", "Orange"),
+        basePrice: 60,
+        description: localized("عصير برتقال طازج ومنعش غني بفيتامين سي", "Refreshing freshly squeezed orange juice served chilled"),
+      },
+      {
+        name: localized("برتقال بيور", "Pure Orange"),
+        basePrice: 80,
+        description: localized("عصير برتقال طبيعي 100% بدون أي إضافات أو ماء", "100% pure freshly squeezed orange juice with zero water or additives"),
+      },
     ],
   },
   {
@@ -383,26 +724,126 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("ميلك شيك كريمي أو زبادي خلاط بنكهاتك المفضلة", "Creamy milkshakes or blended yogurt in your favorite flavors"),
     image: "/products/drinks.jpg",
     items: [
-      { name: localized("لبان", "Bubblegum"), basePrice: 70, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("فانيلا", "Vanilla"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("فستق", "Pistachio"), basePrice: 100, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("شوكليت", "Chocolate"), basePrice: 90, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("سنيكرز", "Snickers"), basePrice: 100, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("ميكس فواكه", "Mix Fruits"), basePrice: 90, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("باشون فروت", "Passion Fruit"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("فراولة", "Strawberry"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("أناناس", "Pineapple"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("بلوبيري", "Blueberry"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("ميكس بيري", "Mix Berry"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("راسبيري", "Raspberry"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("كراميل", "Caramel"), basePrice: 90, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("أوريو", "Oreo"), basePrice: 90, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("مانجو", "Mango"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("كيوي", "Kiwi"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("تفاح أخضر", "Green Apple"), basePrice: 80, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("أفوجاتو", "Affogato"), basePrice: 90, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("لوتس", "Lotus"), basePrice: 100, variantGroups: MILKSHAKE_YOGURT_GROUP },
-      { name: localized("كيندر", "Kinder"), basePrice: 100, variantGroups: MILKSHAKE_YOGURT_GROUP },
+      {
+        name: localized("لبان", "Bubblegum"),
+        basePrice: 70,
+        description: localized("ميلك شيك كريمي أو زبادي بارد بنكهة اللبان المميزة", "Creamy milkshake or chilled blended yogurt in fun bubblegum flavor"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("فانيلا", "Vanilla"),
+        basePrice: 80,
+        description: localized("ميلك شيك كلاسيكي أو زبادي خلاط بنكهة الفانيلا الغنية", "Classic creamy milkshake or blended yogurt with rich vanilla"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("فستق", "Pistachio"),
+        basePrice: 100,
+        description: localized("ميلك شيك فاخر أو زبادي بارد بنكهة الفستق الكريمي", "Indulgent milkshake or chilled yogurt infused with creamy pistachio"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("شوكليت", "Chocolate"),
+        basePrice: 90,
+        description: localized("ميلك شيك غني أو زبادي خلاط بنكهة الشوكولاتة الفاخرة", "Rich velvety milkshake or blended yogurt packed with chocolate"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("سنيكرز", "Snickers"),
+        basePrice: 100,
+        description: localized("ميلك شيك أو زبادي ممزوج بشوكولاتة السنيكرز والكراميل والفول السوداني", "Creamy milkshake or yogurt blended with Snickers chocolate, caramel & peanuts"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("ميكس فواكه", "Mix Fruits"),
+        basePrice: 90,
+        description: localized("ميلك شيك أو زبادي خلاط غني بخليط الفواكه المنعشة", "Refreshing milkshake or blended yogurt made with mixed fruit flavors"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("باشون فروت", "Passion Fruit"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي بارد بنكهة الباشون فروت الاستوائية", "Smooth milkshake or chilled yogurt with tangy tropical passion fruit"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("فراولة", "Strawberry"),
+        basePrice: 80,
+        description: localized("ميلك شيك كريمي أو زبادي خلاط بنكهة الفراولة الطازجة", "Sweet creamy milkshake or blended yogurt with fresh strawberry flavor"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("أناناس", "Pineapple"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي منعش بنكهة الأناناس الاستوائي", "Cool creamy milkshake or blended yogurt with sweet pineapple"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("بلوبيري", "Blueberry"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي بارد بنكهة التوت الأزرق اللذيذ", "Velvety milkshake or chilled yogurt swirled with juicy blueberry"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("ميكس بيري", "Mix Berry"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي خلاط بنكهة التوت المشكل المنعش", "Creamy milkshake or blended yogurt bursting with mixed berries"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("راسبيري", "Raspberry"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي بارد بنكهة التوت الأحمر المنعشة", "Smooth milkshake or chilled yogurt infused with bright raspberry"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("كراميل", "Caramel"),
+        basePrice: 90,
+        description: localized("ميلك شيك كريمي أو زبادي خلاط بصوص الكراميل الذهبي", "Rich milkshake or blended yogurt swirled with golden caramel"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("أوريو", "Oreo"),
+        basePrice: 90,
+        description: localized("ميلك شيك أو زبادي مخفوق بقطع بسكويت الأوريو المقرمشة", "Thick milkshake or chilled yogurt blended with crunchy Oreo cookies"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("مانجو", "Mango"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي بارد بنكهة المانجو الاستوائية الغنية", "Smooth milkshake or chilled yogurt infused with sweet ripe mango"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("كيوي", "Kiwi"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي منعش بنكهة الكيوي الحامض الحلو", "Refreshing milkshake or blended yogurt with lively kiwi flavor"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("تفاح أخضر", "Green Apple"),
+        basePrice: 80,
+        description: localized("ميلك شيك أو زبادي بارد بنكهة التفاح الأخضر المنعش", "Crisp, cool milkshake or blended yogurt with tangy green apple"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("أفوجاتو", "Affogato"),
+        basePrice: 90,
+        description: localized("ميلك شيك أو زبادي كريمي ممزوج بجرعة اسبريسو غنية", "Creamy milkshake or yogurt blended with a bold espresso shot"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("لوتس", "Lotus"),
+        basePrice: 100,
+        description: localized("ميلك شيك فاخر أو زبادي خلاط بزبدة وبسكويت اللوتس", "Rich milkshake or blended yogurt made with caramelized Lotus Biscoff"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
+      {
+        name: localized("كيندر", "Kinder"),
+        basePrice: 100,
+        description: localized("ميلك شيك كريمي أو زبادي بارد بشوكولاتة الكيندر اللذيذة", "Decadent milkshake or chilled yogurt blended with Kinder chocolate"),
+        variantGroups: MILKSHAKE_YOGURT_GROUP,
+      },
     ],
   },
   {
@@ -519,20 +960,91 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("وافل طازج ومقرمش بصوصات غنية", "Fresh crispy waffles with rich toppings"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("وافل سنيكرز", "Snickers Waffle"), basePrice: 140, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل بنانا نوتيلا", "Banana Nutella Waffle"), basePrice: 120, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل ميكس اسبشيال", "Special Mix Waffle"), basePrice: 120, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل نوتيلا", "Nutella Waffle"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل وايت شوكليت", "White Chocolate Waffle"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل كراميل", "Caramel Waffle"), basePrice: 95, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل أوريو", "Oreo Waffle"), basePrice: 120, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل ميكس شوكليت", "Mix Chocolate Waffle"), basePrice: 115, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل فواكه", "Fruits Waffle"), basePrice: 140, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل كيندر", "Kinder Waffle"), basePrice: 130, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل فستق", "Pistachio Waffle"), basePrice: 140, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل لوتس", "Lotus Waffle"), basePrice: 120, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل ميكس فستق ولوتس", "Pistachio & Lotus Mix Waffle"), basePrice: 150, featured: true, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وافل دارك شوكليت", "Dark Chocolate Waffle"), basePrice: 95, extraGroups: DESSERT_EXTRAS },
+      {
+        name: localized("وافل سنيكرز", "Snickers Waffle"),
+        basePrice: 140,
+        description: localized("وافل ذهبي مقرمش مغطى بالشوكولاتة والكراميل وقطع السنيكرز", "Golden crispy waffle loaded with chocolate, caramel, and Snickers chunks"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل بنانا نوتيلا", "Banana Nutella Waffle"),
+        basePrice: 120,
+        description: localized("وافل طازج دافئ مغطى بشرائح الموز الطازج وشوكولاتة النوتيلا", "Warm crispy waffle topped with fresh banana slices and creamy Nutella"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل ميكس اسبشيال", "Special Mix Waffle"),
+        basePrice: 120,
+        description: localized("وافل مقرمش بتشكيلة صوصاتنا الخاصة الغنية والمميزة", "Freshly baked waffle drizzled with our signature house sauce blend"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل نوتيلا", "Nutella Waffle"),
+        basePrice: 100,
+        description: localized("وافل بلجيكي طازج غارق في شوكولاتة النوتيلا بالبندق", "Warm crispy waffle generously coated with rich hazelnut Nutella"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل وايت شوكليت", "White Chocolate Waffle"),
+        basePrice: 100,
+        description: localized("وافل ذهبي ساخن مغطى بصوص الشوكولاتة البيضاء الكريمية", "Crispy golden waffle drizzled with silky melted white chocolate"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل كراميل", "Caramel Waffle"),
+        basePrice: 95,
+        description: localized("وافل طازج ومقرمش مغطى بصوص الكراميل الذهبي الغني", "Warm waffle finished with smooth, buttery golden caramel sauce"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل أوريو", "Oreo Waffle"),
+        basePrice: 120,
+        description: localized("وافل مقرمش بصوص الشوكولاتة وقطع بسكويت الأوريو المقرمشة", "Fresh waffle topped with chocolate sauce and crushed Oreo cookies"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل ميكس شوكليت", "Mix Chocolate Waffle"),
+        basePrice: 115,
+        description: localized("وافل ساخن بمزيج الشوكولاتة الداكنة والبيضاء والنوتيلا", "Warm waffle drizzled with a decadent trio of milk, white & dark chocolate"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل فواكه", "Fruits Waffle"),
+        basePrice: 140,
+        description: localized("وافل طازج مزين بتشكيلة فواكه موسمية طازجة وصوص غني", "Crispy waffle topped with colorful fresh seasonal fruits and sweet drizzle"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل كيندر", "Kinder Waffle"),
+        basePrice: 130,
+        description: localized("وافل مقرمش مغطى بصوص شوكولاتة الكيندر الكريمية الذائبة", "Fresh waffle layered with creamy melted Kinder chocolate sauce"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل فستق", "Pistachio Waffle"),
+        basePrice: 140,
+        description: localized("وافل ساخن غني بكريمة الفستق الفاخرة ورشة فستق مجروش", "Golden waffle smothered in rich pistachio cream and crushed pistachios"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل لوتس", "Lotus Waffle"),
+        basePrice: 120,
+        description: localized("وافل طازج مغطى بزبدة اللوتس الذائبة وبسكويت اللوتس المطحون", "Warm waffle coated with melted Lotus Biscoff spread and biscuit crumbs"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل ميكس فستق ولوتس", "Pistachio & Lotus Mix Waffle"),
+        basePrice: 150,
+        featured: true,
+        description: localized("وافل مقرمش يجمع بين كريمة الفستق الفاخرة وزبدة اللوتس الذائبة", "Crispy waffle combining luscious pistachio cream and caramelized Lotus Biscoff"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وافل دارك شوكليت", "Dark Chocolate Waffle"),
+        basePrice: 95,
+        description: localized("وافل طازج مغطى بصوص الشوكولاتة الداكنة الغنية لمحبي الطعم القوي", "Warm crispy waffle drizzled with intense, rich dark chocolate"),
+        extraGroups: DESSERT_EXTRAS,
+      },
     ],
   },
   {
@@ -540,19 +1052,98 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("بان كيك وميني بان كيك طازج بأشهى الصوصات", "Fluffy pancakes & mini pancakes with signature toppings"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("نوتيلا", "Nutella"), basePrice: 110, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("وايت شوكليت", "White Chocolate"), basePrice: 110, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("فستق", "Pistachio"), basePrice: 145, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("لوتس", "Lotus"), basePrice: 125, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("كيندر", "Kinder"), basePrice: 135, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("سنيكرز", "Snickers"), basePrice: 145, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("أوريو", "Oreo"), basePrice: 125, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("ميكس شوكليت", "Mix Chocolate"), basePrice: 120, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("فواكه", "Fruits"), basePrice: 145, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("كراميل", "Caramel"), basePrice: 100, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("ميكس اسبشيال", "Special Mix"), basePrice: 125, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("ميكس فستق ولوتس", "Pistachio & Lotus Mix"), basePrice: 150, featured: true, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
-      { name: localized("دارك شوكليت", "Dark Chocolate"), basePrice: 100, variantGroups: PANCAKE_STYLE_GROUP, extraGroups: DESSERT_EXTRAS },
+      {
+        name: localized("نوتيلا", "Nutella"),
+        basePrice: 110,
+        description: localized("بان كيك أو ميني بان كيك هش ودافئ مغطى بشوكولاتة النوتيلا", "Warm fluffy pancakes or mini pancakes smothered in creamy Nutella"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("وايت شوكليت", "White Chocolate"),
+        basePrice: 110,
+        description: localized("بان كيك أو ميني بان كيك طازج بصوص الشوكولاتة البيضاء الناعمة", "Fluffy pancakes or mini pancakes drizzled with silky white chocolate"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("فستق", "Pistachio"),
+        basePrice: 145,
+        description: localized("بان كيك أو ميني بان كيك غني بكريمة الفستق الفاخرة", "Warm pancakes or mini pancakes topped with rich pistachio cream"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("لوتس", "Lotus"),
+        basePrice: 125,
+        description: localized("بان كيك أو ميني بان كيك بزبدة اللوتس الذائبة وبسكويت اللوتس", "Fluffy pancakes or mini pancakes coated with Lotus Biscoff spread and crumbs"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("كيندر", "Kinder"),
+        basePrice: 135,
+        description: localized("بان كيك أو ميني بان كيك دافئ بصوص شوكولاتة الكيندر الكريمية", "Warm pancakes or mini pancakes layered with melted Kinder chocolate"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("سنيكرز", "Snickers"),
+        basePrice: 145,
+        description: localized("بان كيك أو ميني بان كيك بالشوكولاتة والكراميل وقطع السنيكرز", "Fluffy pancakes or mini pancakes loaded with chocolate, caramel & Snickers"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("أوريو", "Oreo"),
+        basePrice: 125,
+        description: localized("بان كيك أو ميني بان كيك بصوص الشوكولاتة وقطع الأوريو المقرمشة", "Warm pancakes or mini pancakes topped with chocolate and crushed Oreos"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("ميكس شوكليت", "Mix Chocolate"),
+        basePrice: 120,
+        description: localized("بان كيك أو ميني بان كيك بتشكيلة الشوكولاتة الداكنة والبيضاء والحليب", "Fluffy pancakes or mini pancakes drizzled with milk, white & dark chocolate"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("فواكه", "Fruits"),
+        basePrice: 145,
+        description: localized("بان كيك أو ميني بان كيك طازج مزين بتشكيلة فواكه موسمية", "Warm fluffy pancakes or mini pancakes topped with fresh seasonal fruits"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("كراميل", "Caramel"),
+        basePrice: 100,
+        description: localized("بان كيك أو ميني بان كيك هش بصوص الكراميل الذهبي الدافئ", "Fluffy pancakes or mini pancakes drizzled with warm golden caramel"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("ميكس اسبشيال", "Special Mix"),
+        basePrice: 125,
+        description: localized("بان كيك أو ميني بان كيك بتشكيلة صوصاتنا الخاصة المميزة", "Warm pancakes or mini pancakes topped with our signature house sauces"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("ميكس فستق ولوتس", "Pistachio & Lotus Mix"),
+        basePrice: 150,
+        featured: true,
+        description: localized("بان كيك أو ميني بان كيك فاخر بكريمة الفستق وزبدة اللوتس", "Fluffy pancakes or mini pancakes combining pistachio cream and Lotus Biscoff"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("دارك شوكليت", "Dark Chocolate"),
+        basePrice: 100,
+        description: localized("بان كيك أو ميني بان كيك دافئ بصوص الشوكولاتة الداكنة الغنية", "Warm fluffy pancakes or mini pancakes coated with rich dark chocolate"),
+        variantGroups: PANCAKE_STYLE_GROUP,
+        extraGroups: DESSERT_EXTRAS,
+      },
     ],
   },
   {
@@ -560,7 +1151,13 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("كريب حلو محشو كيك وكريمة وأفخم الشوكولاتات", "Sweet crepes stuffed with cake, cream, and premium chocolates"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("كريب دبي", "Dubai Crepe"), basePrice: 130, featured: true, extraGroups: DESSERT_EXTRAS },
+      {
+        name: localized("كريب دبي", "Dubai Crepe"),
+        basePrice: 130,
+        featured: true,
+        description: localized("كريب مقرمش محشو كنافة محمّصة وكريمة الفستق الفاخرة والشوكولاتة", "Signature crispy crepe stuffed with toasted kunafa, pistachio cream & chocolate"),
+        extraGroups: DESSERT_EXTRAS,
+      },
       {
         name: localized("كريب لوتس", "Lotus Crepe"),
         basePrice: 100,
@@ -609,13 +1206,34 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
         description: localized("محشو كيك ووايت شوكليت ومكسرات", "Stuffed with cake, white chocolate & nuts"),
         extraGroups: DESSERT_EXTRAS,
       },
-      { name: localized("بنانا رول نوتيلا", "Banana Nutella Roll"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("براونيز رول", "Brownies Roll"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("فادج رول", "Fudge Roll"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("ريد فيلفت رول نوتيلا وفراولة", "Red Velvet Nutella & Strawberry Roll"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
+      {
+        name: localized("بنانا رول نوتيلا", "Banana Nutella Roll"),
+        basePrice: 100,
+        description: localized("رول كريب محشو موز طازج وغارق في شوكولاتة النوتيلا", "Rolled sweet crepe filled with fresh banana and rich Nutella"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("براونيز رول", "Brownies Roll"),
+        basePrice: 100,
+        description: localized("رول كريب محشو قطع براونيز شوكولاتة دافئة وصوص غني", "Rolled crepe stuffed with fudgy chocolate brownies and rich sauce"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("فادج رول", "Fudge Roll"),
+        basePrice: 100,
+        description: localized("رول كريب محشو كيك فادج شوكولاتة غني وصوص شوكولاتة ذائب", "Rolled crepe packed with decadent chocolate fudge cake and warm drizzle"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("ريد فيلفت رول نوتيلا وفراولة", "Red Velvet Nutella & Strawberry Roll"),
+        basePrice: 100,
+        description: localized("رول كريب محشو كيك ريد فيلفت ونوتيلا وقطع فراولة طازجة", "Rolled crepe filled with red velvet cake, Nutella, and fresh strawberries"),
+        extraGroups: DESSERT_EXTRAS,
+      },
       {
         name: localized("هوهوز / توينكيز رول", "Hohos / Twinkies Roll"),
         basePrice: 100,
+        description: localized("رول كريب محشو هوهوز أو توينكيز حسب اختيارك مع صوص شوكولاتة", "Rolled sweet crepe stuffed with your choice of Hohos or Twinkies and chocolate drizzle"),
         variantGroups: [
           {
             name: localized("الاختيار", "Choice"),
@@ -642,10 +1260,26 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("إضافات لذيذة للحلويات والمشروبات", "Delicious add-ons for desserts and drinks"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("مكسرات", "Nuts"), basePrice: 50 },
-      { name: localized("فواكه", "Fruits"), basePrice: 40 },
-      { name: localized("آيس كريم 1 بولة", "Ice Cream (1 Scoop)"), basePrice: 15 },
-      { name: localized("مارشميلو", "Marshmallow"), basePrice: 20 },
+      {
+        name: localized("مكسرات", "Nuts"),
+        basePrice: 50,
+        description: localized("تشكيلة مكسرات محمّصة فاخرة لإضافتها على طلبك", "Premium roasted assorted nuts to top your favorite treat"),
+      },
+      {
+        name: localized("فواكه", "Fruits"),
+        basePrice: 40,
+        description: localized("قطع فواكه موسمية طازجة مقطّعة يومياً", "Freshly diced seasonal fruits to pair with any dessert"),
+      },
+      {
+        name: localized("آيس كريم 1 بولة", "Ice Cream (1 Scoop)"),
+        basePrice: 15,
+        description: localized("بولة آيس كريم كريمي بارد لإضافتها على الحلويات أو المشروبات", "One creamy scoop of ice cream to elevate any dessert or drink"),
+      },
+      {
+        name: localized("مارشميلو", "Marshmallow"),
+        basePrice: 20,
+        description: localized("قطع مارشميلو طرية لإضافتها على المشروبات الساخنة والحلويات", "Soft fluffy marshmallows to top hot drinks and desserts"),
+      },
     ],
   },
   {
@@ -653,11 +1287,31 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("أطباق فواكه طازجة وفروت سلاد", "Fresh seasonal fruit platters and fruit salads"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("طبق فواكه M", "Fruit Platter M"), basePrice: 150 },
-      { name: localized("طبق فواكه L", "Fruit Platter L"), basePrice: 200 },
-      { name: localized("طبق فواكه XL", "Fruit Platter XL"), basePrice: 280 },
-      { name: localized("فروت سلاد", "Fruit Salad"), basePrice: 70 },
-      { name: localized("فروت سلاد آيس", "Fruit Salad with Ice Cream"), basePrice: 85 },
+      {
+        name: localized("طبق فواكه M", "Fruit Platter M"),
+        basePrice: 150,
+        description: localized("طبق متوسط من الفواكه الموسمية الطازجة المقطّعة بعناية", "Medium platter of freshly cut assorted seasonal fruits"),
+      },
+      {
+        name: localized("طبق فواكه L", "Fruit Platter L"),
+        basePrice: 200,
+        description: localized("طبق كبير غني بتشكيلة متنوعة من الفواكه الطازجة للمشاركة", "Large vibrant platter of assorted fresh fruits, great for sharing"),
+      },
+      {
+        name: localized("طبق فواكه XL", "Fruit Platter XL"),
+        basePrice: 280,
+        description: localized("طبق عائلي كبير جداً بأشهى الفواكه الموسمية الطازجة", "Extra-large family platter loaded with fresh seasonal fruits"),
+      },
+      {
+        name: localized("فروت سلاد", "Fruit Salad"),
+        basePrice: 70,
+        description: localized("سلطة فواكه طازجة مقطّعة مع عصير طبيعي منعش", "Freshly diced mixed fruit salad served with natural fruit juice"),
+      },
+      {
+        name: localized("فروت سلاد آيس", "Fruit Salad with Ice Cream"),
+        basePrice: 85,
+        description: localized("سلطة فواكه طازجة مزينة ببولة آيس كريم كريمي بارد", "Fresh mixed fruit salad topped with a creamy scoop of ice cream"),
+      },
     ],
   },
   {
@@ -665,18 +1319,131 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
     description: localized("حلويات مادنس غنية بالصوصات والشوكولاتة", "Rich Madness desserts loaded with premium sauces"),
     image: "/products/desserts.jpg",
     items: [
-      { name: localized("مادنس أوريو", "Oreo Madness"), basePrice: 110, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس نوتيلا", "Nutella Madness"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس لوتس", "Lotus Madness"), basePrice: 120, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس فستق", "Pistachio Madness"), basePrice: 140, featured: true, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس فراولة", "Strawberry Madness"), basePrice: 110, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس فواكه", "Fruits Madness"), basePrice: 130, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس ميكس شوكليت", "Mix Chocolate Madness"), basePrice: 125, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس كيندر", "Kinder Madness"), basePrice: 130, extraGroups: DESSERT_EXTRAS },
-      { name: localized("مادنس كراميل", "Caramel Madness"), basePrice: 100, extraGroups: DESSERT_EXTRAS },
+      {
+        name: localized("مادنس أوريو", "Oreo Madness"),
+        basePrice: 110,
+        description: localized("طبق مادنس غني بالآيس كريم والصوص وقطع بسكويت الأوريو", "Indulgent Madness bowl layered with ice cream, sauce & crushed Oreos"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس نوتيلا", "Nutella Madness"),
+        basePrice: 100,
+        description: localized("طبق مادنس كريمي غارق في شوكولاتة النوتيلا بالبندق", "Creamy Madness dessert drenched in rich hazelnut Nutella"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس لوتس", "Lotus Madness"),
+        basePrice: 120,
+        description: localized("طبق مادنس غني بزبدة اللوتس الذائبة وبسكويت اللوتس المقرمش", "Rich Madness bowl loaded with melted Lotus Biscoff spread & crumbs"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس فستق", "Pistachio Madness"),
+        basePrice: 140,
+        featured: true,
+        description: localized("طبق مادنس فاخر بكريمة الفستق الغنية ورشة فستق مجروش", "Luxurious Madness bowl topped with creamy pistachio and crushed nuts"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس فراولة", "Strawberry Madness"),
+        basePrice: 110,
+        description: localized("طبق مادنس منعش بقطع الفراولة الطازجة وصوص الفراولة الغني", "Sweet Madness dessert layered with fresh strawberries and berry sauce"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس فواكه", "Fruits Madness"),
+        basePrice: 130,
+        description: localized("طبق مادنس مميز بتشكيلة فواكه موسمية طازجة وصوصات غنية", "Vibrant Madness bowl packed with fresh seasonal fruits and sweet sauces"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس ميكس شوكليت", "Mix Chocolate Madness"),
+        basePrice: 125,
+        description: localized("طبق مادنس لعشاق الشوكولاتة بمزيج الشوكولاتة الداكنة والبيضاء والحليب", "Chocolate lover's Madness bowl with a rich trio of melted chocolates"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس كيندر", "Kinder Madness"),
+        basePrice: 130,
+        description: localized("طبق مادنس كريمي مغطى بشوكولاتة الكيندر الذائبة", "Decadent Madness dessert smothered in creamy melted Kinder chocolate"),
+        extraGroups: DESSERT_EXTRAS,
+      },
+      {
+        name: localized("مادنس كراميل", "Caramel Madness"),
+        basePrice: 100,
+        description: localized("طبق مادنس ناعم مغطى بصوص الكراميل الذهبي اللذيذ", "Smooth Madness bowl drizzled generously with buttery golden caramel"),
+        extraGroups: DESSERT_EXTRAS,
+      },
     ],
   },
 ];
+
+export async function updateCafeDescriptions() {
+  const targetUri = (process.env.TARGET_MONGODB_URI || process.env.MONGODB_URI || "").trim();
+  if (!targetUri) {
+    throw new Error("Missing TARGET_MONGODB_URI (or MONGODB_URI).");
+  }
+
+  const tenantSlug = (process.env.TENANT_SLUG || "waleed-eltantawy").trim().toLowerCase();
+  await mongoose.connect(targetUri);
+
+  const dbName = mongoose.connection.name;
+  const tenant = await Tenant.findOne({ slug: tenantSlug }).lean();
+  if (!tenant) {
+    await mongoose.disconnect();
+    throw new Error(`Tenant "${tenantSlug}" not found in database "${dbName}".`);
+  }
+
+  const existingCategories = await Category.find({ tenantId: tenant._id, deletedAt: null }).lean();
+  const categoryIdByAr = new Map<string, mongoose.Types.ObjectId>();
+  for (const cat of existingCategories) {
+    const arName = cat.name?.ar?.trim();
+    if (arName) categoryIdByAr.set(arName, cat._id as mongoose.Types.ObjectId);
+  }
+
+  let matched = 0;
+  let modified = 0;
+  const missing: string[] = [];
+
+  for (const category of CAFE_MENU_CATEGORIES) {
+    const categoryId = categoryIdByAr.get(category.name.ar.trim());
+    for (const item of category.items) {
+      const filter: Record<string, unknown> = {
+        tenantId: tenant._id,
+        "name.ar": item.name.ar,
+        deletedAt: null,
+      };
+      if (categoryId) {
+        filter.categoryId = categoryId;
+      }
+
+      const result = await Product.updateOne(filter, {
+        $set: { description: item.description },
+      });
+
+      if (result.matchedCount > 0) {
+        matched += result.matchedCount;
+        modified += result.modifiedCount;
+      } else {
+        missing.push(`${category.name.ar} > ${item.name.ar}`);
+      }
+    }
+  }
+
+  await MenuPublication.updateOne(
+    { tenantId: tenant._id },
+    { $inc: { cacheVersion: 1 } },
+  );
+
+  console.log(
+    `Updated descriptions in database "${dbName}" (slug: "${tenantSlug}"): ` +
+      `matched=${matched}, modified=${modified}, missing=${missing.length}.`,
+  );
+  if (missing.length > 0) {
+    console.log("Not found:", missing.slice(0, 10).join(", "));
+  }
+  await mongoose.disconnect();
+}
 
 export async function seedCafeMenu() {
   const targetUri = (process.env.TARGET_MONGODB_URI || process.env.MONGODB_URI || "").trim();
@@ -762,7 +1529,7 @@ export async function seedCafeMenu() {
       tenantId: tenant._id,
       categoryId: category._id,
       name: item.name,
-      description: item.description ?? localized("", ""),
+      description: item.description,
       image: CAFE_MENU_CATEGORIES[categoryIndex].image,
       salesUnit: "piece" as const,
       basePrice: item.basePrice,
@@ -808,7 +1575,12 @@ export async function seedCafeMenu() {
 }
 
 if (process.argv[1]?.endsWith("seed-cafe-menu.ts") || process.argv[1]?.endsWith("seed-cafe-menu.js")) {
-  seedCafeMenu().catch((error) => {
+  const descriptionsOnly =
+    process.env.UPDATE_DESCRIPTIONS_ONLY === "true" ||
+    process.argv.includes("--update-descriptions");
+
+  const runner = descriptionsOnly ? updateCafeDescriptions : seedCafeMenu;
+  runner().catch((error) => {
     console.error(error);
     process.exit(1);
   });

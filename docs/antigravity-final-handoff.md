@@ -763,6 +763,12 @@
 - **Clean Scrollbarless Desktop Category List (`menu-web/src/styles.css`):**
   - Applied `scrollbar-width: none`, `-ms-overflow-style: none`, and `::-webkit-scrollbar { display: none; width: 0; height: 0; }` on `.category-list` (removing extra inline-end gutter padding) so Windows Chromium no longer renders a thick arrowed native scrollbar or squeezes category labels onto two lines while retaining smooth independent wheel/trackpad scrolling.
 
+### 1.63 Bilingual Product Descriptions & Description-Only Updater (2026-12-28)
+
+- **Full Bilingual Cafe Descriptions (`api-server/src/seed-cafe-menu.ts`):**
+  - Populated tailored Arabic + English descriptions across all 196 products (20 categories, 0 missing descriptions), preserving existing ingredient lists on cocktails, soda mixes, Red Bull mixes, and sweet crepes.
+  - Added `updateCafeDescriptions()` triggered via `--update-descriptions` or `UPDATE_DESCRIPTIONS_ONLY=true`, matching products strictly by `(tenantId, categoryId, name.ar)` to update only `description` without altering prices, images, variants, extras, or dashboard edits, and incrementing `MenuPublication.cacheVersion` to bust the public menu cache immediately.
+
 ---
 
 ## 2. Key File Map
