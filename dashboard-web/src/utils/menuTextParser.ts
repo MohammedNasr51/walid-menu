@@ -1,3 +1,9 @@
+export type ParsedImportSize = {
+  labelAr: string;
+  labelEn: string;
+  price: number;
+};
+
 export type ParsedImportItem = {
   id: string;
   nameAr: string;
@@ -5,6 +11,7 @@ export type ParsedImportItem = {
   descriptionAr: string;
   basePrice: number;
   salesUnit: "piece" | "kg";
+  sizes?: ParsedImportSize[];
   needsPriceReview?: boolean;
 };
 
@@ -39,6 +46,71 @@ const LEADING_PRICE_RE = /^\s*\(\s*(\d+(?:\.\d{1,2})?)\s*\)\s*/;
 const QUOTED_DESC_RE = /["“”«]([^"“”«»]{2,})["“”»«]/g;
 const SINGLE_DOUBLE_RE = /\b(single|double|سنجل|دبل)\b/i;
 const NOTE_PAREN_RE = /^\(([^()]{4,})\)$/;
+const SIZE_TOKEN_PAIR_RE = /(صغير|وسط|كبير|سنجل|دبل|small|medium|large|single|double|xxl|xl|xs|[sml])\s*[:\-–—]?\s*\(?\s*(\d+(?:\.\d{1,2})?)\s*\)?|\(\s*(\d+(?:\.\d{1,2})?)\s*\)\s*(صغير|وسط|كبير|سنجل|دبل|small|medium|large|single|double|xxl|xl|xs|[sml])\b/gi;
+
+const SIZE_LABELS: Record<string, { ar: string; en: string }> = {
+  single: { ar: "سنجل", en: "Single" },
+  سنجل: { ar: "سنجل", en: "Single" },
+  double: { ar: "دبل", en: "Double" },
+  دبل: { ar: "دبل", en: "Double" },
+  small: { ar: "صغير", en: "Small" },
+  s: { ar: "صغير", en: "Small" },
+  صغير: { ar: "صغير", en: "Small" },
+  medium: { ar: "وسط", en: "Medium" },
+  m: { ar: "وسط", en: "Medium" },
+  وسط: { ar: "وسط", en: "Medium" },
+  large: { ar: "كبير", en: "Large" },
+  l: { ar: "كبير", en: "Large" },
+  كبير: { ar: "كبير", en: "Large" },
+  xl: { ar: "XL", en: "XL" },
+  xxl: { ar: "XXL", en: "XXL" },
+  xs: { ar: "XS", en: "XS" },
+};
+
+function extractNamedSizes(line: string): { sizes: ParsedImportSize[]; withoutSizes: string } {
+  const sizes: ParsedImportSize[] = [];
+  const seen = new Set<string>();
+  const matches = Array.from(line.matchAll(SIZE_TOKEN_PAIR_RE));
+  if (matches.length < 2) return { sizes: [], withoutSizes: line };
+
+  let remainder = line;
+  for (const match of matches) {
+    const rawLabel = (match[1] || match[4] || "").trim().toLowerCase();
+    const rawPrice = match[2] || match[3] || "";
+    const price = Number.parseFloat(rawPrice);
+    if (!rawLabel || !Number.isFinite(price)) continue;
+    const mapped = SIZE_LABELS[rawLabel] ?? { ar: rawLabel, en: rawLabel };
+    if (seen.has(mapped.ar)) continue;
+    seen.add(mapped.ar);
+    sizes.push({ labelAr: mapped.ar, labelEn: mapped.en, price });
+    remainder = remainder.replace(match[0], " ");
+  }
+
+  if (sizes.length < 2) return { sizes: [], withoutSizes: line };
+  sizes.sort((a, b) => a.price - b.price);
+  return { sizes, withoutSizes: cleanText(remainder) };
+}
+
+function parseCsvSizesCell(rawCell: string): ParsedImportSize[] {
+  if (!rawCell.trim()) return [];
+  const parts = rawCell.split(/[|؛;]/).map((p) => p.trim()).filter(Boolean);
+  const sizes: ParsedImportSize[] = [];
+  for (const part of parts) {
+    const match = part.match(/^([^:=]+)[:=]\s*(\d+(?:\.\d{1,2})?)$/);
+    if (!match) continue;
+    const label = cleanText(match[1]);
+    const price = Number.parseFloat(match[2]);
+    if (!label || !Number.isFinite(price)) continue;
+    const mapped = SIZE_LABELS[label.toLowerCase()];
+    sizes.push({
+      labelAr: mapped ? mapped.ar : label,
+      labelEn: mapped ? mapped.en : label,
+      price,
+    });
+  }
+  sizes.sort((a, b) => a.price - b.price);
+  return sizes;
+}
 
 let uidCounter = 0;
 function nextId(prefix: string): string {
@@ -196,6 +268,7 @@ function parseCsvMenu(raw: string): ParsedMenuResult {
   const nameEnCol = hasHeader ? findCol(["name_en", "الاسم بالإنجليزي", "english", "en"], -1) : -1;
   const priceCol = hasHeader ? findCol(["price", "السعر"], 2) : 2;
   const descCol = hasHeader ? findCol(["description", "desc", "الوصف", "المكونات"], 3) : 3;
+  const sizesCol = hasHeader ? findCol(["sizes", "size", "الأحجام", "الاحجام", "أحجام"], -1) : -1;
   const unitCol = hasHeader ? findCol(["unit", "الوحدة"], -1) : -1;
 
   const dataRows = hasHeader ? rows.slice(1) : rows;
@@ -215,8 +288,12 @@ function parseCsvMenu(raw: string): ParsedMenuResult {
     const parsedPrice = Number.parseFloat(rawPrice);
     const hasValidPrice = Number.isFinite(parsedPrice) && parsedPrice > 0;
     const descriptionAr = descCol >= 0 ? cleanText(cols[descCol] || "") : "";
+    const parsedSizes = sizesCol >= 0 ? parseCsvSizesCell(cols[sizesCol] || "") : [];
     const unitRaw = unitCol >= 0 ? cleanText(cols[unitCol] || "").toLowerCase() : "";
     const salesUnit: "piece" | "kg" = unitRaw === "kg" || unitRaw === "كيلو" ? "kg" : "piece";
+
+    const effectivePrice = parsedSizes.length > 0 ? parsedSizes[0].price : hasValidPrice ? parsedPrice : 0;
+    const priceValid = effectivePrice > 0;
 
     let cat = categoryMap.get(catName);
     if (!cat) {
@@ -235,9 +312,10 @@ function parseCsvMenu(raw: string): ParsedMenuResult {
       nameAr,
       nameEn,
       descriptionAr,
-      basePrice: hasValidPrice ? parsedPrice : 0,
+      basePrice: effectivePrice,
       salesUnit,
-      needsPriceReview: !hasValidPrice,
+      sizes: parsedSizes.length > 0 ? parsedSizes : undefined,
+      needsPriceReview: !priceValid,
     });
   }
 
@@ -346,6 +424,26 @@ function parseFreeTextMenu(raw: string): ParsedMenuResult {
 
     const cat: ParsedImportCategory = currentCategory ?? ensureCategory("أصناف عامة");
     currentCategory = cat;
+
+    // Detect multi-size lines first: e.g. "كولومبي single (35) (40) double" or "بيتزا صغير (80) وسط (110) كبير (140)"
+    const { sizes: namedSizes, withoutSizes } = extractNamedSizes(line);
+    if (namedSizes.length >= 2) {
+      const { description: sizeDesc, remainder: sizeRem } = extractDescription(withoutSizes);
+      const sizeItemName = cleanItemName(sizeRem);
+      if (sizeItemName) {
+        cat.items.push({
+          id: nextId("item"),
+          nameAr: sizeItemName,
+          nameEn: "",
+          descriptionAr: sizeDesc,
+          basePrice: namedSizes[0].price,
+          salesUnit: "piece",
+          sizes: namedSizes,
+        });
+        continue;
+      }
+    }
+
     const { description, remainder } = extractDescription(withoutPrices);
     const itemName = cleanItemName(remainder);
 
@@ -354,7 +452,7 @@ function parseFreeTextMenu(raw: string): ParsedMenuResult {
       continue;
     }
 
-    // Handle Single / Double coffee lines with 2 prices cleanly
+    // Fallback for Single/Double lines with 2 prices where labels weren't adjacent
     if (prices.length >= 2 && SINGLE_DOUBLE_RE.test(line)) {
       const cleanBase = cleanItemName(itemName.replace(/\b(single|double|سنجل|دبل)\b/gi, ""));
       const sorted = [...prices].sort((a, b) => a - b);
@@ -362,11 +460,13 @@ function parseFreeTextMenu(raw: string): ParsedMenuResult {
         id: nextId("item"),
         nameAr: cleanBase || itemName,
         nameEn: "",
-        descriptionAr: description
-          ? `${description} · سنجل ${sorted[0]} / دبل ${sorted[1]}`
-          : `سنجل ${sorted[0]} / دبل ${sorted[1]}`,
+        descriptionAr: description,
         basePrice: sorted[0],
         salesUnit: "piece",
+        sizes: [
+          { labelAr: "سنجل", labelEn: "Single", price: sorted[0] },
+          { labelAr: "دبل", labelEn: "Double", price: sorted[1] },
+        ],
       });
       continue;
     }
@@ -400,11 +500,11 @@ export function parseMenuImport(raw: string, fileName?: string): ParsedMenuResul
 }
 
 export function buildSampleCsvTemplate(): string {
-  const header = "القسم,الاسم,السعر,الوصف,الاسم بالإنجليزي";
+  const header = "القسم,الاسم,السعر,الوصف,الأحجام,الاسم بالإنجليزي";
   const rows = [
-    'مشروبات ساخنة,شاي كرك,50,"شاي كرك بالحليب المبخر والهيل",Karak Tea',
-    'قهوة باردة,آيس سبانش لاتيه,100,"اسبريسو بارد مع حليب مكثف",Iced Spanish Latte',
-    'وافل,وافل نوتيلا,100,"وافل مقرمش بشوكولاتة النوتيلا",Nutella Waffle',
+    'مشروبات ساخنة,شاي كرك,50,"شاي كرك بالحليب المبخر والهيل","",Karak Tea',
+    'القهوة,قهوة تركي سادة,35,"قهوة تركي أصيلة","سنجل:35 | دبل:40",Turkish Coffee',
+    'وافل,وافل نوتيلا,100,"وافل مقرمش بشوكولاتة النوتيلا","",Nutella Waffle',
   ];
   return `\uFEFF${header}\n${rows.join("\n")}\n`;
 }
@@ -415,7 +515,7 @@ export function buildSampleTextTemplate(): string {
     "——————",
     "شاي أحمد «كلاسيك - أخضر - فواكه» (25)",
     "شاي كرك (50)",
-    "هوت شوكليت (60)",
+    "قهوة تركي سادة سنجل (35) دبل (40)",
     "",
     "قهوة باردة",
     "——————",

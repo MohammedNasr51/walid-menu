@@ -671,6 +671,24 @@ dashboardRouter.get("/qr", requirePermission("qr", "view"), asyncHandler(async (
   });
 }));
 
+const bulkImportVariantGroupSchema = z.object({
+  name: z.object({
+    ar: z.string().trim().min(1).max(80).transform(stripAngles),
+    en: z.string().trim().max(80).optional().default("").transform(stripAngles),
+  }),
+  type: z.enum(["single", "multi"]).default("single"),
+  required: z.boolean().default(true),
+  choices: z.array(
+    z.object({
+      name: z.object({
+        ar: z.string().trim().min(1).max(80).transform(stripAngles),
+        en: z.string().trim().max(80).optional().default("").transform(stripAngles),
+      }),
+      priceDelta: z.number().finite().min(0).max(100000),
+    }),
+  ).min(1).max(20),
+});
+
 const bulkImportItemSchema = z.object({
   name: z.object({
     ar: z.string().trim().min(1).max(140).transform(stripAngles),
@@ -682,6 +700,7 @@ const bulkImportItemSchema = z.object({
   }).optional().default({ ar: "", en: "" }),
   basePrice: z.number().finite().min(0).max(100000),
   salesUnit: z.enum(["piece", "kg"]).optional().default("piece"),
+  variantGroups: z.array(bulkImportVariantGroupSchema).max(5).optional().default([]),
 });
 
 const bulkImportCategorySchema = z.object({
@@ -802,6 +821,9 @@ dashboardRouter.post("/menu-import", requirePermission("products", "edit"), asyn
           if (item.name.en && !existingProd.name?.en) {
             updateFields["name.en"] = item.name.en;
           }
+          if (item.variantGroups.length > 0) {
+            updateFields.variantGroups = item.variantGroups;
+          }
           bulkUpdates.push({
             updateOne: {
               filter: { _id: existingProd._id, tenantId: user.tenantId },
@@ -831,7 +853,7 @@ dashboardRouter.post("/menu-import", requirePermission("products", "edit"), asyn
         available: true,
         featured: false,
         tags: [],
-        variantGroups: [],
+        variantGroups: item.variantGroups,
         extraGroups: [],
         sortOrder: nextSort,
       };

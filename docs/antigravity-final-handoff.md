@@ -811,6 +811,13 @@
 - **Lazy-Loaded 3-Step Import Modal (`dashboard-web/src/components/BulkImportModal.tsx`, `ResourcesPage.tsx`, `crud.css`):**
   - Added **استيراد منيو** button on the Products page loading `BulkImportModal` via `React.lazy` (code-split chunk), featuring drag-and-drop `.txt`/`.csv` upload or paste, inline-editable category/product preview with missing-price warnings, mode switcher, and final import summary in light and dark modes.
 
+### 1.70 Bulk Import Dropzone Polish, Real Product Sizes & Preview Delete Buttons (2026-12-28)
+
+- **Real Product Sizes (`variantGroups`) End-to-End (`dashboard-web/src/utils/menuTextParser.ts`, `menuTextParser.test.ts`, `BulkImportModal.tsx`, `api-server/src/routes/dashboard.routes.ts`):**
+  - Extended free-text parser to detect multi-size lines (`Single/Double`, `سنجل/دبل`, `صغير/وسط/كبير`, `S/M/L/XL`) and CSV `الأحجام` (`sizes`) column (`سنجل:35 | دبل:40`), display size chips in preview rows, and persist real `variantGroups` (`الحجم / Size` with `priceDelta`) via `POST /api/dashboard/menu-import`.
+- **Dropzone & Preview Action Polish (`dashboard-web/src/components/BulkImportModal.tsx`, `dashboard-web/src/crud.css`):**
+  - Hid native `<input type="file">` cleanly with `.bulk-file-input-hidden`, made the entire dropzone clickable with icon badge + file state + clear/replace actions, fixed dark-mode `.bulk-step-pill.is-active` contrast, and styled `.bulk-icon-delete` buttons in the preview tab for both light and dark modes.
+
 ---
 
 ## 2. Key File Map

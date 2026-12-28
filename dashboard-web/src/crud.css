@@ -5074,6 +5074,9 @@ html[data-theme="dark"] .order-general-note {
   gap: 16px;
   align-content: start;
 }
+.bulk-file-input-hidden {
+  display: none !important;
+}
 .bulk-dropzone {
   display: flex;
   flex-wrap: wrap;
@@ -5083,23 +5086,42 @@ html[data-theme="dark"] .order-general-note {
   border-radius: 16px;
   border: 1.5px dashed #b9d0cb;
   background: #f7fbfa;
-  transition: border-color .16s ease, background-color .16s ease;
+  cursor: pointer;
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.bulk-dropzone:hover {
+  border-color: #186462;
+  background: #f0f8f6;
 }
 .bulk-dropzone.is-dragging {
   border-color: #186462;
-  background: #eaf5f3;
+  background: #e5f3f0;
+  box-shadow: 0 0 0 3px rgba(24, 100, 98, 0.14);
 }
-.bulk-dropzone > svg {
-  width: 24px;
-  height: 24px;
+.bulk-dropzone.has-file {
+  border-style: solid;
+  border-color: #186462;
+  background: #eef7f5;
+}
+.bulk-dropzone-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #e2f0ed;
   color: #186462;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+}
+.bulk-dropzone-icon svg {
+  width: 20px;
+  height: 20px;
 }
 .bulk-dropzone-copy {
   flex: 1;
-  min-width: 180px;
+  min-width: 190px;
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
 .bulk-dropzone-copy strong {
   font-size: 14px;
@@ -5108,6 +5130,15 @@ html[data-theme="dark"] .order-general-note {
 .bulk-dropzone-copy span {
   font-size: 12.5px;
   color: #627773;
+}
+.bulk-dropzone-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.bulk-pick-btn {
+  white-space: nowrap;
 }
 .bulk-helper-bar {
   display: flex;
@@ -5284,6 +5315,69 @@ html[data-theme="dark"] .order-general-note {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.bulk-icon-delete {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid #f4cfd2;
+  background: #fdeced;
+  color: #c73742;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.bulk-icon-delete svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.bulk-icon-delete:hover {
+  background: #fbd9dc;
+  border-color: #e79ca2;
+  color: #a72631;
+}
+.bulk-row-sizes {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+.bulk-sizes-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5e7470;
+}
+.bulk-size-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #e6f2ef;
+  color: #145351;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .bulk-icon-delete {
+  background: #331c20;
+  border-color: #5a2c34;
+  color: #f48b94;
+}
+html[data-theme="dark"] .bulk-icon-delete:hover {
+  background: #442329;
+  border-color: #7c3b46;
+  color: #ffb3ba;
+}
+html[data-theme="dark"] .bulk-sizes-label {
+  color: #9ab5b0;
+}
+html[data-theme="dark"] .bulk-size-chip {
+  background: #173734;
+  color: #9ce0d7;
+}
 .bulk-import-done {
   padding: 34px 24px;
   display: grid;
@@ -5364,6 +5458,10 @@ html[data-theme="dark"] .bulk-step-pill {
   background: #17312f;
   color: #9ab5b0;
 }
+html[data-theme="dark"] .bulk-step-pill.is-active {
+  background: #186462;
+  color: #ffffff;
+}
 html[data-theme="dark"] .bulk-step-pill.is-done {
   background: #163d3a;
   color: #9be0d5;
@@ -5372,9 +5470,21 @@ html[data-theme="dark"] .bulk-dropzone {
   background: #112625;
   border-color: #29504d;
 }
+html[data-theme="dark"] .bulk-dropzone:hover {
+  background: #152f2d;
+  border-color: #3a7570;
+}
 html[data-theme="dark"] .bulk-dropzone.is-dragging {
   background: #173432;
   border-color: #cd914d;
+}
+html[data-theme="dark"] .bulk-dropzone.has-file {
+  background: #15312f;
+  border-color: #2f8580;
+}
+html[data-theme="dark"] .bulk-dropzone-icon {
+  background: #1a3b38;
+  color: #8ee0d6;
 }
 html[data-theme="dark"] .bulk-dropzone-copy strong,
 html[data-theme="dark"] .bulk-textarea-label,

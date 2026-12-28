@@ -45,18 +45,28 @@ describe("parseMenuImport", () => {
     expect(result.categories[0].items[1].needsPriceReview).toBe(true);
   });
 
-  it("parses Single/Double coffee lines cleanly", () => {
+  it("parses Single/Double and S/M/L coffee & food lines into real sizes", () => {
     const raw = `
 القهوه
 ————
 كولومبي single (٣٥) (٤٠) double
+بيتزا مارجريتا صغير (80) وسط (110) كبير (140)
 `;
     const result = parseMenuImport(raw);
     expect(result.categories[0].items[0].basePrice).toBe(35);
-    expect(result.categories[0].items[0].descriptionAr).toContain("سنجل 35 / دبل 40");
+    expect(result.categories[0].items[0].sizes).toEqual([
+      { labelAr: "سنجل", labelEn: "Single", price: 35 },
+      { labelAr: "دبل", labelEn: "Double", price: 40 },
+    ]);
+    expect(result.categories[0].items[1].basePrice).toBe(80);
+    expect(result.categories[0].items[1].sizes).toEqual([
+      { labelAr: "صغير", labelEn: "Small", price: 80 },
+      { labelAr: "وسط", labelEn: "Medium", price: 110 },
+      { labelAr: "كبير", labelEn: "Large", price: 140 },
+    ]);
   });
 
-  it("parses CSV templates including UTF-8 BOM and quoted commas", () => {
+  it("parses CSV templates including UTF-8 BOM, quoted commas, and sizes column", () => {
     const csv = buildSampleCsvTemplate();
     const result = parseMenuImport(csv, "menu.csv");
     expect(result.format).toBe("csv");
@@ -66,6 +76,10 @@ describe("parseMenuImport", () => {
       nameEn: "Karak Tea",
       basePrice: 50,
     });
+    expect(result.categories[1].items[0].sizes).toEqual([
+      { labelAr: "سنجل", labelEn: "Single", price: 35 },
+      { labelAr: "دبل", labelEn: "Double", price: 40 },
+    ]);
   });
 
   it("parses the built-in sample text template with zero skipped lines", () => {

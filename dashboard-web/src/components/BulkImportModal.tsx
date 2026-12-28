@@ -187,12 +187,30 @@ export function BulkImportModal({ onClose, onImported }: BulkImportModalProps) {
         description: { ar: cat.descriptionAr.trim(), en: "" },
         items: cat.items
           .filter((item) => item.nameAr.trim().length > 0)
-          .map((item) => ({
-            name: { ar: item.nameAr.trim(), en: item.nameEn.trim() },
-            description: { ar: item.descriptionAr.trim(), en: "" },
-            basePrice: Number.isFinite(item.basePrice) && item.basePrice >= 0 ? item.basePrice : 0,
-            salesUnit: item.salesUnit,
-          })),
+          .map((item) => {
+            const safeBase = Number.isFinite(item.basePrice) && item.basePrice >= 0 ? item.basePrice : 0;
+            const variantGroups =
+              item.sizes && item.sizes.length >= 2
+                ? [
+                    {
+                      name: { ar: "الحجم", en: "Size" },
+                      type: "single" as const,
+                      required: true,
+                      choices: item.sizes.map((s) => ({
+                        name: { ar: s.labelAr, en: s.labelEn },
+                        priceDelta: Math.max(0, Number((s.price - safeBase).toFixed(2))),
+                      })),
+                    },
+                  ]
+                : [];
+            return {
+              name: { ar: item.nameAr.trim(), en: item.nameEn.trim() },
+              description: { ar: item.descriptionAr.trim(), en: "" },
+              basePrice: safeBase,
+              salesUnit: item.salesUnit,
+              variantGroups,
+            };
+          }),
       }))
       .filter((cat) => cat.name.ar.length > 0 && cat.items.length > 0);
 
@@ -272,7 +290,8 @@ export function BulkImportModal({ onClose, onImported }: BulkImportModalProps) {
         {step === "input" ? (
           <div className="bulk-import-body">
             <div
-              className={`bulk-dropzone${isDragging ? " is-dragging" : ""}`}
+              className={`bulk-dropzone${isDragging ? " is-dragging" : ""}${fileName ? " has-file" : ""}`}
+              onClick={() => fileInputRef.current?.click()}
               onDragOver={(event) => {
                 event.preventDefault();
                 setIsDragging(true);
@@ -280,31 +299,52 @@ export function BulkImportModal({ onClose, onImported }: BulkImportModalProps) {
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
             >
-              <Upload aria-hidden="true" />
+              <span className="bulk-dropzone-icon" aria-hidden="true">
+                {fileName ? <FileText /> : <Upload />}
+              </span>
               <div className="bulk-dropzone-copy">
-                <strong>اسحب ملف المنيو هنا (.txt أو .csv)</strong>
+                <strong>
+                  {fileName ? fileName : "اسحب ملف المنيو هنا أو اضغط للاختيار"}
+                </strong>
                 <span>
-                  {fileName ? `الملف المختار: ${fileName}` : "أو اختر ملفًا من جهازك، أو الصق النص مباشرة بالأسفل"}
+                  {fileName
+                    ? "تم تحميل محتوى الملف في الصندوق بالأسفل — يمكنك استبداله بملف آخر"
+                    : "يدعم ملفات النص (.txt) وجداول Excel (.csv) حتى 2 ميجابايت"}
                 </span>
               </div>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept=".txt,.csv,text/plain,text/csv"
-                className="sr-only"
+                className="bulk-file-input-hidden"
+                tabIndex={-1}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void readSelectedFile(file);
                   event.target.value = "";
                 }}
               />
-              <button
-                type="button"
-                className="secondary small-button"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <FileText aria-hidden="true" /> اختيار ملف
-              </button>
+              <div className="bulk-dropzone-actions" onClick={(event) => event.stopPropagation()}>
+                {fileName ? (
+                  <button
+                    type="button"
+                    className="secondary small-button"
+                    onClick={() => {
+                      setFileName("");
+                      setRawText("");
+                    }}
+                  >
+                    <X aria-hidden="true" /> مسح
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="secondary small-button bulk-pick-btn"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload aria-hidden="true" /> {fileName ? "تغيير الملف" : "اختيار ملف"}
+                </button>
+              </div>
             </div>
 
             <div className="bulk-helper-bar">
@@ -399,7 +439,7 @@ export function BulkImportModal({ onClose, onImported }: BulkImportModalProps) {
                     <span className="bulk-cat-count">{cat.items.length} صنف</span>
                     <button
                       type="button"
-                      className="delete-action"
+                      className="bulk-icon-delete"
                       title="حذف القسم من الاستيراد"
                       aria-label={`حذف قسم ${cat.nameAr}`}
                       onClick={() => removeCategory(cat.id)}
@@ -444,13 +484,23 @@ export function BulkImportModal({ onClose, onImported }: BulkImportModalProps) {
                           />
                           <button
                             type="button"
-                            className="delete-action"
+                            className="bulk-icon-delete"
                             title="حذف الصنف"
                             aria-label={`حذف ${item.nameAr}`}
                             onClick={() => removeItem(cat.id, item.id)}
                           >
                             <Trash2 aria-hidden="true" />
                           </button>
+                          {item.sizes && item.sizes.length >= 2 ? (
+                            <div className="bulk-row-sizes">
+                              <span className="bulk-sizes-label">الأحجام:</span>
+                              {item.sizes.map((size) => (
+                                <span className="bulk-size-chip" key={size.labelAr}>
+                                  {size.labelAr}: {size.price} ج.م
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       );
                     })}
