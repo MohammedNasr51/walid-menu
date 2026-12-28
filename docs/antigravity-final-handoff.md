@@ -795,6 +795,13 @@
 - **Centered Logo Preview & Print-Ready PNG Export (`dashboard-web/src/pages/QrPage.tsx`, `dashboard-web/src/crud.css`):**
   - Framed the QR preview with a circular white-haloed, brand-ringed logo badge centered over the SVG, and composited the same logo badge onto a `1024×1024` offscreen canvas when clicking **تحميل PNG**.
 
+### 1.68 Skeleton Spacing & Alignment Audit across Menu & Dashboard (2026-12-28)
+
+- **Dashboard Skeletons (`dashboard-web/src/crud.css`):**
+  - Fixed zero-gap merged blocks on `.skeleton-qr-grid article` / `section` (`display: grid; gap: 14px / 10px`), scoped `.skeleton-donut-inline .skeleton-chip` (`76×26px`) so overview donut chips no longer inherit the generic `.skeleton` `250px` height, increased `.dashboard-skeleton` top breathing room (`margin-top: 16px`), and standardized spacing across `.skeleton-card-stack`, `.skeleton-ticket`, `.skeleton-form-panel`, and `.skeleton-table-rows`.
+- **Menu Skeletons (`menu-web/src/styles.css`):**
+  - Added `display: grid; gap: 10px` to `.product-skeleton-page .related-products-head`, separated `.skeleton-prod-action-bar` with top border/padding, stabilized `.skeleton-brand-lines` width (`min-width: 112px`), and aligned vertical rhythm in `.skeleton-landing-page` and `.skeleton-product-body` with the real views.
+
 ---
 
 ## 2. Key File Map
