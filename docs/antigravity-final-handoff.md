@@ -774,8 +774,8 @@
 - **Cloudflare R2 Category Placeholders (`api-server/src/seed-cafe-menu.ts`):**
   - Replaced local `/products/drinks.jpg` and `/products/desserts.jpg` defaults across all 20 categories with their uploaded `https://media.waleed-eltantawy.com/...webp` R2 URLs.
   - Added `updateCafeImages()` (`--update-images` / `UPDATE_IMAGES_ONLY=true`) that updates only `Category.image` and `Product.image` records still using empty or `/products/...` placeholders (preserving all individually uploaded R2 product photos) and increments `MenuPublication.cacheVersion`.
-- **Category Reference Guard in R2 Auto-Cleanup (`api-server/src/media-cleanup.ts`):**
-  - Added `Category.countDocuments` reference checking to `cleanupUnusedTenantImage` so replacing individual product photos never deletes a shared R2 image still referenced by a category cover.
+- **Category Reference Guard in R2 Auto-Cleanup (`api-server/src/media-cleanup.ts`, `api-server/tests/uploads.test.ts`):**
+  - Added `Category.countDocuments` reference checking to `cleanupUnusedTenantImage` so replacing individual product photos never deletes a shared R2 image still referenced by a category cover, and mocked `Category.countDocuments` in `api-server/tests/uploads.test.ts` (`10/10` passing).
 
 ---
 
@@ -802,7 +802,7 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 | --- | --- | --- |
 | `menu-web` | Targeted `src/og.test.ts` + `src/seo.test.ts`: 7/7 passed (`2026-12-27`); full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`) |
 | `dashboard-web` | `src/components/TablePagination.test.tsx`: 4/4 passed (`2026-12-28`, earlier in session); prior suite 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-28`, earlier in session) |
-| `api-server` | Full suite: 13 files / 93 tests passed (`npm test --prefix api-server`, `2026-12-27`) | `npm run build --prefix api-server` (`tsc`) & `tsc --noEmit` passed (`2026-12-28`, earlier in session) |
+| `api-server` | `tests/uploads.test.ts`: 10/10 passed (`2026-12-28`, earlier in session); prior full suite 13 files / 93 tests passed (`2026-12-27`) | `npm run build --prefix api-server` (`tsc`) & `tsc --noEmit` passed (`2026-12-28`, earlier in session) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

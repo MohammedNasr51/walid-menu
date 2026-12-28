@@ -4,7 +4,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import app from "../src/app.ts";
 import { env } from "../src/config.ts";
-import { AuditLog, Branding, Offer, Product, User } from "../src/models.ts";
+import { AuditLog, Branding, Category, Offer, Product, User } from "../src/models.ts";
 import { detectImageMimeType, extractTenantR2ObjectKey } from "../src/cloudflare-storage.ts";
 
 const VALID_PNG = Buffer.from([
@@ -181,6 +181,7 @@ describe("Cloudflare R2 HD image upload endpoint", () => {
     vi.spyOn(Product, "findOne").mockReturnValue(makeQuery(productDoc) as any);
     vi.spyOn(Product, "findOneAndUpdate").mockResolvedValue({ ...productDoc, deletedAt: new Date() } as any);
     vi.spyOn(Product, "countDocuments").mockResolvedValue(0 as any);
+    vi.spyOn(Category, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Offer, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Branding, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(AuditLog, "create").mockResolvedValue({} as any);
@@ -222,6 +223,7 @@ describe("Cloudflare R2 HD image upload endpoint", () => {
     vi.spyOn(Product, "findOne").mockReturnValue(makeQuery(productDoc) as any);
     vi.spyOn(Product, "findOneAndUpdate").mockResolvedValue({ ...productDoc, deletedAt: new Date() } as any);
     vi.spyOn(Product, "countDocuments").mockResolvedValue(1 as any);
+    vi.spyOn(Category, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Offer, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Branding, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(AuditLog, "create").mockResolvedValue({} as any);
@@ -258,6 +260,7 @@ describe("Cloudflare R2 HD image upload endpoint", () => {
     vi.spyOn(Product, "findOne").mockReturnValue(makeQuery(beforeDoc) as any);
     vi.spyOn(Product, "findOneAndUpdate").mockResolvedValue({ ...beforeDoc, image: newImageUrl } as any);
     vi.spyOn(Product, "countDocuments").mockResolvedValue(0 as any);
+    vi.spyOn(Category, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Offer, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(Branding, "countDocuments").mockResolvedValue(0 as any);
     vi.spyOn(AuditLog, "create").mockResolvedValue({} as any);
