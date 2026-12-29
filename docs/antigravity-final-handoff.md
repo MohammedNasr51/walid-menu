@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-28
+- **Last Updated:** 2026-12-29
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -817,6 +817,12 @@
   - Extended free-text parser to detect multi-size lines (`Single/Double`, `سنجل/دبل`, `صغير/وسط/كبير`, `S/M/L/XL`) and CSV `الأحجام` (`sizes`) column (`سنجل:35 | دبل:40`), display size chips in preview rows, and persist real `variantGroups` (`الحجم / Size` with `priceDelta`) via `POST /api/dashboard/menu-import`.
 - **Dropzone & Preview Action Polish (`dashboard-web/src/components/BulkImportModal.tsx`, `dashboard-web/src/crud.css`):**
   - Hid native `<input type="file">` cleanly with `.bulk-file-input-hidden`, made the entire dropzone clickable with icon badge + file state + clear/replace actions, fixed dark-mode `.bulk-step-pill.is-active` contrast, and styled `.bulk-icon-delete` buttons in the preview tab for both light and dark modes.
+
+### 1.71 Soft Drinks & Desserts Metadata, R2 Placeholders & `--sync-metadata` Mode (2026-12-29)
+
+- **New Categories & Safe Backfill (`api-server/src/seed-cafe-menu.ts`):**
+  - Added `سوفت درينك` (`Soft Drinks`, 16 products) and `ديزرت` (`Desserts`, 19 products) to `CAFE_MENU_CATEGORIES` (now 22 categories / 231 products) with English names, bilingual Arabic + English descriptions, and their uploaded Cloudflare R2 placeholder image URLs.
+  - Added `syncCafeMetadata()` (`--sync-metadata` / `SYNC_METADATA_ONLY=true`) that fills only missing `name.en`, `description.ar/en`, and empty/placeholder `image` fields on matching categories and products without overwriting prices or custom uploaded photos, then bumps `MenuPublication.cacheVersion`.
 
 ---
 

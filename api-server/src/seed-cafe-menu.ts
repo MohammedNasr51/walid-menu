@@ -1376,6 +1376,199 @@ export const CAFE_MENU_CATEGORIES: CategoryInput[] = [
       },
     ],
   },
+  {
+    name: localized("سوفت درينك", "Soft Drinks"),
+    description: localized("مشروبات غازية ومشروبات طاقة مثلجة ومنعشة", "Chilled sodas, malt beverages, and refreshing energy drinks"),
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/e4d1bac7-3780-4c13-9a11-54225d4d8e48.webp",
+    items: [
+      {
+        name: localized("بيبسي", "Pepsi"),
+        basePrice: 30,
+        description: localized("مشروب بيبسي غازي مثلج ومنعش", "Ice-cold classic Pepsi cola"),
+      },
+      {
+        name: localized("مونستر", "Monster Energy"),
+        basePrice: 65,
+        description: localized("مشروب طاقة مونستر بارد لانتعاش وطاقة فورية", "Chilled Monster Energy drink for a bold refreshing boost"),
+      },
+      {
+        name: localized("كوكاكولا كوفي", "Coca-Cola Coffee"),
+        basePrice: 30,
+        description: localized("مزيج منعش من الكوكاكولا الباردة مع لمسة قهوة غنية", "Crisp chilled Coca-Cola infused with a smooth coffee kick"),
+      },
+      {
+        name: localized("سفن اب", "7Up"),
+        basePrice: 30,
+        description: localized("مشروب سفن أب غازي بنكهة الليمون المنعشة", "Crisp, chilled lemon-lime 7Up soda"),
+      },
+      {
+        name: localized("في سفن", "V7"),
+        basePrice: 30,
+        description: localized("مشروب في سفن غازي بارد ومنعش بنكهة الفواكه", "Refreshing chilled V7 sparkling fruit soda"),
+      },
+      {
+        name: localized("ميرندا تفاح", "Mirinda Green Apple"),
+        basePrice: 30,
+        description: localized("ميرندا غازية مثلجة بنكهة التفاح الأخضر المنعش", "Chilled sparkling Mirinda with crisp green apple flavor"),
+      },
+      {
+        name: localized("ميرندا برتقال", "Mirinda Orange"),
+        basePrice: 30,
+        description: localized("ميرندا غازية باردة بنكهة البرتقال الحلو المنعش", "Ice-cold sparkling Mirinda bursting with sweet orange flavor"),
+      },
+      {
+        name: localized("شويبس", "Schweppes"),
+        basePrice: 30,
+        description: localized("مشروب شويبس غازي بارد ومنعش", "Crisp chilled Schweppes sparkling soft drink"),
+      },
+      {
+        name: localized("ريدبول جولد", "Red Bull Gold"),
+        basePrice: 120,
+        description: localized("مشروب طاقة ريدبول جولد مثلج بطعم غني ومنعش", "Chilled Red Bull Gold Edition energy drink"),
+      },
+      {
+        name: localized("ماوتن ديو", "Mountain Dew"),
+        basePrice: 30,
+        description: localized("مشروب ماونتن ديو غازي بارد بنكهة الحمضيات المنعشة", "Ice-cold citrus-flavored Mountain Dew soda"),
+      },
+      {
+        name: localized("فيروز", "Fayrouz"),
+        basePrice: 30,
+        description: localized("مشروب شعير غير كحولي بنكهة الفواكه المنعشة", "Chilled non-alcoholic sparkling malt drink with fruity notes"),
+      },
+      {
+        name: localized("بريل", "Birell"),
+        basePrice: 30,
+        description: localized("مشروب شعير طبيعي غير كحولي مثلج ومنعش", "Crisp, chilled non-alcoholic natural malt beverage"),
+      },
+      {
+        name: localized("بيبسي دايت", "Diet Pepsi"),
+        basePrice: 30,
+        description: localized("بيبسي دايت مثلج بدون سكر لنفس الطعم المنعش", "Ice-cold zero-sugar Diet Pepsi cola"),
+      },
+      {
+        name: localized("سفن دايت", "Diet 7Up"),
+        basePrice: 30,
+        description: localized("سفن أب دايت بارد بدون سكر بنكهة الليمون المنعش", "Chilled sugar-free lemon-lime Diet 7Up"),
+      },
+      {
+        name: localized("موسي", "Moussy"),
+        basePrice: 30,
+        description: localized("مشروب شعير موسي غير كحولي بارد ومنعش", "Chilled non-alcoholic Moussy malt beverage"),
+      },
+      {
+        name: localized("ريد بول", "Red Bull"),
+        basePrice: 75,
+        description: localized("مشروب طاقة ريد بول الكلاسيكي مثلج ومنعش", "Ice-cold classic Red Bull energy drink"),
+      },
+    ],
+  },
+  {
+    name: localized("ديزرت", "Desserts"),
+    description: localized("كيكات فاخرة ومولتن وتشيز كيك وسان سباستيان طازجة يومياً", "Freshly baked cakes, molten lava cake, cheesecakes & San Sebastian"),
+    image: "https://media.waleed-eltantawy.com/tenants/6b31cab18e57ee814425bfc6/products/ae0e8d8a-b464-4284-a37e-dd630431be25.webp",
+    items: [
+      {
+        name: localized("مولتن ايس", "Molten Cake with Ice Cream"),
+        basePrice: 70,
+        description: localized("مولتن كيك شوكولاتة ساخن بقلب ذائب مع بولة آيس كريم فانيلا بارد", "Warm chocolate lava cake with a molten center served with vanilla ice cream"),
+      },
+      {
+        name: localized("مولتن كيك", "Molten Cake"),
+        basePrice: 90,
+        featured: true,
+        description: localized("كيك شوكولاتة ساخن غني بقلب شوكولاتة بلجيكية ذائبة", "Rich warm chocolate cake with an irresistible flowing molten core"),
+      },
+      {
+        name: localized("شوكلت كيك", "Chocolate Cake"),
+        basePrice: 70,
+        description: localized("طبقات كيك شوكولاتة إسفنجية هشة مغطاة بجاناش شوكولاتة غني", "Moist layered chocolate sponge cake finished with silky dark ganache"),
+      },
+      {
+        name: localized("روشيه كيك", "Ferrero Rocher Cake"),
+        basePrice: 80,
+        description: localized("كيك شوكولاتة وبندق فاخر بنكهة الفيريرو روشيه وقطع البندق المحمّص", "Decadent chocolate hazelnut cake inspired by Ferrero Rocher with roasted hazelnuts"),
+      },
+      {
+        name: localized("هوني كيك", "Honey Cake"),
+        basePrice: 70,
+        description: localized("طبقات كيك عسل روسي رقيقة وهشة محشوة بكريمة ناعمة متوازنة", "Delicate layered Russian honey cake with light velvety cream"),
+      },
+      {
+        name: localized("ريد فيلفيت", "Red Velvet Cake"),
+        basePrice: 70,
+        description: localized("كيك ريد فيلفيت مخملي ناعم محشو ومغطى بكريمة الجبنة الغنية", "Velvety crimson red velvet cake layered with smooth cream cheese frosting"),
+      },
+      {
+        name: localized("كلاود كيك", "Cloud Cake"),
+        basePrice: 80,
+        description: localized("كيك هش وخفيف كالسحاب بطبقات كريمة ناعمة ومذاق لا يُقاوم", "Ultra-light, airy sponge cloud cake layered with silky sweet cream"),
+      },
+      {
+        name: localized("تشيز سادة", "Classic Cheesecake"),
+        basePrice: 55,
+        description: localized("تشيز كيك كريمي ناعم على قاعدة بسكويت زبدة مقرمشة", "Rich creamy classic cheesecake set on a buttery biscuit crust"),
+      },
+      {
+        name: localized("تشيز راسبيري", "Raspberry Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك كريمي مغطى بصوص التوت الأحمر الحامض الحلو", "Velvety cheesecake topped with vibrant tangy-sweet raspberry compote"),
+      },
+      {
+        name: localized("تشيز بلوبيري", "Blueberry Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك ناعم مغطى بصوص التوت الأزرق الغني", "Creamy cheesecake crowned with luscious wild blueberry topping"),
+      },
+      {
+        name: localized("تشيز نوتيلا", "Nutella Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك كريمي غارق في طبقة غنية من شوكولاتة النوتيلا بالبندق", "Smooth cheesecake generously glazed with rich hazelnut Nutella"),
+      },
+      {
+        name: localized("تشيز لوتس", "Lotus Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك فاخر مغطى بزبدة اللوتس الذائبة وبسكويت اللوتس المقرمش", "Creamy cheesecake topped with caramelized Lotus Biscoff spread & crumbs"),
+      },
+      {
+        name: localized("تشيز كراميل", "Caramel Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك كريمي مزين بصوص الكراميل الذهبي الناعم", "Silky cheesecake finished with warm buttery golden caramel sauce"),
+      },
+      {
+        name: localized("تشيز فسدق", "Pistachio Cheesecake"),
+        basePrice: 85,
+        featured: true,
+        description: localized("تشيز كيك فاخر مغطى بكريمة الفستق الغنية ورشة فستق مجروش", "Indulgent cheesecake topped with rich roasted pistachio cream & crushed nuts"),
+      },
+      {
+        name: localized("تشيز كيندر", "Kinder Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك ناعم مغطى بصوص شوكولاتة الكيندر الكريمية الذائبة", "Creamy cheesecake drizzled generously with melted Kinder milk chocolate"),
+      },
+      {
+        name: localized("تشيز فراولة", "Strawberry Cheesecake"),
+        basePrice: 70,
+        description: localized("تشيز كيك كريمي مزين بصوص الفراولة الحلو المنعش", "Classic creamy cheesecake topped with sweet glossy strawberry glaze"),
+      },
+      {
+        name: localized("سان سباستيان", "San Sebastian Cheesecake"),
+        basePrice: 75,
+        featured: true,
+        description: localized("تشيز كيك سان سباستيان محمّرة من الأعلى بقلب كريمي غني وناعم", "Basque burnt San Sebastian cheesecake with a caramelized top and creamy center"),
+      },
+      {
+        name: localized("سان سباستيان فسدق", "Pistachio San Sebastian"),
+        basePrice: 90,
+        featured: true,
+        description: localized("سان سباستيان كريمية فاخرة غارقة في صوص كريمة الفستق الغني", "Creamy Basque San Sebastian cheesecake drenched in luscious pistachio cream"),
+      },
+      {
+        name: localized("كيك فنزويلا كراميل", "Venezuela Caramel Cake"),
+        basePrice: 75,
+        description: localized("كيك فنزويلا هش مشرّب ومغطى بصوص الكراميل الكريمي الغني", "Moist signature Venezuela cake coated in rich, velvety caramel sauce"),
+      },
+    ],
+  },
 ];
 
 export async function updateCafeDescriptions() {
@@ -1499,6 +1692,103 @@ export async function updateCafeImages() {
 
   console.log(
     `Updated placeholder images in database "${dbName}" (slug: "${tenantSlug}"): ` +
+      `categoriesUpdated=${categoriesUpdated}, productsUpdated=${productsUpdated}.`,
+  );
+  await mongoose.disconnect();
+}
+
+export async function syncCafeMetadata() {
+  const targetUri = (process.env.TARGET_MONGODB_URI || process.env.MONGODB_URI || "").trim();
+  if (!targetUri) {
+    throw new Error("Missing TARGET_MONGODB_URI (or MONGODB_URI).");
+  }
+
+  const tenantSlug = (process.env.TENANT_SLUG || "waleed-eltantawy").trim().toLowerCase();
+  await mongoose.connect(targetUri);
+
+  const dbName = mongoose.connection.name;
+  const tenant = await Tenant.findOne({ slug: tenantSlug }).lean();
+  if (!tenant) {
+    await mongoose.disconnect();
+    throw new Error(`Tenant "${tenantSlug}" not found in database "${dbName}".`);
+  }
+
+  const existingCategories = await Category.find({ tenantId: tenant._id, deletedAt: null }).lean();
+  const categoryByAr = new Map<string, (typeof existingCategories)[number]>();
+  for (const cat of existingCategories) {
+    const arName = cat.name?.ar?.trim();
+    if (arName) categoryByAr.set(arName, cat);
+  }
+
+  let categoriesUpdated = 0;
+  let productsUpdated = 0;
+  const isPlaceholderImage = (img?: string | null) => !img || !img.trim() || img.trim().startsWith("/products/");
+
+  for (const category of CAFE_MENU_CATEGORIES) {
+    const existingCat = categoryByAr.get(category.name.ar.trim());
+    if (!existingCat) continue;
+
+    const catSet: Record<string, unknown> = {};
+    if (!existingCat.name?.en?.trim() && category.name.en) {
+      catSet["name.en"] = category.name.en;
+    }
+    if (!existingCat.description?.ar?.trim() && category.description.ar) {
+      catSet["description.ar"] = category.description.ar;
+    }
+    if (!existingCat.description?.en?.trim() && category.description.en) {
+      catSet["description.en"] = category.description.en;
+    }
+    if (isPlaceholderImage(existingCat.image) && category.image) {
+      catSet.image = category.image;
+    }
+    if (Object.keys(catSet).length > 0) {
+      const res = await Category.updateOne({ _id: existingCat._id }, { $set: catSet });
+      categoriesUpdated += res.modifiedCount;
+    }
+
+    const existingProds = await Product.find({
+      tenantId: tenant._id,
+      categoryId: existingCat._id,
+      deletedAt: null,
+    }).lean();
+    const prodByAr = new Map<string, (typeof existingProds)[number]>();
+    for (const p of existingProds) {
+      const arName = p.name?.ar?.trim();
+      if (arName) prodByAr.set(arName, p);
+    }
+
+    for (const item of category.items) {
+      const existingProd = prodByAr.get(item.name.ar.trim());
+      if (!existingProd) continue;
+
+      const prodSet: Record<string, unknown> = {};
+      if (!existingProd.name?.en?.trim() && item.name.en) {
+        prodSet["name.en"] = item.name.en;
+      }
+      if (!existingProd.description?.ar?.trim() && item.description.ar) {
+        prodSet["description.ar"] = item.description.ar;
+      }
+      if (!existingProd.description?.en?.trim() && item.description.en) {
+        prodSet["description.en"] = item.description.en;
+      }
+      if (isPlaceholderImage(existingProd.image) && category.image) {
+        prodSet.image = category.image;
+      }
+
+      if (Object.keys(prodSet).length > 0) {
+        const res = await Product.updateOne({ _id: existingProd._id }, { $set: prodSet });
+        productsUpdated += res.modifiedCount;
+      }
+    }
+  }
+
+  await MenuPublication.updateOne(
+    { tenantId: tenant._id },
+    { $inc: { cacheVersion: 1 } },
+  );
+
+  console.log(
+    `Synced missing EN names, descriptions & placeholder images in "${dbName}" (slug: "${tenantSlug}"): ` +
       `categoriesUpdated=${categoriesUpdated}, productsUpdated=${productsUpdated}.`,
   );
   await mongoose.disconnect();
@@ -1634,6 +1924,9 @@ export async function seedCafeMenu() {
 }
 
 if (process.argv[1]?.endsWith("seed-cafe-menu.ts") || process.argv[1]?.endsWith("seed-cafe-menu.js")) {
+  const syncMeta =
+    process.env.SYNC_METADATA_ONLY === "true" ||
+    process.argv.includes("--sync-metadata");
   const descriptionsOnly =
     process.env.UPDATE_DESCRIPTIONS_ONLY === "true" ||
     process.argv.includes("--update-descriptions");
@@ -1641,11 +1934,13 @@ if (process.argv[1]?.endsWith("seed-cafe-menu.ts") || process.argv[1]?.endsWith(
     process.env.UPDATE_IMAGES_ONLY === "true" ||
     process.argv.includes("--update-images");
 
-  const runner = imagesOnly
-    ? updateCafeImages
-    : descriptionsOnly
-      ? updateCafeDescriptions
-      : seedCafeMenu;
+  const runner = syncMeta
+    ? syncCafeMetadata
+    : imagesOnly
+      ? updateCafeImages
+      : descriptionsOnly
+        ? updateCafeDescriptions
+        : seedCafeMenu;
   runner().catch((error) => {
     console.error(error);
     process.exit(1);
