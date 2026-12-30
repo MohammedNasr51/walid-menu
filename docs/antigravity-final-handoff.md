@@ -872,6 +872,11 @@
   - Replaced the flat white/dark surface with a high-contrast deep brand gradient (`--brand-darker → --brand-deep → --brand`), gold kicker (`تطبيق المنيو`), and a `2px` animated rotating `conic-gradient` gold light border (`@property --pwa-border-angle`) with warm outer glow so the banner pops cleanly off both Light and Dark category cards.
   - Added a springy upward scale-bounce entrance (`pwa-prompt-in`), a periodic light sheen across the gold **تثبيت** CTA button (respecting `prefers-reduced-motion: reduce`), and moved the `×` dismiss button to the top-end corner for cleaner mobile text wrapping.
 
+### 1.78 Inverted High-Contrast PWA Install Banner for Dark Mode (2026-12-30)
+
+- **Inverted Theme Contrast (`menu-web/src/styles.css`):**
+  - Styled `[data-theme="dark"] .pwa-install-banner` as a crisp light ivory/cream card (`#ffffff → --cream`) with deep brand ink, brand CTA button, and bright rotating gold/white border so the banner pops unmistakably in Dark Mode just as the dark brand banner pops in Light Mode.
+
 ---
 
 ## 2. Key File Map

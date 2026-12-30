@@ -6897,6 +6897,57 @@ html.pwa-standalone .product-card.unavailable.is-visible {
 .pwa-install-close svg { width: 13px; height: 13px; }
 .pwa-install-close:hover { background: rgba(0, 0, 0, 0.45); color: #fff; }
 
+/* Inverted high-contrast Light card in Dark Mode so it pops immediately off dark surfaces */
+[data-theme="dark"] .pwa-install-banner {
+  background: conic-gradient(
+    from var(--pwa-border-angle),
+    rgba(var(--gold-light-rgb), 0.35) 0deg,
+    rgba(var(--gold-light-rgb), 0.4) 210deg,
+    var(--gold) 280deg,
+    #ffffff 328deg,
+    rgba(var(--gold-light-rgb), 0.35) 360deg
+  );
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.58),
+    0 0 28px rgba(var(--gold-light-rgb), 0.32);
+}
+[data-theme="dark"] .pwa-install-inner {
+  background:
+    radial-gradient(circle at 88% 12%, rgba(var(--gold-rgb), 0.16), transparent 55%),
+    linear-gradient(135deg, #ffffff 0%, var(--cream, #fbf7ef) 100%);
+  color: var(--light-text, #18302f);
+}
+[data-theme="dark"] .pwa-install-logo {
+  border-color: rgba(var(--brand-rgb), 0.24);
+  box-shadow: 0 4px 12px rgba(var(--brand-darker-rgb), 0.14);
+}
+[data-theme="dark"] .pwa-install-kicker {
+  color: var(--gold-deep, #a97336);
+}
+[data-theme="dark"] .pwa-install-copy strong {
+  color: var(--brand-darker, #0c3332);
+}
+[data-theme="dark"] .pwa-install-copy span {
+  color: var(--light-muted, #526460);
+}
+[data-theme="dark"] .pwa-install-inline-icon {
+  color: var(--brand);
+}
+[data-theme="dark"] .pwa-install-btn {
+  background: linear-gradient(125deg, var(--brand-deep), var(--brand));
+  color: var(--brand-on, #fff);
+  box-shadow: 0 6px 16px rgba(var(--brand-darker-rgb), 0.28);
+}
+[data-theme="dark"] .pwa-install-close {
+  border-color: rgba(var(--brand-darker-rgb), 0.16);
+  background: rgba(var(--brand-darker-rgb), 0.08);
+  color: var(--light-text, #18302f);
+}
+[data-theme="dark"] .pwa-install-close:hover {
+  background: rgba(var(--brand-darker-rgb), 0.16);
+  color: var(--brand-darker, #0c3332);
+}
+
 @media (max-width: 720px) {
   .pwa-install-banner {
     inset-inline: 12px;
