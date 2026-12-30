@@ -48,6 +48,53 @@ type LandingSettings = {
   pickCategoryIds: string[];
 };
 
+type ResetSectionKey = "all" | "navbar" | "hero" | "colors" | "display" | "footer" | "landing";
+
+const RESET_SECTION_META: Record<ResetSectionKey, { title: string; label: string; message: string }> = {
+  all: {
+    title: "استعادة جميع الإعدادات الافتراضية",
+    label: "جميع إعدادات الهوية",
+    message:
+      "سيتم استرجاع جميع إعدادات الهوية (الشريط العلوي، الترويسة، الألوان، أسلوب العرض، التذييل، وأقسام الصفحة الرئيسية) إلى القيم الافتراضية داخل النموذج للمراجعة، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  navbar: {
+    title: "استعادة افتراضي الشريط العلوي",
+    label: "الشريط العلوي (Navbar)",
+    message:
+      "سيتم استرجاع اسم النشاط والشعار التعريفي وشعار الشريط وصورة المشاركة إلى القيم الافتراضية داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  hero: {
+    title: "استعادة افتراضي واجهة الصفحة الرئيسية",
+    label: "واجهة الصفحة الرئيسية (Landing Hero)",
+    message:
+      "سيتم استرجاع شعار الترويسة والنص الصغير والعنوان والوصف إلى القيم الافتراضية داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  colors: {
+    title: "استعادة الألوان الافتراضية",
+    label: "الألوان",
+    message:
+      "سيتم استرجاع اللون الرئيسي واللون المساعد ولون الخلفية إلى الألوان الافتراضية داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  display: {
+    title: "استعادة افتراضي أسلوب العرض",
+    label: "أسلوب العرض",
+    message:
+      "سيتم استرجاع شكل البطاقات والخطوط وإعدادات عرض الصور والشارات التلقائية إلى القيم الافتراضية داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  footer: {
+    title: "استعادة افتراضي تذييل الصفحة",
+    label: "تذييل الصفحة (Footer)",
+    message:
+      "سيتم استرجاع النص التعريفي والملاحظة وإعدادات الشعار وزر المشاركة في التذييل إلى القيم الافتراضية داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+  landing: {
+    title: "استعادة افتراضي أقسام الصفحة الرئيسية",
+    label: "أقسام الصفحة الرئيسية و«مختاراتنا لك»",
+    message:
+      "سيتم استرجاع إظهار الأقسام وعنوان «مختاراتنا لك» والعودة للاختيار التلقائي للأقسام والمنتجات داخل النموذج فقط، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات».",
+  },
+};
+
 type Branding = {
   businessName: LocalizedText;
   slogan: LocalizedText;
@@ -198,7 +245,7 @@ export function BrandingPage({ user }: { user?: User }) {
   const [uploadResetKey, setUploadResetKey] = useState(0);
   const [validationError, setValidationError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [resetTarget, setResetTarget] = useState<ResetSectionKey | null>(null);
   const [restoringDefaults, setRestoringDefaults] = useState(false);
   const [previewMode, setPreviewMode] = useState<"auto" | "light" | "dark">("auto");
   const [previewPage, setPreviewPage] = useState<"landing" | "menu">("landing");
@@ -430,20 +477,89 @@ export function BrandingPage({ user }: { user?: User }) {
     });
   };
   const handleRestoreDefaults = async () => {
+    const target = resetTarget;
+    if (!target) return;
     setRestoringDefaults(true);
     setValidationError("");
     save.reset();
+    let defaults: Branding;
     try {
-      const defaults = await apiRequest<Partial<Branding>>("/dashboard/branding/defaults");
-      setBranding((current) => ({ ...mergeBranding(defaults), updatedAt: current.updatedAt }));
+      const rawDefaults = await apiRequest<Partial<Branding>>("/dashboard/branding/defaults");
+      defaults = mergeBranding(rawDefaults);
     } catch {
-      setBranding((current) => ({ ...mergeBranding(defaultBranding), updatedAt: current.updatedAt }));
+      defaults = mergeBranding(defaultBranding);
+    }
+    try {
+      setBranding((current) => {
+        if (target === "all") {
+          return { ...defaults, updatedAt: current.updatedAt };
+        }
+        if (target === "navbar") {
+          return {
+            ...current,
+            businessName: defaults.businessName,
+            slogan: defaults.slogan,
+            logo: defaults.logo,
+            coverImage: defaults.coverImage,
+          };
+        }
+        if (target === "hero") {
+          return { ...current, hero: defaults.hero };
+        }
+        if (target === "colors") {
+          return {
+            ...current,
+            primaryColor: defaults.primaryColor,
+            secondaryColor: defaults.secondaryColor,
+            backgroundColor: defaults.backgroundColor,
+          };
+        }
+        if (target === "display") {
+          return {
+            ...current,
+            cardStyle: defaults.cardStyle,
+            arabicFont: defaults.arabicFont,
+            englishFont: defaults.englishFont,
+            showProductImages: defaults.showProductImages,
+            showSmartBadges: defaults.showSmartBadges,
+          };
+        }
+        if (target === "footer") {
+          return { ...current, footer: defaults.footer };
+        }
+        return { ...current, landing: defaults.landing };
+      });
+      if (target === "all" || target === "navbar") {
+        setFieldErrors({});
+      }
+      toast.info(
+        target === "all"
+          ? "تم استرجاع جميع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط حفظ التغييرات لتطبيقها."
+          : `تم استرجاع الإعدادات الافتراضية لقسم «${RESET_SECTION_META[target].label}». اضغط حفظ التغييرات لتطبيقها.`,
+      );
     } finally {
       setRestoringDefaults(false);
-      setConfirmResetOpen(false);
-      toast.info("تم استرجاع البيانات الافتراضية في النموذج. راجع المعاينة ثم اضغط حفظ التغييرات لتطبيقها.");
+      setResetTarget(null);
     }
   };
+
+  const renderSectionHead = (title: string, section: Exclude<ResetSectionKey, "all">) => (
+    <div className="identity-section-head">
+      <h3>{title}</h3>
+      {canEdit && (
+        <button
+          type="button"
+          className="identity-section-reset"
+          disabled={restoringDefaults || save.isPending}
+          onClick={() => setResetTarget(section)}
+          title={`استعادة الإعدادات الافتراضية لقسم ${title}`}
+        >
+          <RotateCcw aria-hidden="true" />
+          <span>استعادة الافتراضي</span>
+        </button>
+      )}
+    </div>
+  );
 
   const isAnyLogoUploading = logoUploading || heroLogoUploading || coverImageUploading;
 
@@ -480,10 +596,10 @@ export function BrandingPage({ user }: { user?: User }) {
             type="button"
             className="secondary"
             disabled={restoringDefaults || save.isPending}
-            onClick={() => setConfirmResetOpen(true)}
+            onClick={() => setResetTarget("all")}
           >
             <RotateCcw aria-hidden="true" />
-            استعادة البيانات الافتراضية
+            استعادة الكل للافتراضي
           </button>
         ) : undefined
       }
@@ -491,7 +607,7 @@ export function BrandingPage({ user }: { user?: User }) {
     <div className="editor identity-editor">
       <form onSubmit={submit} noValidate>
         <fieldset disabled={!canEdit || save.isPending} className="identity-fieldset">
-          <h3>الشريط العلوي (Navbar)</h3>
+          {renderSectionHead("الشريط العلوي (Navbar)", "navbar")}
           <div className="two">
             <label>اسم النشاط بالعربية (عنوان الشريط)<input data-field="businessName_ar" aria-invalid={Boolean(fieldErrors.businessName_ar)} value={branding.businessName.ar} onChange={(event) => updateText("businessName", "ar", event.target.value)} required />{fieldErrors.businessName_ar && <small className="field-error">{fieldErrors.businessName_ar}</small>}</label>
             <label>English business name (Nav title)<input data-field="businessName_en" aria-invalid={Boolean(fieldErrors.businessName_en)} dir="ltr" value={branding.businessName.en} onChange={(event) => updateText("businessName", "en", event.target.value)} required />{fieldErrors.businessName_en && <small className="field-error">{fieldErrors.businessName_en}</small>}</label>
@@ -523,7 +639,7 @@ export function BrandingPage({ user }: { user?: User }) {
             hint="تظهر في بطاقة المعاينة عند مشاركة رابط المنيو (يُفضل أبعاد 1200×630، وعند مشاركة منتج محدد تظهر صورة المنتج تلقائيًا)"
           />
 
-          <h3>واجهة الصفحة الرئيسية (Landing Hero)</h3>
+          {renderSectionHead("واجهة الصفحة الرئيسية (Landing Hero)", "hero")}
           <div className="identity-footer-note">
             <Info aria-hidden="true" />
             <span>تظهر هذه الترويسة في الصفحة الرئيسية (/) مع زر تصفح المنيو، بينما تنطبق الشعارات والألوان والبطاقات والتذييل على الصفحة الرئيسية وصفحة المنيو (/menu) معًا.</span>
@@ -605,14 +721,14 @@ export function BrandingPage({ user }: { user?: User }) {
             </label>
           </div>
 
-          <h3>الألوان</h3>
+          {renderSectionHead("الألوان", "colors")}
           <div className="three color-fields">
             <label>اللون الرئيسي<input type="color" value={branding.primaryColor} onChange={(event) => update("primaryColor", event.target.value)} /><small>{branding.primaryColor}</small></label>
             <label>اللون المساعد<input type="color" value={branding.secondaryColor} onChange={(event) => update("secondaryColor", event.target.value)} /><small>{branding.secondaryColor}</small></label>
             <label>لون الخلفية<input type="color" value={branding.backgroundColor} onChange={(event) => update("backgroundColor", event.target.value)} /><small>{branding.backgroundColor}</small></label>
           </div>
 
-          <h3>أسلوب العرض</h3>
+          {renderSectionHead("أسلوب العرض", "display")}
           <label>شكل البطاقات<select value={branding.cardStyle} onChange={(event) => update("cardStyle", event.target.value as Branding["cardStyle"])}><option value="soft">ناعم</option><option value="rounded">دائري</option><option value="minimal">بسيط</option></select></label>
           <div className="two">
             <label>الخط العربي<select value={branding.arabicFont} onChange={(event) => update("arabicFont", event.target.value)}><option value="Cairo">Cairo</option><option value="Tahoma">Tahoma</option><option value="Arial">Arial</option></select></label>
@@ -631,7 +747,7 @@ export function BrandingPage({ user }: { user?: User }) {
             تُحسب هذه الشارات تلقائيًا من الطلبات والمشاهدات الحقيقية وتاريخ الإضافة. يمكنك إلغاء تفعيلها لإخفائها ومنح جميع المنتجات فرصة بيع متساوية.
           </small>
 
-          <h3>إعدادات تذييل الصفحة (Footer)</h3>
+          {renderSectionHead("إعدادات تذييل الصفحة (Footer)", "footer")}
           <div className="identity-footer-note">
             <Info aria-hidden="true" />
             <span>لإدارة روابط التواصل الاجتماعي (فيسبوك، إنستجرام، تيك توك، واتساب) استخدم قسم «واتساب والسوشيال».</span>
@@ -697,7 +813,7 @@ export function BrandingPage({ user }: { user?: User }) {
             </label>
           </div>
 
-          <h3>أقسام الصفحة الرئيسية و«مختاراتنا لك»</h3>
+          {renderSectionHead("أقسام الصفحة الرئيسية و«مختاراتنا لك»", "landing")}
           <div className="identity-footer-note">
             <Info aria-hidden="true" />
             <span>تحكّم في إظهار أو إخفاء كل قسم في الصفحة الرئيسية للمنيو، وعدّل عنوان قسم «مختاراتنا لك» واختر منتجاته يدويًا (أو اتركه فارغًا للاختيار التلقائي).</span>
@@ -1127,15 +1243,15 @@ export function BrandingPage({ user }: { user?: User }) {
       </div>
     </div>
 
-    {confirmResetOpen && (
+    {resetTarget && (
       <ConfirmDialog
-        title="استعادة البيانات الافتراضية"
-        message="سيتم استرجاع اسم النشاط والشعارات وإعدادات الترويسة والألوان والخطوط والتذييل الافتراضية داخل النموذج للمراجعة، ولن تتغير البيانات المنشورة إلا بعد الضغط على «حفظ التغييرات»."
+        title={RESET_SECTION_META[resetTarget].title}
+        message={RESET_SECTION_META[resetTarget].message}
         confirmLabel="استرجاع الافتراضي"
         pendingLabel="جارٍ الاسترجاع…"
         pending={restoringDefaults}
         onConfirm={handleRestoreDefaults}
-        onCancel={() => setConfirmResetOpen(false)}
+        onCancel={() => setResetTarget(null)}
       />
     )}
   </>;

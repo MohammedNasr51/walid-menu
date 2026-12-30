@@ -892,6 +892,12 @@
 - **Individual Notification Read Tracking (`dashboard-web/src/components/NotificationCenter.tsx`, `dashboard-web/src/components/DashboardLayout.tsx`):**
   - Added `bellReadIds` (capped to the latest 100 IDs in `localStorage["dashboard-seen-v1"]`) and `onMarkOneRead` so clicking a single notification marks only that item as read while keeping other unread notifications highlighted; **"تحديد الكل كمقروء"** continues marking all current notifications as read via the `bell` timestamp.
 
+### 1.81 Per-Section & Full Reset Controls on Identity Page (2026-12-30)
+
+- **Granular Section Reset (`dashboard-web/src/pages/BrandingPage.tsx`, `dashboard-web/src/identity.css`):**
+  - Added an **«استعادة الافتراضي»** button inside every Identity section header (`navbar`, `hero`, `colors`, `display`, `footer`, `landing`) alongside the page-level **«استعادة الكل للافتراضي»** button.
+  - Wired all reset actions through a section-aware `ConfirmDialog` (`RESET_SECTION_META`) that fetches `/dashboard/branding/defaults` (with `defaultBranding` fallback) and restores only the chosen section's fields (or all sections for `"all"`) into the form for live preview before saving.
+
 ---
 
 ## 2. Key File Map
