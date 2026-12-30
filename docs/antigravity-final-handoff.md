@@ -866,6 +866,12 @@
   - Added `NotificationCenter` bell icon + unread badge + RTL dropdown in the sticky dashboard header with **"تحديد الكل كمقروء"**, persisted **الصوت** (zero-asset Web Audio API 2-note order chime / soft single bell) and **تفعيل إشعارات المتصفح** (native `window.Notification` API with click-to-focus + navigation) toggles, and click-to-navigate event rows (`/orders`, `/feedback`, `/audit-logs`) with Arabic relative timestamps.
   - Updated `DashboardLayout.tsx` to poll every 25s (and keep polling in the background when Browser Alerts are enabled) and trigger live `sonner` toasts, chimes, and OS notifications for newly arriving events after initial mount.
 
+### 1.77 Elevated High-Contrast PWA Install Banner with Animated Gold Light Border (2026-12-30)
+
+- **Visual Polish (`menu-web/src/components/PwaInstallPrompt.tsx`, `menu-web/src/styles.css`):**
+  - Replaced the flat white/dark surface with a high-contrast deep brand gradient (`--brand-darker → --brand-deep → --brand`), gold kicker (`تطبيق المنيو`), and a `2px` animated rotating `conic-gradient` gold light border (`@property --pwa-border-angle`) with warm outer glow so the banner pops cleanly off both Light and Dark category cards.
+  - Added a springy upward scale-bounce entrance (`pwa-prompt-in`), a periodic light sheen across the gold **تثبيت** CTA button (respecting `prefers-reduced-motion: reduce`), and moved the `×` dismiss button to the top-end corner for cleaner mobile text wrapping.
+
 ---
 
 ## 2. Key File Map

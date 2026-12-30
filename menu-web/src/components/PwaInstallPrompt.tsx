@@ -111,29 +111,38 @@ export function PwaInstallPrompt({ language, logo, businessName }: Props) {
       aria-label={ar ? "تثبيت تطبيق المنيو" : "Install menu app"}
       dir={ar ? "rtl" : "ltr"}
     >
-      <img className="pwa-install-logo" src={logo || "/logo.png"} alt="" width={42} height={42} />
-      <div className="pwa-install-copy">
-        <strong>
-          {ar
-            ? `ثبّت تطبيق ${businessName || "المنيو"}`
-            : `Install ${businessName || "Menu"} App`}
-        </strong>
-        {iosGuide ? (
-          <span>
-            <ShareIcon className="pwa-install-inline-icon" aria-hidden="true" />
+      <div className="pwa-install-inner">
+        <button
+          type="button"
+          className="pwa-install-close"
+          onClick={dismiss}
+          aria-label={ar ? "إغلاق" : "Dismiss"}
+        >
+          <X aria-hidden="true" />
+        </button>
+        <img className="pwa-install-logo" src={logo || "/logo.png"} alt="" width={46} height={46} />
+        <div className="pwa-install-copy">
+          <em className="pwa-install-kicker">{ar ? "تطبيق المنيو" : "Menu App"}</em>
+          <strong>
             {ar
-              ? "اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية» للتصفح بدون إنترنت"
-              : "Tap Share, then “Add to Home Screen” for faster offline access"}
-          </span>
-        ) : (
-          <span>
-            {ar
-              ? "وصول أسرع من شاشتك الرئيسية ويعمل حتى بدون إنترنت"
-              : "Faster access from your home screen — works offline too"}
-          </span>
-        )}
-      </div>
-      <div className="pwa-install-actions">
+              ? `ثبّت تطبيق ${businessName || "المنيو"}`
+              : `Install ${businessName || "Menu"} App`}
+          </strong>
+          {iosGuide ? (
+            <span>
+              <ShareIcon className="pwa-install-inline-icon" aria-hidden="true" />
+              {ar
+                ? "اضغط «مشاركة» ثم «إضافة إلى الشاشة الرئيسية»"
+                : "Tap Share, then “Add to Home Screen”"}
+            </span>
+          ) : (
+            <span>
+              {ar
+                ? "وصول أسرع ويعمل حتى بدون إنترنت"
+                : "Faster access — works offline too"}
+            </span>
+          )}
+        </div>
         {!iosGuide && (
           <button
             type="button"
@@ -145,14 +154,6 @@ export function PwaInstallPrompt({ language, logo, businessName }: Props) {
             <span>{ar ? "تثبيت" : "Install"}</span>
           </button>
         )}
-        <button
-          type="button"
-          className="pwa-install-close"
-          onClick={dismiss}
-          aria-label={ar ? "إغلاق" : "Dismiss"}
-        >
-          <X aria-hidden="true" />
-        </button>
       </div>
     </aside>
   );
