@@ -23,7 +23,7 @@ import { bumpMenuCacheVersion, invalidateMenuCache } from "../menu-cache.ts";
 import { slugifyProductName } from "../slug.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAnyPermission, requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
-import { Branding, Category, Feedback, Location, MenuPublication, Order, Product, Tenant } from "../models.ts";
+import { AuditLog, Branding, Category, Feedback, Location, MenuPublication, Order, Product, Tenant } from "../models.ts";
 import { hasSectionPermission, type SectionKey } from "../permissions.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 
@@ -187,24 +187,145 @@ const normalizeProductPricing = (data: Record<string, any>) => {
 const labelForDoc = (doc: Record<string, any> | null | undefined, fallback: string) =>
   doc?.name?.ar || doc?.name?.en || doc?.label?.ar || doc?.label?.en || doc?.businessName?.ar || fallback;
 
+const FEEDBACK_RATING_AR: Record<string, string> = {
+  better: "تقييم إيجابي",
+  same: "تقييم جيد",
+  worse: "ملاحظة تحتاج تحسين",
+};
+
+const AUDIT_ENTITY_AR: Record<string, string> = {
+  branding: "هوية المتجر",
+  category: "قسم",
+  product: "منتج",
+  location: "فرع",
+  offer: "عرض",
+  order: "طلب",
+  ordering_settings: "إعدادات الطلب والتواصل",
+  staff: "موظف",
+  role: "دور وصلاحيات",
+  feedback: "رأي عميل",
+  publication: "نشر المنيو",
+};
+
+const AUDIT_ACTION_AR: Record<string, string> = {
+  create: "أضاف",
+  update: "عدّل",
+  delete: "حذف",
+  restore: "استعاد",
+  status_change: "غيّر حالة",
+  publish: "نشر",
+  password_reset: "أعاد تعيين كلمة مرور",
+  password_change: "غيّر كلمة مرور",
+  role_change: "عدّل صلاحيات",
+};
+
 dashboardRouter.get("/notifications", asyncHandler(async (request: AuthenticatedRequest, response) => {
   const user = getUser(request);
   const tenantId = user.tenantId;
   const canViewOrders = hasSectionPermission(user, "orders", "view");
   const canViewFeedback = hasSectionPermission(user, "feedback", "view");
+  const canViewAudit = hasSectionPermission(user, "audit_logs", "view");
 
-  const [pendingOrdersCount, latestOrder, totalFeedbackCount, latestFeedback] = await Promise.all([
+  const [pendingOrdersCount, recentOrders, totalFeedbackCount, recentFeedback, recentAudit] = await Promise.all([
     canViewOrders ? Order.countDocuments({ tenantId, status: "whatsapp_opened" }) : Promise.resolve(0),
-    canViewOrders ? Order.findOne({ tenantId }).sort({ createdAt: -1 }).select("createdAt").lean() : Promise.resolve(null),
+    canViewOrders
+      ? Order.find({ tenantId })
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .select("_id reference total customer.name status createdAt")
+          .lean()
+      : Promise.resolve([]),
     canViewFeedback ? Feedback.countDocuments({ tenantId }) : Promise.resolve(0),
-    canViewFeedback ? Feedback.findOne({ tenantId }).sort({ createdAt: -1 }).select("createdAt").lean() : Promise.resolve(null),
+    canViewFeedback
+      ? Feedback.find({ tenantId })
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .select("_id rating comment contactName createdAt")
+          .lean()
+      : Promise.resolve([]),
+    canViewAudit
+      ? AuditLog.find({ tenantId, actorId: { $ne: user._id } })
+          .sort({ createdAt: -1 })
+          .limit(8)
+          .select("_id action entityType summary actorName actorRoleName createdAt")
+          .lean()
+      : Promise.resolve([]),
   ]);
+
+  const events: Array<{
+    id: string;
+    type: "order" | "feedback" | "audit";
+    title: string;
+    body: string;
+    targetPage: "orders" | "feedback" | "audit-logs";
+    createdAt: string;
+  }> = [];
+
+  for (const order of recentOrders as Array<Record<string, any>>) {
+    if (!order.createdAt) continue;
+    const customerName = typeof order.customer?.name === "string" && order.customer.name.trim()
+      ? order.customer.name.trim()
+      : "عميل";
+    const total = Number(order.total || 0).toFixed(2);
+    events.push({
+      id: `order:${String(order._id)}`,
+      type: "order",
+      title: `طلب جديد #${order.reference || ""}`.trim(),
+      body: `${customerName} · ${total} ج.م`,
+      targetPage: "orders",
+      createdAt: new Date(order.createdAt).toISOString(),
+    });
+  }
+
+  for (const fb of recentFeedback as Array<Record<string, any>>) {
+    if (!fb.createdAt) continue;
+    const ratingText = FEEDBACK_RATING_AR[String(fb.rating || "")] || "تقييم جديد";
+    const commentSnippet = typeof fb.comment === "string" && fb.comment.trim()
+      ? fb.comment.trim().slice(0, 72)
+      : fb.contactName
+        ? `من ${String(fb.contactName).trim()}`
+        : "بدون تعليق مكتوب";
+    events.push({
+      id: `feedback:${String(fb._id)}`,
+      type: "feedback",
+      title: `رأي عميل · ${ratingText}`,
+      body: commentSnippet,
+      targetPage: "feedback",
+      createdAt: new Date(fb.createdAt).toISOString(),
+    });
+  }
+
+  for (const log of recentAudit as Array<Record<string, any>>) {
+    if (!log.createdAt) continue;
+    const actor = typeof log.actorName === "string" && log.actorName.trim() ? log.actorName.trim() : "أحد أعضاء الفريق";
+    const actionLabel = AUDIT_ACTION_AR[String(log.action || "")] || "حدّث";
+    const entityLabel = AUDIT_ENTITY_AR[String(log.entityType || "")] || "بيانات";
+    const body = typeof log.summary === "string" && log.summary.trim()
+      ? log.summary.trim().slice(0, 80)
+      : `${actionLabel} ${entityLabel}`;
+    events.push({
+      id: `audit:${String(log._id)}`,
+      type: "audit",
+      title: `${actor} ${actionLabel} ${entityLabel}`,
+      body,
+      targetPage: "audit-logs",
+      createdAt: new Date(log.createdAt).toISOString(),
+    });
+  }
+
+  events.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const latestOrder = (recentOrders as Array<Record<string, any>>)[0];
+  const latestFeedback = (recentFeedback as Array<Record<string, any>>)[0];
+  const latestAudit = (recentAudit as Array<Record<string, any>>)[0];
 
   response.json({
     pendingOrdersCount,
-    latestOrderAt: (latestOrder as any)?.createdAt ? new Date((latestOrder as any).createdAt).toISOString() : null,
+    latestOrderAt: latestOrder?.createdAt ? new Date(latestOrder.createdAt).toISOString() : null,
     totalFeedbackCount,
-    latestFeedbackAt: (latestFeedback as any)?.createdAt ? new Date((latestFeedback as any).createdAt).toISOString() : null,
+    latestFeedbackAt: latestFeedback?.createdAt ? new Date(latestFeedback.createdAt).toISOString() : null,
+    latestAuditAt: latestAudit?.createdAt ? new Date(latestAudit.createdAt).toISOString() : null,
+    events: events.slice(0, 15),
   });
 }));
 

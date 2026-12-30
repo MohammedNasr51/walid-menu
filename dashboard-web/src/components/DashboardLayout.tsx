@@ -33,18 +33,14 @@ import { exitDemoMode, isDemoMode, resetDemoData } from "../demo/demoSandbox";
 import { canViewSection, getDisplayRoleLabel, isSuperAdmin } from "../permissions";
 import type { PageId, SectionKey, User } from "../types";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { NotificationCenter } from "./NotificationCenter";
 import { ScrollToTop } from "./ScrollToTop";
-
-type NotificationSummary = {
-  pendingOrdersCount: number;
-  latestOrderAt: string | null;
-  totalFeedbackCount: number;
-  latestFeedbackAt: string | null;
-};
+import { readDesktopPreference, type NotificationSummary } from "../utils/notifications";
 
 type SeenState = {
   orders?: string;
   feedback?: string;
+  bell?: string;
 };
 
 const SEEN_STORAGE_KEY = "dashboard-seen-v1";
@@ -182,7 +178,9 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const inDemo = isDemoMode();
   const canViewOrders = canViewSection(user, "orders");
   const canViewFeedback = canViewSection(user, "feedback");
+  const canViewAudit = canViewSection(user, "audit_logs");
   const canViewBranding = canViewSection(user, "branding");
+  const [desktopNotifEnabled, setDesktopNotifEnabled] = useState(readDesktopPreference);
 
   const brandingQuery = useQuery<{ businessName?: { ar?: string; en?: string }; logo?: string }>({
     queryKey: ["branding"],
@@ -197,10 +195,10 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const notificationsQuery = useQuery<NotificationSummary>({
     queryKey: ["dashboard-notifications"],
     queryFn: () => apiRequest("/dashboard/notifications"),
-    staleTime: 30_000,
-    refetchInterval: 60_000,
-    refetchIntervalInBackground: false,
-    enabled: canViewOrders || canViewFeedback,
+    staleTime: 20_000,
+    refetchInterval: 25_000,
+    refetchIntervalInBackground: desktopNotifEnabled,
+    enabled: canViewOrders || canViewFeedback || canViewAudit,
   });
 
   useEffect(() => {
@@ -384,6 +382,19 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
         <button ref={hambRef} type="button" className="hamb" onClick={() => setSidebarOpen((open) => !open)} aria-label="فتح القائمة" aria-expanded={sidebarOpen}><Menu aria-hidden="true" /></button>
         <div><small>{getGreeting()}</small><b>{user.name}</b></div>
         <div className="header-actions">
+          {(canViewOrders || canViewFeedback || canViewAudit) && (
+            <NotificationCenter
+              events={notifications?.events ?? []}
+              lastReadAt={seenState.bell}
+              onMarkAllRead={(latestIso) => {
+                const next: SeenState = { ...seenState, bell: latestIso };
+                setSeenState(next);
+                writeSeenState(next);
+              }}
+              onNavigate={onNavigate}
+              onDesktopPrefChange={setDesktopNotifEnabled}
+            />
+          )}
           <button
             type="button"
             className="theme-toggle-btn"

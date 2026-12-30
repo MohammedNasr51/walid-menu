@@ -903,11 +903,31 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
     const pendingOrdersCount = state.orders.filter((o) => o.status === "whatsapp_opened").length;
     const latestOrderAt = state.orders[0]?.createdAt ?? null;
     const latestFeedbackAt = state.feedback[0]?.createdAt ?? null;
+    const events = [
+      ...state.orders.slice(0, 6).map((o) => ({
+        id: `order:${o._id}`,
+        type: "order" as const,
+        title: `طلب جديد #${o.reference}`,
+        body: `عميل تجريبي · ${Number(o.total || 0).toFixed(2)} ج.م`,
+        targetPage: "orders" as const,
+        createdAt: o.createdAt,
+      })),
+      ...state.feedback.slice(0, 6).map((fb) => ({
+        id: `feedback:${fb._id}`,
+        type: "feedback" as const,
+        title: `رأي عميل · ${fb.rating === "better" ? "تقييم إيجابي" : fb.rating === "worse" ? "ملاحظة تحتاج تحسين" : "تقييم جيد"}`,
+        body: (fb.comment || "").trim().slice(0, 72) || "بدون تعليق مكتوب",
+        targetPage: "feedback" as const,
+        createdAt: fb.createdAt,
+      })),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     return {
       pendingOrdersCount,
       latestOrderAt,
       totalFeedbackCount: state.feedback.length,
       latestFeedbackAt,
+      latestAuditAt: null,
+      events: events.slice(0, 15),
     } as T;
   }
 
