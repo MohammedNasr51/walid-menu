@@ -48,6 +48,7 @@ import { recordMenuEvent } from "./insights";
 import { dismissPwaSplash, isStandalonePwa } from "./pwa";
 import { applyDynamicSeo } from "./seo";
 import { useFocusTrap } from "./hooks/useFocusTrap";
+import { deriveThemeColorTokens } from "./themeColors";
 import { evaluateWorkingHours, getClosedCopy, getOpenCopy } from "./workingHours";
 
 const loadCartDrawer = () => import("./components/CartDrawer");
@@ -824,26 +825,43 @@ export function App() {
     }
   }, [totalCartItems]);
   const branding = menuQuery.data?.branding;
+  const derivedColorTokens = useMemo(
+    () =>
+      deriveThemeColorTokens({
+        primaryColor: branding?.primaryColor,
+        secondaryColor: branding?.secondaryColor,
+        backgroundColor: branding?.backgroundColor,
+      }),
+    [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor],
+  );
   const themeStyles = useMemo(
     () => ({
-      "--brand": branding?.primaryColor || "#186462",
-      "--gold": branding?.secondaryColor || "#cd914d",
-      "--cream": branding?.backgroundColor || "#f7f3ec",
+      ...derivedColorTokens,
       "--font-ar": branding?.arabicFont || "Cairo",
       "--font-en": branding?.englishFont || "Plus Jakarta Sans",
     } as React.CSSProperties),
-    [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor, branding?.arabicFont, branding?.englishFont],
+    [derivedColorTokens, branding?.arabicFont, branding?.englishFont],
   );
   // Sync dynamic branding tokens to :root so portaled modals, drawers, and toasts inherit them
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
-    root.style.setProperty("--brand", branding?.primaryColor || "#186462");
-    root.style.setProperty("--gold", branding?.secondaryColor || "#cd914d");
-    root.style.setProperty("--cream", branding?.backgroundColor || "#f7f3ec");
+    for (const [key, value] of Object.entries(derivedColorTokens)) {
+      root.style.setProperty(key, value);
+    }
     root.style.setProperty("--font-ar", branding?.arabicFont || "Cairo");
     root.style.setProperty("--font-en", branding?.englishFont || "Plus Jakarta Sans");
-  }, [branding?.primaryColor, branding?.secondaryColor, branding?.backgroundColor, branding?.arabicFont, branding?.englishFont]);
+  }, [derivedColorTokens, branding?.arabicFont, branding?.englishFont]);
+
+  useEffect(() => {
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute(
+        "content",
+        theme === "dark" ? derivedColorTokens["--dark-page"] : derivedColorTokens["--brand"],
+      );
+    }
+  }, [theme, derivedColorTokens]);
 
   const productNotFoundOpen = Boolean(menuQuery.data && route.view === "product" && !selectedProduct);
   useFocusTrap(productNotFoundOpen, notFoundModalRef);

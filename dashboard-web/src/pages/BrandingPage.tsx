@@ -20,6 +20,7 @@ import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { canEditSection } from "../permissions";
 import type { LocalizedText, ResourceItem, User } from "../types";
+import { derivePreviewPalette } from "../utils/themeColors";
 
 type HeroSettings = {
   eyebrow: LocalizedText;
@@ -215,6 +216,15 @@ export function BrandingPage({ user }: { user?: User }) {
   }, []);
 
   const previewDark = previewMode === "dark" || (previewMode === "auto" && dashboardIsDark);
+  const previewPalette = useMemo(
+    () =>
+      derivePreviewPalette({
+        primaryColor: branding.primaryColor,
+        secondaryColor: branding.secondaryColor,
+        backgroundColor: branding.backgroundColor,
+      }),
+    [branding.primaryColor, branding.secondaryColor, branding.backgroundColor],
+  );
 
   const save = useMutation({
     mutationFn: (body: Branding) => {
@@ -1022,45 +1032,91 @@ export function BrandingPage({ user }: { user?: User }) {
         <div
           className={`identity-preview card-${branding.cardStyle}${previewDark ? " preview-dark" : ""}`}
           style={{
-            background: previewDark ? "#0d1a19" : branding.backgroundColor,
+            background: previewDark ? previewPalette.darkPage : previewPalette.lightPage,
             fontFamily: previewFont,
+            ["--pv-surface" as string]: previewDark ? previewPalette.darkSurface : "#ffffff",
+            ["--pv-surface-soft" as string]: previewDark ? previewPalette.darkSurfaceSoft : "#ffffff",
+            ["--pv-border" as string]: previewDark ? previewPalette.darkBorder : previewPalette.lightBorder,
+            ["--pv-text" as string]: previewDark ? "#f3f5ef" : previewPalette.lightText,
+            ["--pv-muted" as string]: previewDark ? previewPalette.darkMuted : previewPalette.lightMuted,
           }}
         >
-          <div className="identity-nav-preview" style={{ background: branding.primaryColor }}>
+          <div
+            className="identity-nav-preview"
+            style={{
+              background: previewDark ? previewPalette.darkSurface : "#ffffff",
+              color: previewDark ? "#f3f5ef" : previewPalette.lightText,
+              border: `1px solid ${previewDark ? previewPalette.darkBorder : previewPalette.lightBorder}`,
+            }}
+          >
             <img src={branding.logo || "/logo.png"} alt="" />
             <div>
               <strong>{branding.businessName.ar || "اسم النشاط"}</strong>
-              {branding.slogan.ar && <small>{branding.slogan.ar}</small>}
+              {branding.slogan.ar && (
+                <small style={{ color: previewDark ? previewPalette.darkMuted : previewPalette.lightMuted }}>
+                  {branding.slogan.ar}
+                </small>
+              )}
             </div>
-            <span className="identity-nav-preview-pill">{previewPage === "landing" ? "الرئيسية" : "المنيو"}</span>
+            <span
+              className="identity-nav-preview-pill"
+              style={{
+                background: previewDark ? previewPalette.gold : previewPalette.brand,
+                color: previewDark ? previewPalette.goldOn : previewPalette.brandOn,
+              }}
+            >
+              {previewPage === "landing" ? "الرئيسية" : "المنيو"}
+            </span>
           </div>
           {previewPage === "landing" ? (
             <div
               className="identity-hero-preview"
               style={{
-                background: `linear-gradient(135deg, ${branding.primaryColor}, #0d2b2a)`,
+                background: `linear-gradient(128deg, ${previewPalette.brandDarker} 0%, ${previewPalette.brandDeep} 42%, ${previewPalette.brand} 100%)`,
               }}
             >
               <div className="identity-hero-preview-copy">
-                <span style={{ color: branding.secondaryColor }}>{branding.hero.eyebrow.ar || "حلو كل يوم"}</span>
+                <span style={{ color: previewPalette.goldLighter }}>{branding.hero.eyebrow.ar || "حلو كل يوم"}</span>
                 <h4>{branding.hero.title.ar || "اختار حلو يومك"}</h4>
                 <p>{branding.hero.description.ar || "حلويات ومخبوزات ومشروبات مختارة لتسعد كل لحظة."}</p>
-                <b className="identity-hero-preview-cta" style={{ background: branding.secondaryColor }}>تصفح المنيو</b>
+                <b
+                  className="identity-hero-preview-cta"
+                  style={{ background: previewPalette.gold, color: previewPalette.goldOn }}
+                >
+                  تصفح المنيو
+                </b>
               </div>
               <img src={previewHeroLogo} alt="" />
             </div>
           ) : (
             <div className="identity-menu-preview-bar">
               <span className="identity-menu-preview-search">ابحث في كل المنتجات…</span>
-              <span className="identity-menu-preview-filter" style={{ borderColor: branding.primaryColor, color: previewDark ? branding.secondaryColor : branding.primaryColor }}>تصفية</span>
+              <span
+                className="identity-menu-preview-filter"
+                style={{
+                  borderColor: previewDark ? previewPalette.goldLight : previewPalette.brand,
+                  color: previewDark ? previewPalette.goldLight : previewPalette.brand,
+                }}
+              >
+                تصفية
+              </span>
             </div>
           )}
           <article>
-            {branding.showProductImages && <div style={{ background: branding.secondaryColor }}><Sparkles aria-hidden="true" /></div>}
+            {branding.showProductImages && (
+              <div
+                style={{
+                  background: `linear-gradient(135deg, ${previewPalette.goldLight}, ${previewPalette.gold})`,
+                  color: previewPalette.goldOn,
+                }}
+              >
+                <Sparkles aria-hidden="true" />
+              </div>
+            )}
             <b>بقلاوة مشكلة</b>
-            <strong style={{ color: previewDark ? branding.secondaryColor : branding.primaryColor }}>85 ج.م</strong>
+            <strong style={{ color: previewDark ? previewPalette.goldLight : previewPalette.brand }}>85 ج.م</strong>
           </article>
-          <div className="identity-footer-preview" style={{ background: branding.primaryColor }}>
+          <div className="identity-footer-preview" style={{ background: previewPalette.brandDeep }}>
             {branding.footer.showLogo && <img src={branding.logo || "/logo.png"} alt="" />}
             <div>
               <strong>{branding.businessName.ar || "اسم النشاط"}{branding.footer.tagline.ar ? ` · ${branding.footer.tagline.ar}` : ""}</strong>
