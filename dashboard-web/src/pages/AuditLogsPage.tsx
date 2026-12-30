@@ -136,13 +136,22 @@ function actorRoleTone(actor: AuditLogEntry["actor"]): Tone {
   return "slate";
 }
 
-export function AuditLogsPage({ user }: { user: User }) {
+export function AuditLogsPage({
+  user,
+  focusAuditId,
+  onFocusAuditHandled,
+}: {
+  user: User;
+  focusAuditId?: string | null;
+  onFocusAuditHandled?: () => void;
+}) {
   const canView = canViewSection(user, "audit_logs");
   const canLoadRoles = canView && (isSuperAdmin(user) || canViewSection(user, "staff"));
   const [entityFilter, setEntityFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [highlightedAuditId, setHighlightedAuditId] = useState<string | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
 
   const rolesQuery = useQuery<RolesResponse>({
@@ -175,6 +184,27 @@ export function AuditLogsPage({ user }: { user: User }) {
     () => query.data?.pages.flatMap((page) => page.logs) ?? [],
     [query.data],
   );
+
+  useEffect(() => {
+    if (!focusAuditId || !visibleLogs.length) return;
+    if (entityFilter) setEntityFilter("");
+    if (roleFilter) setRoleFilter("");
+    if (period.from || period.to) setPeriod({ preset: "all", from: "", to: "" });
+    setExpandedIds((prev) => ({ ...prev, [focusAuditId]: true }));
+    setHighlightedAuditId(focusAuditId);
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-audit-id="${focusAuditId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 140);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedAuditId((cur) => (cur === focusAuditId ? null : cur));
+    }, 3400);
+    onFocusAuditHandled?.();
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [focusAuditId, visibleLogs.length, entityFilter, roleFilter, period.from, period.to, onFocusAuditHandled]);
 
   const customRoles = useMemo(
     () => (rolesQuery.data?.roles ?? []).map((r) => r.name).filter(Boolean),
@@ -277,7 +307,11 @@ export function AuditLogsPage({ user }: { user: User }) {
           : "تاريخ غير مسجل";
 
         return (
-          <article key={entry._id} className={`order-card audit-card tone-${actionTone}`}>
+          <article
+            key={entry._id}
+            data-audit-id={entry._id}
+            className={`order-card audit-card tone-${actionTone}${highlightedAuditId === entry._id ? " is-highlighted" : ""}`}
+          >
             <header>
               <div className="audit-actor">
                 <span className={`audit-action-icon tone-${actionTone}`} aria-hidden="true">

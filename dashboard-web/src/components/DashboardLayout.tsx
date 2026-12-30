@@ -154,7 +154,12 @@ const initialsFor = (name?: string) => {
   return parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 };
 
-type Props = { user: User; page: PageId; onNavigate: (page: PageId) => void; children: ReactNode };
+type Props = {
+  user: User;
+  page: PageId;
+  onNavigate: (page: PageId, options?: { focusEntityId?: string }) => void;
+  children: ReactNode;
+};
 
 export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const queryClient = useQueryClient();
@@ -215,17 +220,23 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   useEffect(() => {
     const data = notificationsQuery.data;
     if (!data) return;
-    if (page === "orders" && data.latestOrderAt && seenState.orders !== data.latestOrderAt) {
-      const next = { ...seenState, orders: data.latestOrderAt };
-      setSeenState(next);
-      writeSeenState(next);
+    if (page === "orders" && data.latestOrderAt) {
+      setSeenState((prev) => {
+        if (prev.orders === data.latestOrderAt) return prev;
+        const next: SeenState = { ...prev, orders: data.latestOrderAt! };
+        writeSeenState(next);
+        return next;
+      });
     }
-    if (page === "feedback" && data.latestFeedbackAt && seenState.feedback !== data.latestFeedbackAt) {
-      const next = { ...seenState, feedback: data.latestFeedbackAt };
-      setSeenState(next);
-      writeSeenState(next);
+    if (page === "feedback" && data.latestFeedbackAt) {
+      setSeenState((prev) => {
+        if (prev.feedback === data.latestFeedbackAt) return prev;
+        const next: SeenState = { ...prev, feedback: data.latestFeedbackAt! };
+        writeSeenState(next);
+        return next;
+      });
     }
-  }, [page, notificationsQuery.data, seenState]);
+  }, [page, notificationsQuery.data]);
 
   const notifications = notificationsQuery.data;
   const pendingOrdersCount = canViewOrders ? (notifications?.pendingOrdersCount ?? 0) : 0;
@@ -389,19 +400,23 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
               lastReadAt={seenState.bell}
               readIds={seenState.bellReadIds}
               onMarkOneRead={(eventId) => {
-                const existing = Array.isArray(seenState.bellReadIds) ? seenState.bellReadIds : [];
-                if (existing.includes(eventId)) return;
-                const next: SeenState = {
-                  ...seenState,
-                  bellReadIds: [...existing.slice(-99), eventId],
-                };
-                setSeenState(next);
-                writeSeenState(next);
+                setSeenState((prev) => {
+                  const existing = Array.isArray(prev.bellReadIds) ? prev.bellReadIds : [];
+                  if (existing.includes(eventId)) return prev;
+                  const next: SeenState = {
+                    ...prev,
+                    bellReadIds: [...existing.slice(-199), eventId],
+                  };
+                  writeSeenState(next);
+                  return next;
+                });
               }}
               onMarkAllRead={(latestIso) => {
-                const next: SeenState = { ...seenState, bell: latestIso, bellReadIds: [] };
-                setSeenState(next);
-                writeSeenState(next);
+                setSeenState((prev) => {
+                  const next: SeenState = { ...prev, bell: latestIso, bellReadIds: [] };
+                  writeSeenState(next);
+                  return next;
+                });
               }}
               onNavigate={onNavigate}
               onDesktopPrefChange={setDesktopNotifEnabled}

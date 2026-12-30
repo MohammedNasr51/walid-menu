@@ -910,6 +910,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         title: `طلب جديد #${o.reference}`,
         body: `عميل تجريبي · ${Number(o.total || 0).toFixed(2)} ج.م`,
         targetPage: "orders" as const,
+        entityId: o._id,
         createdAt: o.createdAt,
       })),
       ...state.feedback.slice(0, 6).map((fb) => ({
@@ -918,6 +919,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         title: `رأي عميل · ${fb.rating === "better" ? "تقييم إيجابي" : fb.rating === "worse" ? "ملاحظة تحتاج تحسين" : "تقييم جيد"}`,
         body: (fb.comment || "").trim().slice(0, 72) || "بدون تعليق مكتوب",
         targetPage: "feedback" as const,
+        entityId: fb._id,
         createdAt: fb.createdAt,
       })),
     ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

@@ -15,6 +15,7 @@ import {
   LuSearch as Search,
   LuShoppingBag as ShoppingBag,
   LuTag as Tag,
+  LuWallet as Wallet,
   LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
@@ -69,11 +70,20 @@ function formatExtraItemsLabel(count: number): string {
   return `${count} صنفًا إضافيًا`;
 }
 
-export function OrdersPage({ user }: { user?: User }) {
+export function OrdersPage({
+  user,
+  focusOrderId,
+  onFocusOrderHandled,
+}: {
+  user?: User;
+  focusOrderId?: string | null;
+  onFocusOrderHandled?: () => void;
+}) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "orders") : true;
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
   const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
+  const [highlightedOrderId, setHighlightedOrderId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<OrderSort>("newest");
@@ -107,6 +117,7 @@ export function OrdersPage({ user }: { user?: User }) {
       }),
     onSuccess: (_data, variables) => {
       setCancelOrder(null);
+      status.reset();
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-notifications"] });
       toast.success(variables.value === "confirmed" ? "تم تأكيد الطلب بنجاح" : "تم إلغاء الطلب");
@@ -114,6 +125,7 @@ export function OrdersPage({ user }: { user?: User }) {
     onError: (err) => {
       if (isConflictError(err)) {
         setCancelOrder(null);
+        status.reset();
         queryClient.invalidateQueries({ queryKey: ["orders"] });
         queryClient.invalidateQueries({ queryKey: ["dashboard-notifications"] });
       }
@@ -122,6 +134,36 @@ export function OrdersPage({ user }: { user?: User }) {
   });
 
   const allOrders = query.data ?? [];
+
+  // When navigated from a notification click, ensure the target order is visible, expanded, scrolled to, and highlighted
+  useEffect(() => {
+    if (!focusOrderId || !allOrders.length) return;
+    const targetIdx = allOrders.findIndex((o) => o._id === focusOrderId);
+    if (targetIdx === -1) {
+      onFocusOrderHandled?.();
+      return;
+    }
+    setStatusFilter("all");
+    setSearch("");
+    setSortBy("newest");
+    setVisibleCount((prev) => Math.max(prev, targetIdx + 5));
+    setExpandedOrders((prev) => ({ ...prev, [focusOrderId]: true }));
+    setHighlightedOrderId(focusOrderId);
+
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-order-id="${focusOrderId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    const clearHighlightTimer = window.setTimeout(() => {
+      setHighlightedOrderId((cur) => (cur === focusOrderId ? null : cur));
+    }, 3400);
+
+    onFocusOrderHandled?.();
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearHighlightTimer);
+    };
+  }, [focusOrderId, allOrders, onFocusOrderHandled]);
 
   const counts = useMemo(() => {
     let pending = 0;
@@ -197,7 +239,10 @@ export function OrdersPage({ user }: { user?: User }) {
           type="button"
           className="secondary"
           disabled={query.isFetching}
-          onClick={() => query.refetch()}
+          onClick={() => {
+            status.reset();
+            void query.refetch();
+          }}
         >
           <RefreshCw className={query.isFetching ? "spin-icon" : ""} aria-hidden="true" />
           {query.isFetching ? "جارٍ التحديث…" : "تحديث الطلبات"}
@@ -210,6 +255,12 @@ export function OrdersPage({ user }: { user?: User }) {
 
     {query.data && (
       <div className="stats orders-kpi-grid">
+        <article className="stat">
+          <div className="stat-icon tone-emerald"><Wallet /></div>
+          <span>أرباح الطلبات المؤكدة</span>
+          <strong>{counts.confirmedTotal.toLocaleString("ar-EG")} ج.م</strong>
+          <small>من {counts.confirmed.toLocaleString("ar-EG")} طلب مؤكد</small>
+        </article>
         <article className="stat">
           <div className="stat-icon tone-indigo"><ShoppingBag /></div>
           <span>إجمالي الطلبات</span>
@@ -226,7 +277,7 @@ export function OrdersPage({ user }: { user?: User }) {
           <div className="stat-icon tone-emerald"><CheckCircle2 /></div>
           <span>الطلبات المؤكدة</span>
           <strong>{counts.confirmed.toLocaleString("ar-EG")}</strong>
-          <small>إجمالي مؤكد: {counts.confirmedTotal.toLocaleString("ar-EG")} ج.م</small>
+          <small>طلبات تم تأكيدها</small>
         </article>
         <article className="stat">
           <div className="stat-icon tone-rose"><XCircle /></div>
@@ -314,8 +365,16 @@ export function OrdersPage({ user }: { user?: User }) {
       </div>
     )}
     {status.isError && !cancelOrder && (
-      <div role="alert" className="page-error">
-        {friendlyError(status.error, "تعذر تغيير حالة الطلب. يرجى المحاولة مرة أخرى.")}
+      <div role="alert" className="page-error page-error-dismissible">
+        <span>{friendlyError(status.error, "تعذر تغيير حالة الطلب. يرجى المحاولة مرة أخرى.")}</span>
+        <button
+          type="button"
+          className="page-error-close"
+          onClick={() => status.reset()}
+          aria-label="إغلاق رسالة الخطأ"
+        >
+          <X aria-hidden="true" />
+        </button>
       </div>
     )}
     {query.data && allOrders.length === 0 && <div className="table-empty">لا توجد طلبات بعد.</div>}
@@ -340,7 +399,11 @@ export function OrdersPage({ user }: { user?: User }) {
         const displayedItems = isExpanded ? order.items : order.items.slice(0, COLLAPSED_ITEM_LIMIT);
 
         return (
-          <article key={order._id} className={`order-card order-ticket tone-${meta.tone}${hasMoreItems && !isExpanded ? " is-collapsed" : ""}`}>
+          <article
+            key={order._id}
+            data-order-id={order._id}
+            className={`order-card order-ticket tone-${meta.tone}${hasMoreItems && !isExpanded ? " is-collapsed" : ""}${highlightedOrderId === order._id ? " is-highlighted" : ""}`}
+          >
             <header className="order-ticket-head">
               <div className="audit-actor">
                 <span className={`audit-action-icon tone-${meta.tone}`} aria-hidden="true">

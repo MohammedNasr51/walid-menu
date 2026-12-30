@@ -244,10 +244,14 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
           .lean()
       : Promise.resolve([]),
     canViewAudit
-      ? AuditLog.find({ tenantId, actorId: { $ne: user._id } })
+      ? AuditLog.find({
+          tenantId,
+          userId: { $ne: user._id },
+          ...(user.role !== "owner" ? { actorRole: { $ne: "owner" } } : {}),
+        })
           .sort({ createdAt: -1 })
           .limit(8)
-          .select("_id action entityType summary actorName actorRoleName createdAt")
+          .select("_id action entity summary actorName actorRole actorRoleName createdAt")
           .lean()
       : Promise.resolve([]),
   ]);
@@ -258,6 +262,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
     title: string;
     body: string;
     targetPage: "orders" | "feedback" | "audit-logs";
+    entityId?: string;
     createdAt: string;
   }> = [];
 
@@ -273,6 +278,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
       title: `طلب جديد #${order.reference || ""}`.trim(),
       body: `${customerName} · ${total} ج.م`,
       targetPage: "orders",
+      entityId: String(order._id),
       createdAt: new Date(order.createdAt).toISOString(),
     });
   }
@@ -291,6 +297,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
       title: `رأي عميل · ${ratingText}`,
       body: commentSnippet,
       targetPage: "feedback",
+      entityId: String(fb._id),
       createdAt: new Date(fb.createdAt).toISOString(),
     });
   }
@@ -299,7 +306,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
     if (!log.createdAt) continue;
     const actor = typeof log.actorName === "string" && log.actorName.trim() ? log.actorName.trim() : "أحد أعضاء الفريق";
     const actionLabel = AUDIT_ACTION_AR[String(log.action || "")] || "حدّث";
-    const entityLabel = AUDIT_ENTITY_AR[String(log.entityType || "")] || "بيانات";
+    const entityLabel = AUDIT_ENTITY_AR[String(log.entity || "")] || "بيانات";
     const body = typeof log.summary === "string" && log.summary.trim()
       ? log.summary.trim().slice(0, 80)
       : `${actionLabel} ${entityLabel}`;
@@ -309,6 +316,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
       title: `${actor} ${actionLabel} ${entityLabel}`,
       body,
       targetPage: "audit-logs",
+      entityId: String(log._id),
       createdAt: new Date(log.createdAt).toISOString(),
     });
   }
@@ -536,7 +544,9 @@ for (const [path, config] of Object.entries(resources)) {
       before: null,
       after: pickAuditFields(plain, config.fields),
     });
-    await bumpMenuCacheVersion(user.tenantId);
+    await bumpMenuCacheVersion(user.tenantId, {
+      catalogChanged: config.entity === "category" || config.entity === "product",
+    });
     response.status(201).json(document);
   }));
 
@@ -603,7 +613,9 @@ for (const [path, config] of Object.entries(resources)) {
       before: diff.before,
       after: diff.after,
     });
-    await bumpMenuCacheVersion(user.tenantId);
+    await bumpMenuCacheVersion(user.tenantId, {
+      catalogChanged: config.entity === "category" || config.entity === "product",
+    });
     response.json(document);
   }));
 
@@ -648,7 +660,9 @@ for (const [path, config] of Object.entries(resources)) {
       before: diff.before ?? pickAuditFields(beforeDoc as any, config.fields),
       after: diff.after,
     });
-    await bumpMenuCacheVersion(user.tenantId);
+    await bumpMenuCacheVersion(user.tenantId, {
+      catalogChanged: config.entity === "category" || config.entity === "product",
+    });
     response.json(document);
   }));
 }
@@ -677,7 +691,7 @@ dashboardRouter.post("/products/:id/restore", requirePermission("products", "edi
     before: { deletedAt: (beforeDoc as any).deletedAt ?? null },
     after: { deletedAt: null },
   });
-  await bumpMenuCacheVersion(user.tenantId);
+  await bumpMenuCacheVersion(user.tenantId, { catalogChanged: true });
   response.json(restored);
 }));
 
@@ -704,7 +718,7 @@ dashboardRouter.post("/products/:id/duplicate", requirePermission("products", "e
     after: pickAuditFields(plain as any, ENTITY_AUDIT_FIELDS.product),
     metadata: { duplicatedFrom: String(source._id) },
   });
-  await bumpMenuCacheVersion(user.tenantId);
+  await bumpMenuCacheVersion(user.tenantId, { catalogChanged: true });
   response.status(201).json(created);
 }));
 
@@ -1009,7 +1023,7 @@ dashboardRouter.post("/menu-import", requirePermission("products", "edit"), asyn
   });
 
   invalidateMenuCache(user.tenantId);
-  await bumpMenuCacheVersion(user.tenantId);
+  await bumpMenuCacheVersion(user.tenantId, { catalogChanged: true });
 
   response.status(201).json({
     categoriesCreated,

@@ -131,15 +131,22 @@ export function clearAllMenuCache(): void {
   slugByTenantId.clear();
 }
 
-export async function bumpMenuCacheVersion(tenantId: unknown): Promise<void> {
+export async function bumpMenuCacheVersion(
+  tenantId: unknown,
+  options?: { catalogChanged?: boolean },
+): Promise<void> {
   if (!tenantId) return;
   invalidateMenuCache(tenantId);
   if (mongoose.connection.readyState !== 1) return;
   try {
+    const incFields: Record<string, number> = { cacheVersion: 1 };
+    if (options?.catalogChanged) {
+      incFields.catalogVersion = 1;
+    }
     await MenuPublication.updateOne(
       { tenantId },
       {
-        $inc: { cacheVersion: 1 },
+        $inc: incFields,
         $set: { status: "published", publishedAt: new Date() },
         $setOnInsert: { version: 1 },
       },

@@ -1,6 +1,6 @@
 # Waleed Digital Menu — Final Implementation & Agent Handoff
 
-- **Last Updated:** 2026-12-30
+- **Last Updated:** 2026-12-31
 - **Repository:** `https://github.com/MohammedNasr51/walid-menu.git` (legacy redirect `waled-menu.git`, branch `main`)
 - **Workspace Path:** `E:\work_project\Menu\waleed-digital-menu`
 - **Workspace Scope:** Unified across all three apps (`api-server/`, `dashboard-web/`, `menu-web/`). The earlier parallel Codex/Antigravity ownership split in `docs/antigravity-manager-roadmap.md` is complete; future agents may work across all three apps while preserving the contracts below.
@@ -898,6 +898,21 @@
   - Added an **«استعادة الافتراضي»** button inside every Identity section header (`navbar`, `hero`, `colors`, `display`, `footer`, `landing`) alongside the page-level **«استعادة الكل للافتراضي»** button.
   - Wired all reset actions through a section-aware `ConfirmDialog` (`RESET_SECTION_META`) that fetches `/dashboard/branding/defaults` (with `defaultBranding` fallback) and restores only the chosen section's fields (or all sections for `"all"`) into the form for live preview before saving.
 
+### 1.82 Hierarchical Notifications, Click-to-Focus Entities, Catalog-Only Menu Version, Confirmed Revenue KPI & Dark Chart Hover Fixes (2026-12-31)
+
+- **Hierarchical Team Notifications & Read-State Race Fix (`api-server/src/routes/dashboard.routes.ts`, `dashboard-web/src/components/DashboardLayout.tsx`, `NotificationCenter.tsx`, `demoSandbox.ts`):**
+  - Fixed `AuditLog` query fields in `GET /api/dashboard/notifications` (`userId: { $ne: user._id }` and `entity`) so users never receive notifications for their own edits, and added role hierarchy excluding `actorRole: "owner"` for non-Owner staff.
+  - Switched all `setSeenState` updates in `DashboardLayout.tsx` to atomic functional updaters (capacity 200 `bellReadIds`) so navigating immediately after clicking a notification never overwrites or reverts its read state.
+- **Click-to-Focus Across All Notification Entities (`dashboard-web/src/App.tsx`, `NotificationCenter.tsx`, `DashboardLayout.tsx`, `OrdersPage.tsx`, `FeedbackPage.tsx`, `AuditLogsPage.tsx`, `utils/notifications.ts`, `crud.css`):**
+  - Attached `entityId` on all notification events (orders, feedback, audit logs) and wired `focusEntityId` across the bell dropdown, live toasts, and OS browser notifications to navigate, clear blocking filters, auto-expand details, scroll smoothly, and pulse-highlight the target item (`.is-highlighted`).
+- **Confirmed Orders Revenue KPI & Sticky Order Error Fix (`dashboard-web/src/pages/OrdersPage.tsx`, `crud.css`):**
+  - Added a dedicated **«أرباح الطلبات المؤكدة»** KPI card at the top of `/orders` showing total confirmed EGP revenue and confirmed order count.
+  - Reset `status` mutation error state on successful updates, `409 Conflict` auto-refresh, and **«تحديث الطلبات»** clicks, plus added a dismiss `×` button (`.page-error-dismissible`) on the inline error banner.
+- **Catalog-Only Menu Update Notification (`api-server/src/models.ts`, `menu-cache.ts`, `routes/public.routes.ts`, `routes/dashboard.routes.ts`):**
+  - Added `MenuPublication.catalogVersion` incremented only when Categories or Products are created, edited, deleted, restored, duplicated, or bulk-imported, and updated `GET /api/public/:slug/version` to track `catalogVersion` so order confirmations and non-catalog edits do not pop the customer reload banner.
+- **Dark Mode Recharts Hover Contrast (`dashboard-web/src/crud.css`, `dashboard-web/src/pages/FeedbackPage.tsx`):**
+  - Fixed Dark Mode `.recharts-tooltip-label`, `.recharts-tooltip-item*`, `.recharts-tooltip-cursor`, and `.recharts-active-dot circle` colors and replaced the hardcoded `#f2f7f5` bar hover fill in `FeedbackPage.tsx`.
+
 ---
 
 ## 2. Key File Map
@@ -922,8 +937,8 @@ Tests and builds were intentionally skipped during this handoff commit (per `/ha
 | App | Tests | Build |
 | --- | --- | --- |
 | `menu-web` | Targeted `src/pwa.test.ts` + `src/components/PwaInstallPrompt.test.tsx`: 7/7 passed (`2026-12-30`, earlier in session); `CartDrawer.test.tsx` + `FeedbackSection.test.tsx` + `themeColors.test.ts` passed (`2026-12-30`); prior full suite 18 files / 87 tests passed (`2026-12-26`) | `tsc -b && vite build` passed (`2026-12-30`, earlier in session) |
-| `dashboard-web` | Targeted `src/utils/notifications.test.ts`: 1/1 passed (`2026-12-30`, earlier in session); `menuTextParser.test.ts` + `TablePagination.test.tsx`: 9/9 passed (`2026-12-28`); prior suite 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-30`, earlier in session) |
-| `api-server` | Targeted `tests/menu-cache.test.ts`: 5/5 passed (`2026-12-30`, earlier in session); prior full suite 13 files / 93 tests passed (`2026-12-27`) | `npm run build --prefix api-server` (`tsc`) passed (`2026-12-30`, earlier in session) |
+| `dashboard-web` | Targeted `src/pages/OrdersPage.test.tsx`: 2/2 passed (`2026-12-31`, earlier in session); `notifications.test.ts`: 1/1 passed (`2026-12-30`); prior suite 9/10 files / 30/31 tests passed (`PhaseC.test.tsx` pre-existing offers query key mismatch, `2026-12-26`) | `tsc -b && vite build` passed (`2026-12-31`, earlier in session) |
+| `api-server` | Targeted `tests/menu-cache.test.ts`: 5/5 passed (`2026-12-30`); prior full suite 13 files / 93 tests passed (`2026-12-27`) | `npm run build --prefix api-server` (`tsc`) passed (`2026-12-31`, earlier in session) |
 | Browser verification | Live Mobile (`360×800`, `390×844`) & Desktop (`1440×900`) compact/expanded header, modal spacing, 2-col List view, Landing grid lock & Product Page photo fill checks on `5173` (`2026-12-25`); 4 Playwright runs passed in `c2a5169` | Local dev servers; no live writes |
 
 `npm audit fix` updated the root development tooling; its last output reported zero vulnerabilities. No production database seed, live order, live feedback submission, or authenticated R2 write was performed in this handoff.

@@ -53,6 +53,7 @@ function canAccessPage(user: User, pageId: PageId): boolean {
 export function App() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState<PageId>(readCurrentRoutePage);
+  const [focusedEntity, setFocusedEntity] = useState<{ page: PageId; id: string } | null>(null);
   const pwaMountedAtRef = useRef<number>(Date.now());
   const isPwaRef = useRef<boolean>(isStandalonePwa());
   const [pwaSplashHidden, setPwaSplashHidden] = useState<boolean>(() => !isPwaRef.current);
@@ -65,10 +66,15 @@ export function App() {
     refetchOnWindowFocus: true,
   });
 
-  const navigate = useCallback((nextPage: PageId) => {
+  const navigate = useCallback((nextPage: PageId, options?: { focusEntityId?: string }) => {
     setPage(nextPage);
+    if (options?.focusEntityId) {
+      setFocusedEntity({ page: nextPage, id: options.focusEntityId });
+    } else {
+      setFocusedEntity(null);
+    }
     syncBrowserUrl(nextPage, "push");
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && !options?.focusEntityId) {
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   }, []);
@@ -191,14 +197,32 @@ export function App() {
               <ResourcesPage type={activePage} user={loggedInUser} />
             )}
             {activePage === "qr" && <QrPage />}
-            {activePage === "orders" && <OrdersPage user={loggedInUser} />}
+            {activePage === "orders" && (
+              <OrdersPage
+                user={loggedInUser}
+                focusOrderId={focusedEntity?.page === "orders" ? focusedEntity.id : null}
+                onFocusOrderHandled={() => setFocusedEntity(null)}
+              />
+            )}
             {activePage === "ordering-settings" && <OrderingSettingsPage user={loggedInUser} />}
             {activePage === "offers" && <OffersPage user={loggedInUser} />}
             {activePage === "analytics" && <AnalyticsPage />}
-            {activePage === "feedback" && <FeedbackPage user={loggedInUser} />}
+            {activePage === "feedback" && (
+              <FeedbackPage
+                user={loggedInUser}
+                focusFeedbackId={focusedEntity?.page === "feedback" ? focusedEntity.id : null}
+                onFocusFeedbackHandled={() => setFocusedEntity(null)}
+              />
+            )}
             {activePage === "staff" && <StaffPage user={loggedInUser} />}
             {activePage === "roles" && <RolesPage user={loggedInUser} />}
-            {activePage === "audit-logs" && <AuditLogsPage user={loggedInUser} />}
+            {activePage === "audit-logs" && (
+              <AuditLogsPage
+                user={loggedInUser}
+                focusAuditId={focusedEntity?.page === "audit-logs" ? focusedEntity.id : null}
+                onFocusAuditHandled={() => setFocusedEntity(null)}
+              />
+            )}
             {activePage === "account" && <AccountPage user={loggedInUser} />}
           </Suspense>
         </DashboardErrorBoundary>

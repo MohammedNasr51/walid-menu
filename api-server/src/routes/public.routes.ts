@@ -135,22 +135,24 @@ publicRouter.get("/:slug/version", asyncHandler(async (request, response) => {
   const slug = String(request.params.slug || "");
   const cachedLookup = env.menuVersionCacheTtlMs > 0 ? getCachedTenantPublication(slug) : null;
 
-  let versionKey: string | null;
+  let publication: Record<string, any> | null;
   if (cachedLookup) {
-    versionKey = cachedLookup.versionKey;
+    publication = cachedLookup.publication;
   } else {
     const tenant = (await Tenant.findOne({ slug, status: "active" }).lean()) as Record<string, any> | null;
     if (!tenant) return void response.status(404).json({ message: "Restaurant not found" });
-    const publication = (await MenuPublication.findOne({ tenantId: tenant._id }).lean()) as Record<string, any> | null;
-    versionKey = buildMenuVersionKey(publication as Record<string, unknown> | null);
+    publication = (await MenuPublication.findOne({ tenantId: tenant._id }).lean()) as Record<string, any> | null;
+    const versionKey = buildMenuVersionKey(publication as Record<string, unknown> | null);
     if (env.menuVersionCacheTtlMs > 0) {
       setCachedTenantPublication(slug, tenant, publication, versionKey, env.menuVersionCacheTtlMs);
     }
   }
 
+  // Only reflect catalog (categories/products) edits so order confirmations & non-catalog updates don't trigger reload prompts
+  const catalogVersion = Number(publication?.catalogVersion ?? 0);
   response
     .set("Cache-Control", "no-store")
-    .json({ version: versionKey || "v0" });
+    .json({ version: `c${Number.isFinite(catalogVersion) ? catalogVersion : 0}` });
 }));
 
 publicRouter.get("/:slug/menu", asyncHandler(async (request, response) => {

@@ -216,6 +216,7 @@ export const MenuPublication = mongoose.model(
       publishedAt: Date,
       version: Number,
       cacheVersion: { type: Number, default: 0 },
+      catalogVersion: { type: Number, default: 0 },
     },
     { timestamps: true },
   ),

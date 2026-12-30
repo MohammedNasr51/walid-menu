@@ -6,6 +6,7 @@ export interface DashboardNotificationEvent {
   title: string;
   body: string;
   targetPage: "orders" | "feedback" | "audit-logs";
+  entityId?: string;
   createdAt: string;
 }
 

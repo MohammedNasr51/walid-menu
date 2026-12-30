@@ -24,13 +24,15 @@ import {
   type DashboardNotificationEvent,
 } from "../utils/notifications";
 
+type NavigateOptions = { focusEntityId?: string };
+
 type Props = {
   events: DashboardNotificationEvent[];
   lastReadAt?: string;
   readIds?: string[];
   onMarkOneRead: (eventId: string) => void;
   onMarkAllRead: (latestIso: string) => void;
-  onNavigate: (page: PageId) => void;
+  onNavigate: (page: PageId, options?: NavigateOptions) => void;
   onDesktopPrefChange?: (enabled: boolean) => void;
 };
 
@@ -89,13 +91,16 @@ export function NotificationCenter({
     }
 
     // Show in-app toast (batch summary if multiple arrived at once)
+    const navOptionsFor = (ev: DashboardNotificationEvent): NavigateOptions | undefined =>
+      ev.entityId ? { focusEntityId: ev.entityId } : undefined;
+
     if (unseenNew.length === 1) {
       toast.info(top.title, {
         description: top.body,
         duration: 6000,
         action: {
           label: "عرض",
-          onClick: () => onNavigateRef.current(top.targetPage),
+          onClick: () => onNavigateRef.current(top.targetPage, navOptionsFor(top)),
         },
       });
     } else {
@@ -104,7 +109,7 @@ export function NotificationCenter({
         duration: 6000,
         action: {
           label: "عرض",
-          onClick: () => onNavigateRef.current(top.targetPage),
+          onClick: () => onNavigateRef.current(top.targetPage, navOptionsFor(top)),
         },
       });
     }
@@ -112,7 +117,9 @@ export function NotificationCenter({
     // Real Browser Desktop Notification (OS-level alert)
     if (desktopEnabled && getBrowserNotificationPermission() === "granted") {
       unseenNew.slice(0, 3).forEach((event) => {
-        showBrowserNotification(event, () => onNavigateRef.current(event.targetPage));
+        showBrowserNotification(event, () =>
+          onNavigateRef.current(event.targetPage, navOptionsFor(event)),
+        );
       });
     }
   }, [events, soundEnabled, desktopEnabled]);
@@ -173,7 +180,10 @@ export function NotificationCenter({
   const handleOpenEvent = (event: DashboardNotificationEvent) => {
     onMarkOneRead(event.id);
     setOpen(false);
-    onNavigate(event.targetPage);
+    onNavigate(
+      event.targetPage,
+      event.entityId ? { focusEntityId: event.entityId } : undefined,
+    );
   };
 
   const IconForType = (type: DashboardNotificationEvent["type"]) => {

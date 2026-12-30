@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FaWhatsapp } from "react-icons/fa6";
@@ -46,11 +46,20 @@ function buildFeedbackWhatsappUrl(rawPhone: string): string {
   return digits ? `https://wa.me/${digits}` : "#";
 }
 
-export function FeedbackPage({ user }: { user?: User }) {
+export function FeedbackPage({
+  user,
+  focusFeedbackId,
+  onFocusFeedbackHandled,
+}: {
+  user?: User;
+  focusFeedbackId?: string | null;
+  onFocusFeedbackHandled?: () => void;
+}) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "feedback") : true;
   const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
   const [commentFilter, setCommentFilter] = useState<"all" | "approved">("all");
+  const [highlightedFeedbackId, setHighlightedFeedbackId] = useState<string | null>(null);
   const hasRange = Boolean(period.from || period.to);
 
   const query = useQuery<FeedbackData>({
@@ -78,6 +87,27 @@ export function FeedbackPage({ user }: { user?: User }) {
       toast.error(friendlyError(err, "تعذر تحديث حالة عرض التقييم."));
     },
   });
+
+  useEffect(() => {
+    if (!focusFeedbackId || !query.data) return;
+    setCommentFilter("all");
+    if (period.from || period.to) {
+      setPeriod({ preset: "all", from: "", to: "" });
+    }
+    setHighlightedFeedbackId(focusFeedbackId);
+    const scrollTimer = window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>(`[data-feedback-id="${focusFeedbackId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 140);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedFeedbackId((cur) => (cur === focusFeedbackId ? null : cur));
+    }, 3400);
+    onFocusFeedbackHandled?.();
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [focusFeedbackId, query.data, period.from, period.to, onFocusFeedbackHandled]);
 
   const chartData = query.data
     ? [
@@ -210,7 +240,7 @@ export function FeedbackPage({ user }: { user?: User }) {
                     <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
                     <Tooltip
                       formatter={(value) => [`${Number(value ?? 0).toLocaleString("ar-EG")} تقييم`, "العدد"]}
-                      cursor={{ fill: "#f2f7f5" }}
+                      cursor={{ fill: "rgba(24, 100, 98, 0.08)" }}
                       contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}
                     />
                     <Bar dataKey="count" radius={[10, 10, 4, 4]} maxBarSize={54}>
@@ -267,7 +297,11 @@ export function FeedbackPage({ user }: { user?: User }) {
                       const isApproved = Boolean(item.approvedForPublic && hasConsent);
                       const legacyApproval = Boolean(item.approvedForPublic && !hasConsent);
                       return (
-                        <article key={item._id} className={`feedback-comment-item${isApproved ? " is-approved" : ""}`}>
+                        <article
+                          key={item._id}
+                          data-feedback-id={item._id}
+                          className={`feedback-comment-item${isApproved ? " is-approved" : ""}${highlightedFeedbackId === item._id ? " is-highlighted" : ""}`}
+                        >
                           <header>
                             <div className="feedback-item-badges">
                               <span className={RATING_CLASS[item.rating]}>{RATING_LABELS[item.rating]}</span>
