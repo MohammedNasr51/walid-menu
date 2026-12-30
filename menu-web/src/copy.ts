@@ -24,6 +24,7 @@ const copy = {
     lightTheme: "تفعيل الوضع الفاتح",
     darkTheme: "تفعيل الوضع الداكن",
     backToTop: "العودة إلى أعلى الصفحة",
+    offlineBanner: "أنت في وضع عدم الاتصال · يمكنك تصفح المنيو وحفظ سلتك، وعند عودة الاتصال يمكنك إرسال الطلب.",
   },
   en: {
     eyebrow: "A sweeter everyday",
@@ -48,6 +49,7 @@ const copy = {
     lightTheme: "Switch to light theme",
     darkTheme: "Switch to dark theme",
     backToTop: "Back to top",
+    offlineBanner: "You’re offline · Browse the menu and save your cart — send your order once you’re back online.",
   },
 } as const;
 

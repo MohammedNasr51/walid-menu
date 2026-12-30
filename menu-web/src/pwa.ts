@@ -29,3 +29,19 @@ export function dismissPwaSplash(doc: Pick<Document, "getElementById"> | undefin
     el.remove();
   }, delayMs);
 }
+
+export function registerOfflineServiceWorker(
+  win: Window | undefined = typeof window !== "undefined" ? window : undefined,
+): void {
+  if (!win || !("serviceWorker" in win.navigator)) return;
+  const register = () => {
+    win.navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+      /* Ignore registration failures in unsupported or private browsing modes. */
+    });
+  };
+  if (win.document.readyState === "complete") {
+    register();
+  } else {
+    win.addEventListener("load", register, { once: true });
+  }
+}

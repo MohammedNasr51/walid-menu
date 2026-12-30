@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dismissPwaSplash, isStandalonePwa } from "./pwa";
+import { dismissPwaSplash, isStandalonePwa, registerOfflineServiceWorker } from "./pwa";
 
 describe("PWA standalone splash helpers", () => {
   afterEach(() => {
@@ -51,5 +51,17 @@ describe("PWA standalone splash helpers", () => {
 
     vi.advanceTimersByTime(400);
     expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  it("registers /sw.js immediately when the document is already loaded", () => {
+    const register = vi.fn().mockResolvedValue(undefined);
+    const fakeWin = {
+      document: { readyState: "complete" },
+      navigator: { serviceWorker: { register } },
+      addEventListener: vi.fn(),
+    } as unknown as Window;
+
+    registerOfflineServiceWorker(fakeWin);
+    expect(register).toHaveBeenCalledWith("/sw.js", { scope: "/" });
   });
 });

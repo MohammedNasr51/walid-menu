@@ -6684,3 +6684,64 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   font-variant-numeric: tabular-nums;
 }
 [data-theme="dark"] .modal-related-info small { color: var(--gold-light); }
+
+
+/* =========================================================================
+   Offline PWA Status Banner & Cart Offline Notice
+   ========================================================================= */
+.offline-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background: color-mix(in srgb, var(--gold) 16%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 36%, var(--border));
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+.offline-banner svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  color: var(--brand);
+}
+[data-theme="dark"] .offline-banner {
+  background: color-mix(in srgb, var(--gold) 14%, var(--dark-surface));
+  border-bottom-color: rgba(var(--gold-light-rgb), 0.28);
+  color: var(--gold-lighter);
+}
+[data-theme="dark"] .offline-banner svg {
+  color: var(--gold-light);
+}
+.cart-offline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 14%, var(--surface-soft));
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--border));
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.cart-offline-note svg {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--brand);
+}
+[data-theme="dark"] .cart-offline-note {
+  background: color-mix(in srgb, var(--gold) 14%, var(--dark-surface-soft));
+  border-color: rgba(var(--gold-light-rgb), 0.28);
+  color: var(--gold-lighter);
+}
+[data-theme="dark"] .cart-offline-note svg {
+  color: var(--gold-light);
+}

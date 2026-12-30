@@ -12,6 +12,7 @@ import {
   LuSearch as Search,
   LuShoppingBag as ShoppingBag,
   LuSlidersHorizontal as SlidersHorizontal,
+  LuWifiOff as WifiOff,
   LuX as X,
 } from "react-icons/lu";
 import { addOfferToCart, addProductToCart, cartItemCount, cartTotal, isPackedOfferLine, readCart, removeCartLine, updateOfferQuantity, writeCart, type CartLine } from "./cart";
@@ -85,13 +86,13 @@ function writeFavorites(slug: string, ids: string[]): void {
   }
 }
 
-function readMenuCache(slug: string): { data: MenuData; savedAt: number } | undefined {
+function readMenuCache(slug: string, allowStale = false): { data: MenuData; savedAt: number } | undefined {
   try {
     const raw = localStorage.getItem(`${MENU_CACHE_PREFIX}${slug}`);
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as { data?: MenuData; savedAt?: number };
     if (!parsed?.data || typeof parsed.savedAt !== "number") return undefined;
-    if (Date.now() - parsed.savedAt > MENU_CACHE_MAX_AGE_MS) return undefined;
+    if (!allowStale && Date.now() - parsed.savedAt > MENU_CACHE_MAX_AGE_MS) return undefined;
     return { data: parsed.data, savedAt: parsed.savedAt };
   } catch {
     return undefined;
@@ -136,15 +137,28 @@ class MenuFetchError extends Error {
 
 async function fetchMenu(): Promise<MenuData> {
   const slug = getTenantSlug();
-  const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`, {
-    cache: "no-cache",
-  });
-  if (!response.ok) {
-    throw new MenuFetchError("Menu request failed", response.status);
+  try {
+    const response = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/menu`, {
+      cache: "no-cache",
+    });
+    if (!response.ok) {
+      if (response.status === 503) {
+        const stale = readMenuCache(slug, true);
+        if (stale) return stale.data;
+      }
+      throw new MenuFetchError("Menu request failed", response.status);
+    }
+    const data = (await response.json()) as MenuData;
+    writeMenuCache(slug, data);
+    return data;
+  } catch (error) {
+    if (error instanceof MenuFetchError && error.status === 404) {
+      throw error;
+    }
+    const stale = readMenuCache(slug, true);
+    if (stale) return stale.data;
+    throw error;
   }
-  const data = (await response.json()) as MenuData;
-  writeMenuCache(slug, data);
-  return data;
 }
 
 const VALID_SORTS = new Set<ProductSort>(["default", "price-asc", "price-desc", "featured", "name-asc"]);
@@ -187,7 +201,10 @@ export function App() {
   const [route, setRoute] = useState<MenuRoute>(() => parseMenuRoute());
   const initialFilters = useMemo(readInitialMenuFilters, []);
   const slug = getTenantSlug();
-  const cachedMenu = useMemo(() => readMenuCache(slug), [slug]);
+  const [isOffline, setIsOffline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine === false : false,
+  );
+  const cachedMenu = useMemo(() => readMenuCache(slug, true), [slug]);
   const [language, setLanguage] = useState<Language>("ar");
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [viewMode, setViewMode] = useState<"grid" | "list">(getInitialViewMode);
@@ -233,14 +250,38 @@ export function App() {
   const menuQuery = useQuery({
     queryKey: ["public-menu", slug],
     queryFn: fetchMenu,
+    networkMode: "always",
     staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
     retry: (failureCount, error) => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return false;
       if (error instanceof MenuFetchError && error.status === 404) return false;
       return failureCount < 2;
     },
     placeholderData: cachedMenu?.data,
   });
+  const menuRefetchRef = useRef(menuQuery.refetch);
+  menuRefetchRef.current = menuQuery.refetch;
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => {
+      setIsOffline(false);
+      void menuRefetchRef.current();
+      toast.success(
+        languageRef.current === "ar"
+          ? "عاد الاتصال بالإنترنت — جارٍ تحديث المنيو"
+          : "Back online — refreshing menu",
+        { id: "network-status", duration: 2400 },
+      );
+    };
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", handleOnline);
+    };
+  }, []);
   const text = getCopy(language);
   const t = useCallback((value: Parameters<typeof localize>[0]) => localize(value, language), [language]);
   const tenantPrefixRef = useRef(route.tenantPrefix);
@@ -1081,6 +1122,12 @@ export function App() {
         onToggleTheme={() => setTheme(theme === "light" ? "dark" : "light")}
         onToggleLanguage={() => setLanguage(language === "ar" ? "en" : "ar")}
       />
+      {isOffline && (
+        <div className="offline-banner" role="status" aria-live="polite">
+          <WifiOff aria-hidden="true" />
+          <span>{text.offlineBanner}</span>
+        </div>
+      )}
       <main id="menu-main" className={`shell${showDesktopProductPage ? " menu-subpage-shell" : ""}`} tabIndex={-1}>
         {showDesktopProductPage && selectedProduct ? (
           <ProductModal
@@ -1494,6 +1541,7 @@ export function App() {
             workingHoursStatus={workingHoursStatus}
             deliverySettings={data.tenant.deliverySettings}
             showProductImages={data.branding.showProductImages}
+            isOffline={isOffline}
             onChange={setCart}
             onClose={goBack}
             onOpenProduct={openProduct}

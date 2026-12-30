@@ -256,6 +256,15 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
     if (!rating || pending) return;
     setError("");
 
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const msg = ar
+        ? "أنت غير متصل بالإنترنت حاليًا — يرجى المحاولة عند عودة الاتصال."
+        : "You’re currently offline — please try again once connected.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
     const trimmedPhone = contactPhone.trim();
     if (trimmedPhone) {
       const digitsOnly = trimmedPhone.replace(/[^\d]/g, "");

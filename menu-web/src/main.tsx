@@ -3,10 +3,13 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { MenuErrorBoundary } from "./components/MenuErrorBoundary";
-import { isStandalonePwa } from "./pwa";
+import { isStandalonePwa, registerOfflineServiceWorker } from "./pwa";
 import "./styles.css";
 
 if (typeof document !== "undefined") {
+  if (import.meta.env.PROD) {
+    registerOfflineServiceWorker();
+  }
   if (isStandalonePwa()) {
     document.documentElement.classList.add("pwa-standalone");
   }

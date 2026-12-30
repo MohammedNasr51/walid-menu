@@ -19,6 +19,7 @@ import {
   LuTrash2 as Trash2,
   LuTriangleAlert as AlertTriangle,
   LuTruck as Truck,
+  LuWifiOff as WifiOff,
   LuX as X,
 } from "react-icons/lu";
 import {
@@ -60,7 +61,7 @@ const round2 = (value: number) => Math.round((value + Number.EPSILON) * 100) / 1
 
 type Props = {
   open: boolean; lines: CartLine[]; products: Product[]; offers?: Offer[]; language: Language; t: Translate;
-  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; deliverySettings?: DeliverySettings; showProductImages?: boolean; asPage?: boolean;
+  whatsapp?: string; workingHoursStatus?: WorkingHoursStatus; deliverySettings?: DeliverySettings; showProductImages?: boolean; asPage?: boolean; isOffline?: boolean;
   onChange: (lines: CartLine[]) => void; onClose: () => void; onOpenProduct?: (product: Product) => void; onRefreshMenu?: () => void; onCheckoutClick?: () => void;
 };
 
@@ -91,7 +92,7 @@ function localizeCheckoutError(rawMessage: string, ar: boolean): string {
   return "تعذر إتمام الطلب حاليًا. يرجى مراجعة السلة والمحاولة مرة أخرى.";
 }
 
-export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, deliverySettings, showProductImages = true, asPage = false, onChange, onClose, onOpenProduct, onRefreshMenu, onCheckoutClick }: Props) {
+export function CartDrawer({ open, lines, products, offers = [], language, t, whatsapp, workingHoursStatus, deliverySettings, showProductImages = true, asPage = false, isOffline = false, onChange, onClose, onOpenProduct, onRefreshMenu, onCheckoutClick }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [customer, setCustomer] = useState<CustomerCheckoutInfo>(readCustomerInfo);
@@ -260,7 +261,7 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
   }, [open, lines.length]);
 
   async function checkout() {
-    if (pending || isClosed || !whatsapp || !validLines.length || issues.length) return;
+    if (pending || isClosed || isOffline || !whatsapp || !validLines.length || issues.length) return;
     if (!customerValidation.valid) {
       setCustomerSubmitted(true);
       setCustomerOpen(true);
@@ -850,9 +851,17 @@ export function CartDrawer({ open, lines, products, offers = [], language, t, wh
           </div>
         )}
         {!whatsapp && !isClosed && <small>{ar ? "رقم واتساب الطلبات لم يُضبط بعد." : "Ordering WhatsApp number has not been configured."}</small>}
+        {isOffline && (
+          <div role="status" className="cart-offline-note">
+            <WifiOff aria-hidden="true" />
+            <span>{ar ? "أنت غير متصل بالإنترنت حاليًا. سلتك محفوظة — أرسل الطلب عند عودة الاتصال." : "You’re offline right now. Your cart is saved — send your order once reconnected."}</span>
+          </div>
+        )}
         {error && <div role="alert" className="cart-error"><AlertTriangle aria-hidden="true" /><span>{error}</span></div>}
-        <button className={`order-add${isClosed ? " order-add-closed" : ""}`} disabled={pending || isClosed || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}>
-          {isClosed && closedCopy ? (
+        <button className={`order-add${isClosed ? " order-add-closed" : ""}${isOffline ? " order-add-offline" : ""}`} disabled={pending || isClosed || isOffline || !whatsapp || !validLines.length || Boolean(issues.length)} onClick={checkout}>
+          {isOffline ? (
+            <><WifiOff aria-hidden="true" /><span>{ar ? "يتطلب اتصالًا بالإنترنت للإرسال" : "Internet required to send"}</span></>
+          ) : isClosed && closedCopy ? (
             <><Clock aria-hidden="true" />{closedCopy.ctaLabel}</>
           ) : (
             <>
