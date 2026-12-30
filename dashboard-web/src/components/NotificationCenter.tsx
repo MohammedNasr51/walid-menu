@@ -27,6 +27,8 @@ import {
 type Props = {
   events: DashboardNotificationEvent[];
   lastReadAt?: string;
+  readIds?: string[];
+  onMarkOneRead: (eventId: string) => void;
   onMarkAllRead: (latestIso: string) => void;
   onNavigate: (page: PageId) => void;
   onDesktopPrefChange?: (enabled: boolean) => void;
@@ -35,6 +37,8 @@ type Props = {
 export function NotificationCenter({
   events,
   lastReadAt,
+  readIds = [],
+  onMarkOneRead,
   onMarkAllRead,
   onNavigate,
   onDesktopPrefChange,
@@ -49,14 +53,19 @@ export function NotificationCenter({
   onNavigateRef.current = onNavigate;
 
   const latestEventAt = events[0]?.createdAt || "";
+  const readIdSet = useMemo(() => new Set(readIds), [readIds]);
 
-  const unreadCount = useMemo(() => {
-    if (!events.length) return 0;
-    if (!lastReadAt) return events.length;
+  const isUnread = (event: DashboardNotificationEvent) => {
+    if (readIdSet.has(event.id)) return false;
+    if (!lastReadAt) return true;
     const cutoff = new Date(lastReadAt).getTime();
-    if (!Number.isFinite(cutoff)) return events.length;
-    return events.filter((e) => new Date(e.createdAt).getTime() > cutoff).length;
-  }, [events, lastReadAt]);
+    return Number.isFinite(cutoff) ? new Date(event.createdAt).getTime() > cutoff : true;
+  };
+
+  const unreadCount = useMemo(
+    () => events.filter((event) => isUnread(event)).length,
+    [events, lastReadAt, readIdSet],
+  );
 
   // Detect brand-new incoming events after initial load -> toast + chime + OS notification
   useEffect(() => {
@@ -161,14 +170,8 @@ export function NotificationCenter({
     }
   };
 
-  const isUnread = (iso: string) => {
-    if (!lastReadAt) return true;
-    const cutoff = new Date(lastReadAt).getTime();
-    return Number.isFinite(cutoff) ? new Date(iso).getTime() > cutoff : true;
-  };
-
   const handleOpenEvent = (event: DashboardNotificationEvent) => {
-    if (latestEventAt) onMarkAllRead(latestEventAt);
+    onMarkOneRead(event.id);
     setOpen(false);
     onNavigate(event.targetPage);
   };
@@ -249,7 +252,7 @@ export function NotificationCenter({
               </div>
             ) : (
               events.map((event) => {
-                const unread = isUnread(event.createdAt);
+                const unread = isUnread(event);
                 return (
                   <button
                     key={event.id}

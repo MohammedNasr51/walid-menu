@@ -887,6 +887,11 @@
 - **Dashboard Notification Center Design-Guidelines Polish (`dashboard-web/src/components/NotificationCenter.tsx`, `dashboard-web/src/crud.css`):**
   - Added `overscroll-behavior: contain` on `.notif-list`, `font-variant-numeric: tabular-nums` on `.notif-bell-badge`, `dateTime` on `<time>`, 2-line clamping on `.notif-item-copy small`, GPU popover entrance (`notif-popover-in` with reduced-motion guard), and explicit `:focus-visible` focus rings.
 
+### 1.80 Per-Item Read State in Dashboard Notification Center (2026-12-30)
+
+- **Individual Notification Read Tracking (`dashboard-web/src/components/NotificationCenter.tsx`, `dashboard-web/src/components/DashboardLayout.tsx`):**
+  - Added `bellReadIds` (capped to the latest 100 IDs in `localStorage["dashboard-seen-v1"]`) and `onMarkOneRead` so clicking a single notification marks only that item as read while keeping other unread notifications highlighted; **"تحديد الكل كمقروء"** continues marking all current notifications as read via the `bell` timestamp.
+
 ---
 
 ## 2. Key File Map

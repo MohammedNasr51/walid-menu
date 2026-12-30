@@ -41,6 +41,7 @@ type SeenState = {
   orders?: string;
   feedback?: string;
   bell?: string;
+  bellReadIds?: string[];
 };
 
 const SEEN_STORAGE_KEY = "dashboard-seen-v1";
@@ -386,8 +387,19 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
             <NotificationCenter
               events={notifications?.events ?? []}
               lastReadAt={seenState.bell}
+              readIds={seenState.bellReadIds}
+              onMarkOneRead={(eventId) => {
+                const existing = Array.isArray(seenState.bellReadIds) ? seenState.bellReadIds : [];
+                if (existing.includes(eventId)) return;
+                const next: SeenState = {
+                  ...seenState,
+                  bellReadIds: [...existing.slice(-99), eventId],
+                };
+                setSeenState(next);
+                writeSeenState(next);
+              }}
               onMarkAllRead={(latestIso) => {
-                const next: SeenState = { ...seenState, bell: latestIso };
+                const next: SeenState = { ...seenState, bell: latestIso, bellReadIds: [] };
                 setSeenState(next);
                 writeSeenState(next);
               }}
