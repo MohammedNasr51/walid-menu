@@ -45,3 +45,16 @@ export function registerOfflineServiceWorker(
     win.addEventListener("load", register, { once: true });
   }
 }
+
+export function isIosSafari(
+  win: Window | undefined = typeof window !== "undefined" ? window : undefined,
+): boolean {
+  if (!win) return false;
+  const ua = win.navigator?.userAgent || "";
+  const isIosDevice =
+    /iPad|iPhone|iPod/i.test(ua) ||
+    (win.navigator?.platform === "MacIntel" && (win.navigator?.maxTouchPoints ?? 0) > 1);
+  if (!isIosDevice) return false;
+  const isOtherIosBrowser = /CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+  return !isOtherIosBrowser && /Safari/i.test(ua);
+}

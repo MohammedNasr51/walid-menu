@@ -8,6 +8,7 @@ import {
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
+  LuRefreshCw as RefreshCw,
   LuRotateCcw as RotateCcw,
   LuSearch as Search,
   LuShoppingBag as ShoppingBag,
@@ -24,6 +25,7 @@ import { LandingPage } from "./components/LandingPage";
 import { MenuSkeleton } from "./components/MenuSkeleton";
 import { ProductCard } from "./components/ProductCard";
 import { ProductModal } from "./components/ProductModal";
+import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
 import { ScrollReveal } from "./components/ScrollReveal";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { getCopy } from "./copy";
@@ -226,6 +228,10 @@ export function App() {
   const [offersReady, setOffersReady] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [menuUpdateAvailable, setMenuUpdateAvailable] = useState(false);
+  const [menuRefreshing, setMenuRefreshing] = useState(false);
+  const loadedMenuVersionRef = useRef<string | null>(null);
+  const latestMenuVersionRef = useRef<string | null>(null);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(min-width: 768px)").matches
@@ -282,6 +288,69 @@ export function App() {
       window.removeEventListener("online", handleOnline);
     };
   }, []);
+
+  // Poll lightweight /version endpoint while tab is visible to notify customers of backend menu updates
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    const checkVersion = async () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      try {
+        const res = await fetch(`${API_URL}/public/${encodeURIComponent(slug)}/version`, {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as { version?: string };
+        const nextVersion = typeof json?.version === "string" ? json.version : null;
+        if (!nextVersion) return;
+        latestMenuVersionRef.current = nextVersion;
+        if (loadedMenuVersionRef.current === null) {
+          loadedMenuVersionRef.current = nextVersion;
+        } else if (loadedMenuVersionRef.current !== nextVersion) {
+          setMenuUpdateAvailable(true);
+        }
+      } catch {
+        /* Ignore transient network errors while polling version. */
+      }
+    };
+
+    void checkVersion();
+    const intervalId = window.setInterval(() => {
+      void checkVersion();
+    }, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void checkVersion();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [slug]);
+
+  const handleApplyMenuUpdate = useCallback(async () => {
+    if (menuRefreshing) return;
+    setMenuRefreshing(true);
+    try {
+      await menuRefetchRef.current();
+      if (latestMenuVersionRef.current) {
+        loadedMenuVersionRef.current = latestMenuVersionRef.current;
+      }
+      setMenuUpdateAvailable(false);
+      toast.success(
+        languageRef.current === "ar"
+          ? "تم تحديث المنيو بأحدث الأصناف والأسعار"
+          : "Menu updated with the latest items & prices",
+        { id: "menu-updated", duration: 2600 },
+      );
+    } finally {
+      setMenuRefreshing(false);
+    }
+  }, [menuRefreshing]);
   const text = getCopy(language);
   const t = useCallback((value: Parameters<typeof localize>[0]) => localize(value, language), [language]);
   const tenantPrefixRef = useRef(route.tenantPrefix);
@@ -1128,6 +1197,34 @@ export function App() {
           <span>{text.offlineBanner}</span>
         </div>
       )}
+      {menuUpdateAvailable && !isOffline && (
+        <div className="menu-update-banner" role="status" aria-live="polite">
+          <RefreshCw className={menuRefreshing ? "btn-spinner" : ""} aria-hidden="true" />
+          <span>
+            {language === "ar"
+              ? "تم تحديث المنيو والأسعار"
+              : "Menu & prices were updated"}
+          </span>
+          <button
+            type="button"
+            className="menu-update-btn"
+            onClick={() => { void handleApplyMenuUpdate(); }}
+            disabled={menuRefreshing}
+          >
+            {menuRefreshing
+              ? (language === "ar" ? "جارٍ التحديث…" : "Updating…")
+              : (language === "ar" ? "تحديث الآن" : "Reload")}
+          </button>
+          <button
+            type="button"
+            className="menu-update-close"
+            onClick={() => setMenuUpdateAvailable(false)}
+            aria-label={text.close}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <main id="menu-main" className={`shell${showDesktopProductPage ? " menu-subpage-shell" : ""}`} tabIndex={-1}>
         {showDesktopProductPage && selectedProduct ? (
           <ProductModal
@@ -1551,6 +1648,11 @@ export function App() {
         </Suspense>
       )}
       <ScrollToTop label={text.backToTop} />
+      <PwaInstallPrompt
+        language={language}
+        logo={data.branding.logo}
+        businessName={t(data.branding.businessName)}
+      />
       {isLandingSurface && route.view === "landing" && (
         <a className="location-fab" href="#locations" aria-label={text.locations}><MapPin aria-hidden="true" /></a>
       )}
