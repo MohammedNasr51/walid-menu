@@ -120,9 +120,8 @@ export function PwaInstallPrompt({ language, logo, businessName }: Props) {
         >
           <X aria-hidden="true" />
         </button>
-        <img className="pwa-install-logo" src={logo || "/logo.png"} alt="" width={46} height={46} />
+        <img className="pwa-install-logo" src={logo || "/logo.png"} alt="" width={44} height={44} />
         <div className="pwa-install-copy">
-          <em className="pwa-install-kicker">{ar ? "تطبيق المنيو" : "Menu App"}</em>
           <strong>
             {ar
               ? `ثبّت تطبيق ${businessName || "المنيو"}`

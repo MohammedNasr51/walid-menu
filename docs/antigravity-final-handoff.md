@@ -877,6 +877,16 @@
 - **Inverted Theme Contrast (`menu-web/src/styles.css`):**
   - Styled `[data-theme="dark"] .pwa-install-banner` as a crisp light ivory/cream card (`#ffffff → --cream`) with deep brand ink, brand CTA button, and bright rotating gold/white border so the banner pops unmistakably in Dark Mode just as the dark brand banner pops in Light Mode.
 
+### 1.79 GPU-Composited PWA Animations, Above-Header Inverted Update Pill & Design-Skills Audit Polish (2026-12-30)
+
+- **Smooth 60fps GPU Animations (`menu-web/src/styles.css`, `menu-web/src/components/PwaInstallPrompt.tsx`):**
+  - Replaced the main-thread `@property --pwa-border-angle` paint animation with a GPU-composited `.pwa-install-banner::before` rotating disc (`transform: rotate(360deg)` + `will-change: transform`) and switched `.pwa-install-btn::after` to `translate3d`/`opacity` to eliminate mobile sheen lag.
+  - Removed the redundant `"تطبيق المنيو"` kicker, added `text-wrap: balance` on the title, and enlarged `.pwa-install-close` to `30×30px`.
+- **Above-Header Inverted Live Update Pill (`menu-web/src/styles.css`):**
+  - Moved `.menu-update-banner` above the sticky header (`top: max(10px, env(safe-area-inset-top))`, `z-index: 65`) with inverted Light/Dark contrast, top-down `pwa-update-in` entrance, explicit hover/active states, and `prefers-reduced-motion: reduce` support.
+- **Dashboard Notification Center Design-Guidelines Polish (`dashboard-web/src/components/NotificationCenter.tsx`, `dashboard-web/src/crud.css`):**
+  - Added `overscroll-behavior: contain` on `.notif-list`, `font-variant-numeric: tabular-nums` on `.notif-bell-badge`, `dateTime` on `<time>`, 2-line clamping on `.notif-item-copy small`, GPU popover entrance (`notif-popover-in` with reduced-motion guard), and explicit `:focus-visible` focus rings.
+
 ---
 
 ## 2. Key File Map

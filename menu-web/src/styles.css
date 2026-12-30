@@ -6748,24 +6748,26 @@ html.pwa-standalone .product-card.unavailable.is-visible {
 
 
 /* =========================================================================
-   PWA Install Prompt Banner & Live Menu Update Pill
+   PWA Install Prompt Banner & Live Menu Update Pill (GPU-Composited)
    ========================================================================= */
-@property --pwa-border-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes pwa-border-spin {
-  to { --pwa-border-angle: 360deg; }
+@keyframes pwa-border-rotate {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
 }
 @keyframes pwa-prompt-in {
-  0% { opacity: 0; transform: translateY(28px) scale(0.92); }
-  70% { opacity: 1; transform: translateY(-3px) scale(1.015); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+  0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.94); }
+  70% { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.01); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes pwa-update-in {
+  from { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes pwa-btn-sheen {
-  0%, 70% { transform: translateX(-140%) skewX(-22deg); }
-  100% { transform: translateX(240%) skewX(-22deg); }
+  0%, 72% { transform: translate3d(-160%, 0, 0) skewX(-20deg); opacity: 0; }
+  76% { opacity: 1; }
+  96% { opacity: 1; }
+  100% { transform: translate3d(260%, 0, 0) skewX(-20deg); opacity: 0; }
 }
 
 .pwa-install-banner {
@@ -6776,44 +6778,56 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   width: min(420px, calc(100vw - 24px));
   padding: 2px;
   border-radius: 20px;
-  background: conic-gradient(
-    from var(--pwa-border-angle),
-    rgba(var(--gold-light-rgb), 0.18) 0deg,
-    rgba(var(--gold-light-rgb), 0.22) 220deg,
-    var(--gold) 290deg,
-    var(--gold-lighter) 332deg,
-    rgba(var(--gold-light-rgb), 0.18) 360deg
-  );
+  overflow: hidden;
+  isolation: isolate;
   box-shadow:
-    0 16px 38px rgba(0, 0, 0, 0.34),
-    0 0 24px rgba(var(--gold-rgb), 0.24);
-  animation:
-    pwa-prompt-in 0.56s cubic-bezier(0.22, 1, 0.36, 1) both,
-    pwa-border-spin 3.8s linear infinite;
+    0 16px 36px rgba(0, 0, 0, 0.3),
+    0 0 22px rgba(var(--gold-rgb), 0.22);
+  animation: pwa-prompt-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Pure GPU-composited rotating border beam (zero main-thread paint per frame) */
+.pwa-install-banner::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  z-index: -1;
+  background: conic-gradient(
+    from 0deg,
+    rgba(var(--gold-light-rgb), 0.14) 0deg,
+    rgba(var(--gold-light-rgb), 0.2) 225deg,
+    var(--gold) 290deg,
+    var(--gold-lighter) 334deg,
+    rgba(var(--gold-light-rgb), 0.14) 360deg
+  );
+  will-change: transform;
+  animation: pwa-border-rotate 4.2s linear infinite;
+  pointer-events: none;
 }
 .pwa-install-inner {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   padding: 13px 14px;
-  padding-inline-end: 14px;
   border-radius: 18px;
   background:
-    radial-gradient(circle at 88% 12%, rgba(var(--gold-light-rgb), 0.2), transparent 52%),
+    radial-gradient(circle at 88% 12%, rgba(var(--gold-light-rgb), 0.18), transparent 52%),
     linear-gradient(135deg, var(--brand-darker) 0%, var(--brand-deep) 52%, var(--brand) 100%);
   color: #fff;
   overflow: hidden;
 }
 .pwa-install-logo {
-  flex: 0 0 46px;
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   object-fit: cover;
-  border: 1.5px solid rgba(var(--gold-light-rgb), 0.55);
+  border: 1.5px solid rgba(var(--gold-light-rgb), 0.52);
   background: #fff;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 .pwa-install-copy {
   display: grid;
@@ -6821,24 +6835,17 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   min-width: 0;
   flex: 1;
 }
-.pwa-install-kicker {
-  font-style: normal;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: var(--gold-lighter);
-  line-height: 1.2;
-}
 .pwa-install-copy strong {
-  font-size: 14px;
+  font-size: 13.8px;
   font-weight: 900;
   line-height: 1.3;
   color: #fff;
+  text-wrap: balance;
 }
 .pwa-install-copy span {
   font-size: 11.8px;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.84);
+  color: rgba(255, 255, 255, 0.85);
 }
 .pwa-install-inline-icon {
   display: inline-block;
@@ -6857,34 +6864,35 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   gap: 6px;
   min-height: 38px;
   padding: 0 15px;
-  margin-inline-end: 18px;
+  margin-inline-end: 22px;
   border: 0;
   border-radius: 999px;
   background: linear-gradient(125deg, var(--gold), var(--gold-light));
   color: var(--gold-on, #141818);
   font-size: 13px;
   font-weight: 900;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
-  transition: transform .15s ease, filter .15s ease;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.22);
+  transition: transform .15s ease, opacity .15s ease;
 }
 .pwa-install-btn::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: pwa-btn-sheen 3.4s ease-in-out infinite;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+  will-change: transform, opacity;
+  animation: pwa-btn-sheen 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
-.pwa-install-btn:hover { filter: brightness(1.06); }
+.pwa-install-btn:hover { opacity: 0.94; }
 .pwa-install-btn:active { transform: scale(0.96); }
 .pwa-install-btn svg { width: 15px; height: 15px; }
 .pwa-install-close {
   position: absolute;
   top: 7px;
   inset-inline-end: 7px;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 999px;
@@ -6899,30 +6907,29 @@ html.pwa-standalone .product-card.unavailable.is-visible {
 
 /* Inverted high-contrast Light card in Dark Mode so it pops immediately off dark surfaces */
 [data-theme="dark"] .pwa-install-banner {
-  background: conic-gradient(
-    from var(--pwa-border-angle),
-    rgba(var(--gold-light-rgb), 0.35) 0deg,
-    rgba(var(--gold-light-rgb), 0.4) 210deg,
-    var(--gold) 280deg,
-    #ffffff 328deg,
-    rgba(var(--gold-light-rgb), 0.35) 360deg
-  );
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.58),
-    0 0 28px rgba(var(--gold-light-rgb), 0.32);
+    0 18px 42px rgba(0, 0, 0, 0.56),
+    0 0 26px rgba(var(--gold-light-rgb), 0.3);
+}
+[data-theme="dark"] .pwa-install-banner::before {
+  background: conic-gradient(
+    from 0deg,
+    rgba(var(--gold-light-rgb), 0.3) 0deg,
+    rgba(var(--gold-light-rgb), 0.36) 215deg,
+    var(--gold) 285deg,
+    #ffffff 330deg,
+    rgba(var(--gold-light-rgb), 0.3) 360deg
+  );
 }
 [data-theme="dark"] .pwa-install-inner {
   background:
-    radial-gradient(circle at 88% 12%, rgba(var(--gold-rgb), 0.16), transparent 55%),
+    radial-gradient(circle at 88% 12%, rgba(var(--gold-rgb), 0.14), transparent 55%),
     linear-gradient(135deg, #ffffff 0%, var(--cream, #fbf7ef) 100%);
   color: var(--light-text, #18302f);
 }
 [data-theme="dark"] .pwa-install-logo {
   border-color: rgba(var(--brand-rgb), 0.24);
   box-shadow: 0 4px 12px rgba(var(--brand-darker-rgb), 0.14);
-}
-[data-theme="dark"] .pwa-install-kicker {
-  color: var(--gold-deep, #a97336);
 }
 [data-theme="dark"] .pwa-install-copy strong {
   color: var(--brand-darker, #0c3332);
@@ -6936,7 +6943,7 @@ html.pwa-standalone .product-card.unavailable.is-visible {
 [data-theme="dark"] .pwa-install-btn {
   background: linear-gradient(125deg, var(--brand-deep), var(--brand));
   color: var(--brand-on, #fff);
-  box-shadow: 0 6px 16px rgba(var(--brand-darker-rgb), 0.28);
+  box-shadow: 0 6px 14px rgba(var(--brand-darker-rgb), 0.26);
 }
 [data-theme="dark"] .pwa-install-close {
   border-color: rgba(var(--brand-darker-rgb), 0.16);
@@ -6964,37 +6971,33 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   .pwa-install-btn {
     padding: 0 13px;
     min-height: 36px;
-    margin-inline-end: 16px;
+    margin-inline-end: 20px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pwa-install-banner,
-  .pwa-install-btn::after {
-    animation: none;
-  }
-}
-
+/* Inverted high-contrast Live Menu Update Pill — sits prominently above the sticky header */
 .menu-update-banner {
   position: fixed;
-  z-index: 46;
-  top: calc(var(--nav-h, 74px) + 10px);
-  inset-inline: 16px;
+  z-index: 65;
+  top: max(10px, env(safe-area-inset-top));
+  inset-inline: 12px;
   margin-inline: auto;
   width: fit-content;
-  max-width: min(460px, calc(100vw - 24px));
+  max-width: min(470px, calc(100vw - 24px));
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 9px 12px 9px 14px;
   border-radius: 999px;
-  background: linear-gradient(125deg, var(--brand-deep), var(--brand));
-  color: var(--brand-on, #fff);
-  border: 1px solid rgba(var(--gold-light-rgb), 0.35);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+  background: linear-gradient(125deg, var(--brand-darker), var(--brand-deep) 55%, var(--brand));
+  color: #fff;
+  border: 1.5px solid rgba(var(--gold-light-rgb), 0.52);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.28),
+    0 0 18px rgba(var(--gold-rgb), 0.22);
   font-size: 13px;
-  font-weight: 700;
-  animation: pwa-prompt-in 0.28s cubic-bezier(.22, 1, .36, 1) both;
+  font-weight: 800;
+  animation: pwa-update-in 0.34s cubic-bezier(.22, 1, .36, 1) both;
 }
 .menu-update-banner > svg {
   flex: 0 0 auto;
@@ -7006,20 +7009,23 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 34px;
+  padding: 0 13px;
   border: 0;
   border-radius: 999px;
-  background: var(--gold);
+  background: linear-gradient(125deg, var(--gold), var(--gold-light));
   color: var(--gold-on, #141818);
   font-size: 12px;
   font-weight: 900;
   white-space: nowrap;
+  transition: transform .15s ease, opacity .15s ease;
 }
+.menu-update-btn:hover { opacity: 0.92; }
+.menu-update-btn:active { transform: scale(0.96); }
 .menu-update-btn:disabled { opacity: 0.7; }
 .menu-update-close {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -7027,5 +7033,39 @@ html.pwa-standalone .product-card.unavailable.is-visible {
   color: #fff;
   display: grid;
   place-items: center;
+  transition: background-color .15s ease;
 }
+.menu-update-close:hover { background: rgba(255, 255, 255, 0.26); }
 .menu-update-close svg { width: 14px; height: 14px; }
+
+[data-theme="dark"] .menu-update-banner {
+  background: linear-gradient(135deg, #ffffff 0%, var(--cream, #fbf7ef) 100%);
+  color: var(--brand-darker, #0c3332);
+  border-color: rgba(var(--gold-rgb), 0.55);
+  box-shadow:
+    0 14px 36px rgba(0, 0, 0, 0.55),
+    0 0 22px rgba(var(--gold-light-rgb), 0.28);
+}
+[data-theme="dark"] .menu-update-banner > svg {
+  color: var(--brand);
+}
+[data-theme="dark"] .menu-update-btn {
+  background: linear-gradient(125deg, var(--brand-deep), var(--brand));
+  color: var(--brand-on, #fff);
+}
+[data-theme="dark"] .menu-update-close {
+  background: rgba(var(--brand-darker-rgb), 0.1);
+  color: var(--light-text, #18302f);
+}
+[data-theme="dark"] .menu-update-close:hover {
+  background: rgba(var(--brand-darker-rgb), 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-install-banner,
+  .pwa-install-banner::before,
+  .pwa-install-btn::after,
+  .menu-update-banner {
+    animation: none;
+  }
+}

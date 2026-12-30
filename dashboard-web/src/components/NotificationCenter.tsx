@@ -261,7 +261,7 @@ export function NotificationCenter({
                     <span className="notif-item-copy">
                       <b>{event.title}</b>
                       <small>{event.body}</small>
-                      <time>{formatRelativeArabicTime(event.createdAt)}</time>
+                      <time dateTime={event.createdAt}>{formatRelativeArabicTime(event.createdAt)}</time>
                     </span>
                     {unread && <span className="notif-item-dot" aria-label="غير مقروء" />}
                   </button>
