@@ -844,6 +844,11 @@
   - Updated `readMenuCache` and `fetchMenu` in `App.tsx` to serve the last saved `localStorage` menu when offline regardless of age (`networkMode: "always"`), added live `online`/`offline` listeners with automatic refetch + toast on reconnect, and rendered a bilingual `.offline-banner` below the header.
   - Updated `CartDrawer.tsx` to keep cart items and customer info editable offline while showing `.cart-offline-note` and disabling WhatsApp checkout until reconnected, and added an explicit offline check/message to `FeedbackSection.tsx`.
 
+### 1.74 Allow Cloudflare Web Analytics Beacon in CSP (2026-12-30)
+
+- **CSP Updates (`menu-web/worker.js`, `menu-web/public/_headers`, `menu-web/vercel.json`, `dashboard-web/public/_headers`, `dashboard-web/vercel.json`):**
+  - Allowed `https://static.cloudflareinsights.com` in `script-src` and `https://cloudflareinsights.com` in `connect-src` so Cloudflare's automatic Web Analytics beacon no longer triggers CSP console errors on `waleed-eltantawy.com` or `dashboard.waleed-eltantawy.com`.
+
 ---
 
 ## 2. Key File Map
