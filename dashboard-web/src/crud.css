@@ -5860,6 +5860,11 @@ html[data-theme="dark"] .notif-item-copy small {
   50% { box-shadow: 0 0 0 6px rgba(205, 145, 77, 0.22); }
   100% { box-shadow: 0 0 0 3px rgba(205, 145, 77, 0.38); }
 }
+[data-order-id],
+[data-feedback-id],
+[data-audit-id] {
+  scroll-margin-top: 96px;
+}
 .order-card.is-highlighted,
 .feedback-comment-item.is-highlighted {
   border-color: #cd914d !important;

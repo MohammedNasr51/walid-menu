@@ -922,6 +922,12 @@
   - Fixed `FeedbackPage.tsx` and `AuditLogsPage.tsx` to clear active filters first and wait for unfiltered data before scrolling/highlighting and clearing `focus*Id`.
   - Added `actorEmail: { $ne: user.email }` alongside `userId: { $ne: user._id }` in `GET /api/dashboard/notifications` and added Arabic labels for `duplicate`, `disable`, and `enable` audit actions.
 
+### 1.84 Fix Notification Click-to-Scroll Cleanup Race & Sticky Header Margin (2026-12-31)
+
+- **Reliable Scroll-to-Entity (`dashboard-web/src/pages/OrdersPage.tsx`, `FeedbackPage.tsx`, `AuditLogsPage.tsx`, `crud.css`):**
+  - Split the scroll and highlight-clear timers out of the `focus*Id` effect into a dedicated `useEffect` keyed on `highlighted*Id` (with double `requestAnimationFrame` + `220ms` retry) so calling `onFocus*Handled()` no longer cancels the scroll timer on cleanup.
+  - Added `scroll-margin-top: 96px` on `[data-order-id]`, `[data-feedback-id]`, and `[data-audit-id]` so the sticky dashboard header never overlaps the scrolled-to card.
+
 ---
 
 ## 2. Key File Map

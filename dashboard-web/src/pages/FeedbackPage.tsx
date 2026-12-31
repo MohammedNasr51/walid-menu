@@ -98,19 +98,31 @@ export function FeedbackPage({
       setCommentFilter("all");
     }
     setHighlightedFeedbackId(focusFeedbackId);
-    const scrollTimer = window.setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[data-feedback-id="${focusFeedbackId}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 140);
-    const clearTimer = window.setTimeout(() => {
-      setHighlightedFeedbackId((cur) => (cur === focusFeedbackId ? null : cur));
-    }, 3400);
     onFocusFeedbackHandled?.();
+  }, [focusFeedbackId, query.data, commentFilter, period.from, period.to, onFocusFeedbackHandled]);
+
+  useEffect(() => {
+    if (!highlightedFeedbackId) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    const scrollToTarget = () => {
+      const el = document.querySelector<HTMLElement>(`[data-feedback-id="${highlightedFeedbackId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(scrollToTarget);
+    });
+    const retryTimer = window.setTimeout(scrollToTarget, 220);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedFeedbackId((cur) => (cur === highlightedFeedbackId ? null : cur));
+    }, 3600);
     return () => {
-      window.clearTimeout(scrollTimer);
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(retryTimer);
       window.clearTimeout(clearTimer);
     };
-  }, [focusFeedbackId, query.data, commentFilter, period.from, period.to, onFocusFeedbackHandled]);
+  }, [highlightedFeedbackId]);
 
   const chartData = query.data
     ? [

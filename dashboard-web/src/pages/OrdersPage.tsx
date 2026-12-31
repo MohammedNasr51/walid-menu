@@ -135,7 +135,7 @@ export function OrdersPage({
 
   const allOrders = query.data ?? [];
 
-  // When navigated from a notification click, ensure the target order is visible, expanded, scrolled to, and highlighted
+  // When navigated from a notification click, ensure the target order is visible, expanded, and marked for scroll/highlight
   useEffect(() => {
     if (!focusOrderId || !allOrders.length) return;
     const targetIdx = allOrders.findIndex((o) => o._id === focusOrderId);
@@ -149,21 +149,32 @@ export function OrdersPage({
     setVisibleCount((prev) => Math.max(prev, targetIdx + 5));
     setExpandedOrders((prev) => ({ ...prev, [focusOrderId]: true }));
     setHighlightedOrderId(focusOrderId);
-
-    const scrollTimer = window.setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[data-order-id="${focusOrderId}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 120);
-    const clearHighlightTimer = window.setTimeout(() => {
-      setHighlightedOrderId((cur) => (cur === focusOrderId ? null : cur));
-    }, 3400);
-
     onFocusOrderHandled?.();
-    return () => {
-      window.clearTimeout(scrollTimer);
-      window.clearTimeout(clearHighlightTimer);
-    };
   }, [focusOrderId, allOrders, onFocusOrderHandled]);
+
+  // Scroll smoothly to the highlighted order after DOM updates (separate effect so clearing focusOrderId never cancels the timer)
+  useEffect(() => {
+    if (!highlightedOrderId) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    const scrollToTarget = () => {
+      const el = document.querySelector<HTMLElement>(`[data-order-id="${highlightedOrderId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(scrollToTarget);
+    });
+    const retryTimer = window.setTimeout(scrollToTarget, 220);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedOrderId((cur) => (cur === highlightedOrderId ? null : cur));
+    }, 3600);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(retryTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [highlightedOrderId]);
 
   const counts = useMemo(() => {
     let pending = 0;

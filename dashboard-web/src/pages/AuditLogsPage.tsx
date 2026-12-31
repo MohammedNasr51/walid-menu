@@ -199,19 +199,31 @@ export function AuditLogsPage({
     }
     setExpandedIds((prev) => ({ ...prev, [focusAuditId]: true }));
     setHighlightedAuditId(focusAuditId);
-    const scrollTimer = window.setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(`[data-audit-id="${focusAuditId}"]`);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 140);
-    const clearTimer = window.setTimeout(() => {
-      setHighlightedAuditId((cur) => (cur === focusAuditId ? null : cur));
-    }, 3400);
     onFocusAuditHandled?.();
+  }, [focusAuditId, query.data, visibleLogs, entityFilter, roleFilter, period.from, period.to, onFocusAuditHandled]);
+
+  useEffect(() => {
+    if (!highlightedAuditId) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    const scrollToTarget = () => {
+      const el = document.querySelector<HTMLElement>(`[data-audit-id="${highlightedAuditId}"]`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(scrollToTarget);
+    });
+    const retryTimer = window.setTimeout(scrollToTarget, 220);
+    const clearTimer = window.setTimeout(() => {
+      setHighlightedAuditId((cur) => (cur === highlightedAuditId ? null : cur));
+    }, 3600);
     return () => {
-      window.clearTimeout(scrollTimer);
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+      window.clearTimeout(retryTimer);
       window.clearTimeout(clearTimer);
     };
-  }, [focusAuditId, query.data, visibleLogs, entityFilter, roleFilter, period.from, period.to, onFocusAuditHandled]);
+  }, [highlightedAuditId]);
 
   const customRoles = useMemo(
     () => (rolesQuery.data?.roles ?? []).map((r) => r.name).filter(Boolean),
