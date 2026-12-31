@@ -186,10 +186,17 @@ export function AuditLogsPage({
   );
 
   useEffect(() => {
-    if (!focusAuditId || !visibleLogs.length) return;
-    if (entityFilter) setEntityFilter("");
-    if (roleFilter) setRoleFilter("");
-    if (period.from || period.to) setPeriod({ preset: "all", from: "", to: "" });
+    if (!focusAuditId || !query.data) return;
+    if (entityFilter || roleFilter || period.from || period.to) {
+      if (entityFilter) setEntityFilter("");
+      if (roleFilter) setRoleFilter("");
+      if (period.from || period.to) setPeriod({ preset: "all", from: "", to: "" });
+      return;
+    }
+    if (!visibleLogs.some((log) => log._id === focusAuditId)) {
+      onFocusAuditHandled?.();
+      return;
+    }
     setExpandedIds((prev) => ({ ...prev, [focusAuditId]: true }));
     setHighlightedAuditId(focusAuditId);
     const scrollTimer = window.setTimeout(() => {
@@ -204,7 +211,7 @@ export function AuditLogsPage({
       window.clearTimeout(scrollTimer);
       window.clearTimeout(clearTimer);
     };
-  }, [focusAuditId, visibleLogs.length, entityFilter, roleFilter, period.from, period.to, onFocusAuditHandled]);
+  }, [focusAuditId, query.data, visibleLogs, entityFilter, roleFilter, period.from, period.to, onFocusAuditHandled]);
 
   const customRoles = useMemo(
     () => (rolesQuery.data?.roles ?? []).map((r) => r.name).filter(Boolean),

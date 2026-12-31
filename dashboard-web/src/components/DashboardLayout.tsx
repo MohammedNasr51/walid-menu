@@ -397,6 +397,7 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
           {(canViewOrders || canViewFeedback || canViewAudit) && (
             <NotificationCenter
               events={notifications?.events ?? []}
+              isLoaded={Boolean(notificationsQuery.data)}
               lastReadAt={seenState.bell}
               readIds={seenState.bellReadIds}
               onMarkOneRead={(eventId) => {

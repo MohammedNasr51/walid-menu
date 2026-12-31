@@ -28,6 +28,7 @@ type NavigateOptions = { focusEntityId?: string };
 
 type Props = {
   events: DashboardNotificationEvent[];
+  isLoaded: boolean;
   lastReadAt?: string;
   readIds?: string[];
   onMarkOneRead: (eventId: string) => void;
@@ -38,6 +39,7 @@ type Props = {
 
 export function NotificationCenter({
   events,
+  isLoaded,
   lastReadAt,
   readIds = [],
   onMarkOneRead,
@@ -53,6 +55,12 @@ export function NotificationCenter({
   const knownIdsRef = useRef<Set<string> | null>(null);
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
+  const onMarkOneReadRef = useRef(onMarkOneRead);
+  onMarkOneReadRef.current = onMarkOneRead;
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+  const desktopEnabledRef = useRef(desktopEnabled);
+  desktopEnabledRef.current = desktopEnabled;
 
   const latestEventAt = events[0]?.createdAt || "";
   const readIdSet = useMemo(() => new Set(readIds), [readIds]);
@@ -69,12 +77,9 @@ export function NotificationCenter({
     [events, lastReadAt, readIdSet],
   );
 
-  // Detect brand-new incoming events after initial load -> toast + chime + OS notification
+  // Detect brand-new incoming events after initial server load -> toast + chime + OS notification
   useEffect(() => {
-    if (!events.length) {
-      if (knownIdsRef.current === null) knownIdsRef.current = new Set();
-      return;
-    }
+    if (!isLoaded) return;
 
     if (knownIdsRef.current === null) {
       knownIdsRef.current = new Set(events.map((e) => e.id));
@@ -86,13 +91,17 @@ export function NotificationCenter({
     if (!unseenNew.length) return;
 
     const top = unseenNew[0];
-    if (soundEnabled) {
+    if (soundEnabledRef.current) {
       playNotificationChime(top.type);
     }
 
-    // Show in-app toast (batch summary if multiple arrived at once)
-    const navOptionsFor = (ev: DashboardNotificationEvent): NavigateOptions | undefined =>
-      ev.entityId ? { focusEntityId: ev.entityId } : undefined;
+    const openFromAlert = (ev: DashboardNotificationEvent) => {
+      onMarkOneReadRef.current(ev.id);
+      onNavigateRef.current(
+        ev.targetPage,
+        ev.entityId ? { focusEntityId: ev.entityId } : undefined,
+      );
+    };
 
     if (unseenNew.length === 1) {
       toast.info(top.title, {
@@ -100,7 +109,7 @@ export function NotificationCenter({
         duration: 6000,
         action: {
           label: "عرض",
-          onClick: () => onNavigateRef.current(top.targetPage, navOptionsFor(top)),
+          onClick: () => openFromAlert(top),
         },
       });
     } else {
@@ -109,20 +118,18 @@ export function NotificationCenter({
         duration: 6000,
         action: {
           label: "عرض",
-          onClick: () => onNavigateRef.current(top.targetPage, navOptionsFor(top)),
+          onClick: () => openFromAlert(top),
         },
       });
     }
 
     // Real Browser Desktop Notification (OS-level alert)
-    if (desktopEnabled && getBrowserNotificationPermission() === "granted") {
+    if (desktopEnabledRef.current && getBrowserNotificationPermission() === "granted") {
       unseenNew.slice(0, 3).forEach((event) => {
-        showBrowserNotification(event, () =>
-          onNavigateRef.current(event.targetPage, navOptionsFor(event)),
-        );
+        showBrowserNotification(event, () => openFromAlert(event));
       });
     }
-  }, [events, soundEnabled, desktopEnabled]);
+  }, [isLoaded, events]);
 
   // Close popover on outside click or Escape
   useEffect(() => {

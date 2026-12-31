@@ -90,9 +90,12 @@ export function FeedbackPage({
 
   useEffect(() => {
     if (!focusFeedbackId || !query.data) return;
-    setCommentFilter("all");
     if (period.from || period.to) {
       setPeriod({ preset: "all", from: "", to: "" });
+      return;
+    }
+    if (commentFilter !== "all") {
+      setCommentFilter("all");
     }
     setHighlightedFeedbackId(focusFeedbackId);
     const scrollTimer = window.setTimeout(() => {
@@ -107,7 +110,7 @@ export function FeedbackPage({
       window.clearTimeout(scrollTimer);
       window.clearTimeout(clearTimer);
     };
-  }, [focusFeedbackId, query.data, period.from, period.to, onFocusFeedbackHandled]);
+  }, [focusFeedbackId, query.data, commentFilter, period.from, period.to, onFocusFeedbackHandled]);
 
   const chartData = query.data
     ? [

@@ -913,6 +913,15 @@
 - **Dark Mode Recharts Hover Contrast (`dashboard-web/src/crud.css`, `dashboard-web/src/pages/FeedbackPage.tsx`):**
   - Fixed Dark Mode `.recharts-tooltip-label`, `.recharts-tooltip-item*`, `.recharts-tooltip-cursor`, and `.recharts-active-dot circle` colors and replaced the hardcoded `#f2f7f5` bar hover fill in `FeedbackPage.tsx`.
 
+### 1.83 Notification Center Bug Fixes (Initial Load Flood, Alert Read Sync & Filter-Aware Scroll) (2026-12-31)
+
+- **Prevent Initial-Load Alert Flood & Preference Re-Triggers (`dashboard-web/src/components/NotificationCenter.tsx`, `DashboardLayout.tsx`):**
+  - Gated `knownIdsRef` baseline seeding on `isLoaded={Boolean(notificationsQuery.data)}` so refreshing the dashboard no longer fires fake new-notification toasts, chimes, or OS alerts for existing history.
+  - Wired `onMarkOneRead` on live toast action and OS desktop notification clicks, and stored `soundEnabled`/`desktopEnabled` in refs so toggling preferences never re-runs the incoming-events effect.
+- **Filter-Aware Focus Scroll & Self-Audit Hardening (`dashboard-web/src/pages/FeedbackPage.tsx`, `AuditLogsPage.tsx`, `api-server/src/routes/dashboard.routes.ts`):**
+  - Fixed `FeedbackPage.tsx` and `AuditLogsPage.tsx` to clear active filters first and wait for unfiltered data before scrolling/highlighting and clearing `focus*Id`.
+  - Added `actorEmail: { $ne: user.email }` alongside `userId: { $ne: user._id }` in `GET /api/dashboard/notifications` and added Arabic labels for `duplicate`, `disable`, and `enable` audit actions.
+
 ---
 
 ## 2. Key File Map

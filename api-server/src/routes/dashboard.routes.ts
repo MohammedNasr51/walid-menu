@@ -212,6 +212,9 @@ const AUDIT_ACTION_AR: Record<string, string> = {
   update: "عدّل",
   delete: "حذف",
   restore: "استعاد",
+  duplicate: "كرّر",
+  disable: "عطّل",
+  enable: "فعّل",
   status_change: "غيّر حالة",
   publish: "نشر",
   password_reset: "أعاد تعيين كلمة مرور",
@@ -247,6 +250,7 @@ dashboardRouter.get("/notifications", asyncHandler(async (request: Authenticated
       ? AuditLog.find({
           tenantId,
           userId: { $ne: user._id },
+          ...(user.email ? { actorEmail: { $ne: user.email } } : {}),
           ...(user.role !== "owner" ? { actorRole: { $ne: "owner" } } : {}),
         })
           .sort({ createdAt: -1 })
