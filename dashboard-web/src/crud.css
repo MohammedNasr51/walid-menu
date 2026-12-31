@@ -6491,3 +6491,169 @@ html[data-theme="dark"] .order-detail-foot {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* =========================================================================
+   Desktop Collapsible Icon-Rail Sidebar + Floating Outer-Border Toggle
+   ========================================================================= */
+.app > aside {
+  overflow: visible;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), padding 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.content {
+  transition: margin-right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sidebar-collapse-btn {
+  position: absolute;
+  top: 34px;
+  left: -13px;
+  z-index: 35;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #d4e2de;
+  background: #ffffff;
+  color: #103f3e;
+  box-shadow: 0 4px 12px rgba(16, 63, 62, 0.18);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.sidebar-collapse-btn svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sidebar-collapse-btn:hover {
+  background: #eef7f4;
+  border-color: #186462;
+  transform: scale(1.08);
+}
+.sidebar-collapse-btn:focus-visible {
+  outline: 2px solid #cd914d;
+  outline-offset: 2px;
+}
+html[data-theme="dark"] .sidebar-collapse-btn {
+  background: #142d2b;
+  border-color: rgba(234, 194, 143, 0.42);
+  color: #f3d29e;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .sidebar-collapse-btn:hover {
+  background: #1c3e3b;
+  border-color: #eac28f;
+}
+
+@media (max-width: 900px) {
+  .sidebar-collapse-btn {
+    display: none !important;
+  }
+}
+
+@media (min-width: 901px) {
+  .app.sidebar-collapsed > aside {
+    width: 76px;
+    padding: 20px 10px;
+  }
+  .app.sidebar-collapsed .content {
+    margin-right: 76px;
+  }
+  .app.sidebar-collapsed .sidebar-collapse-btn svg {
+    transform: rotate(180deg);
+  }
+  .app.sidebar-collapsed .brand {
+    justify-content: center;
+    padding: 0 0 18px;
+  }
+  .app.sidebar-collapsed .brand img {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+  .app.sidebar-collapsed .brand > div {
+    display: none;
+  }
+  .app.sidebar-collapsed aside nav {
+    gap: 6px;
+    padding: 12px 0;
+  }
+  .app.sidebar-collapsed .nav-group {
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .app.sidebar-collapsed .nav-group:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .app.sidebar-collapsed .nav-group-trigger {
+    display: none;
+  }
+  .app.sidebar-collapsed .nav-group-collapse {
+    grid-template-rows: 1fr !important;
+    opacity: 1 !important;
+  }
+  .app.sidebar-collapsed .nav-group-items {
+    padding-inline-start: 0;
+    margin-inline-start: 0;
+    border-inline-start: 0;
+    gap: 4px;
+  }
+  .app.sidebar-collapsed aside nav button.nav-item-btn {
+    justify-content: center;
+    padding: 10px 0;
+    width: 100%;
+    min-height: 42px;
+  }
+  .app.sidebar-collapsed aside nav button.nav-item-btn > span:not(.nav-badge-count):not(.nav-unread-dot) {
+    display: none;
+  }
+  .app.sidebar-collapsed aside nav button.nav-item-btn svg {
+    width: 19px;
+    height: 19px;
+  }
+  .app.sidebar-collapsed .nav-badge-count {
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    margin-inline-start: 0;
+  }
+  .app.sidebar-collapsed .nav-unread-dot {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    margin-inline-start: 0;
+  }
+  .app.sidebar-collapsed .side-user {
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding: 14px 0 0;
+  }
+  .app.sidebar-collapsed .side-user > div {
+    display: none;
+  }
+  .app.sidebar-collapsed .side-user > button {
+    margin-right: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .app.sidebar-collapsed .side-user > button:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app > aside,
+  .content,
+  .sidebar-collapse-btn,
+  .sidebar-collapse-btn svg {
+    transition: none;
+  }
+}

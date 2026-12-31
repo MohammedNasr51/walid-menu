@@ -943,6 +943,12 @@
 - **CSS Selector Fix (`dashboard-web/src/crud.css`):**
   - Restored the `html[data-theme="dark"]` scope on `.orders-cell-total strong { color: #f3d29e; }` so Light Mode renders order totals in high-contrast `#103f3e` instead of pale gold.
 
+### 1.87 Collapsible Desktop Icon-Rail Sidebar with Floating Outer-Border Arrow Toggle (2026-12-31)
+
+- **Desktop Icon-Rail Sidebar (`dashboard-web/src/components/DashboardLayout.tsx`, `dashboard-web/src/crud.css`):**
+  - Added a small `26×26px` circular `.sidebar-collapse-btn` anchored outside the sidebar's left border (`left: -13px; top: 34px`, desktop-only `> 900px`) with a rotating `ChevronRight` arrow, Light/Dark styling, and `localStorage["dashboard-sidebar-collapsed-v1"]` persistence.
+  - Added `.app.sidebar-collapsed` shrinking the sidebar from `260px` to `76px` while keeping all navigation icons directly clickable (with `title`/`aria-label`), compact corner notification badges/dots, subtle group dividers, centered brand logo, and stacked user avatar + logout icon.
+
 ---
 
 ## 2. Key File Map

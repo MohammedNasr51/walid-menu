@@ -7,6 +7,7 @@ import {
   LuChartColumn as BarChart3,
   LuCakeSlice as CakeSlice,
   LuChevronDown as ChevronDown,
+  LuChevronRight as ChevronRight,
   LuClipboardList as ClipboardList,
   LuExternalLink as ExternalLink,
   LuLayers as Layers3,
@@ -46,6 +47,16 @@ type SeenState = {
 
 const SEEN_STORAGE_KEY = "dashboard-seen-v1";
 const THEME_STORAGE_KEY = "dashboard-theme";
+const SIDEBAR_COLLAPSED_KEY = "dashboard-sidebar-collapsed-v1";
+
+function readSidebarCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function readSeenState(): SeenState {
   if (typeof window === "undefined") return {};
@@ -164,6 +175,7 @@ type Props = {
 export function DashboardLayout({ user, page, onNavigate, children }: Props) {
   const queryClient = useQueryClient();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [isMobileViewport, setIsMobileViewport] = useState(
     () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px)").matches,
   );
@@ -322,7 +334,19 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
     };
   }, [sidebarOpen]);
 
-  return <div className="app" dir="rtl">
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        /* Ignore storage quota errors */
+      }
+      return next;
+    });
+  };
+
+  return <div className={`app${sidebarCollapsed && !isMobileViewport ? " sidebar-collapsed" : ""}`} dir="rtl">
     <a className="skip-link" href="#dashboard-main">تخطي إلى المحتوى</a>
     <div
       className={`sidebar-backdrop${sidebarOpen ? " open" : ""}`}
@@ -336,6 +360,16 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
       aria-hidden={isMobileViewport && !sidebarOpen ? "true" : undefined}
       inert={isMobileViewport && !sidebarOpen ? true : undefined}
     >
+      <button
+        type="button"
+        className="sidebar-collapse-btn"
+        onClick={toggleSidebarCollapsed}
+        aria-label={sidebarCollapsed ? "توسيع القائمة الجانبية" : "طي القائمة الجانبية"}
+        aria-expanded={!sidebarCollapsed}
+        title={sidebarCollapsed ? "توسيع القائمة" : "طي القائمة"}
+      >
+        <ChevronRight aria-hidden="true" />
+      </button>
       <div className="brand"><img src={sidebarLogo} alt={sidebarBrandName} width={53} height={53} /><div><b>{sidebarBrandName}</b><small>إدارة المنيو</small></div><button type="button" onClick={() => setSidebarOpen(false)} aria-label="إغلاق"><X aria-hidden="true" /></button></div>
       <nav aria-label="أقسام لوحة التحكم">
         {navigationGroups.map((group) => {
@@ -365,7 +399,9 @@ export function DashboardLayout({ user, page, onNavigate, children }: Props) {
                         type="button"
                         className={`nav-item-btn${page === id ? " active" : ""}`}
                         aria-current={page === id ? "page" : undefined}
-                        tabIndex={isOpen ? 0 : -1}
+                        aria-label={sidebarCollapsed && !isMobileViewport ? label : undefined}
+                        title={sidebarCollapsed && !isMobileViewport ? label : undefined}
+                        tabIndex={isOpen || (sidebarCollapsed && !isMobileViewport) ? 0 : -1}
                         onClick={() => { onNavigate(id); setSidebarOpen(false); }}
                         key={id}
                       >
