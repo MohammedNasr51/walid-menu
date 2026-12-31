@@ -364,6 +364,15 @@ const updateOrderStatusSchema = z.object({
 
 const serializeDashboardOrder = (order: Record<string, any>) => {
   const updatedAt = toIsoTimestamp(order.updatedAt);
+  const rawCustomer = order.customer && typeof order.customer === "object" ? order.customer : null;
+  const customer = rawCustomer
+    ? {
+        orderType: rawCustomer.orderType === "pickup" ? "pickup" : "delivery",
+        name: typeof rawCustomer.name === "string" ? rawCustomer.name.trim() : "",
+        phone: typeof rawCustomer.phone === "string" ? rawCustomer.phone.trim() : "",
+        address: typeof rawCustomer.address === "string" ? rawCustomer.address.trim() : "",
+      }
+    : undefined;
   return {
     _id: order._id,
     reference: order.reference,
@@ -373,6 +382,7 @@ const serializeDashboardOrder = (order: Record<string, any>) => {
     total: order.total,
     ...(typeof order.deliveryFee === "number" && order.deliveryFee > 0 ? { deliveryFee: order.deliveryFee } : {}),
     ...(typeof order.orderNote === "string" && order.orderNote.trim() ? { orderNote: order.orderNote.trim() } : {}),
+    ...(customer ? { customer } : {}),
     items: order.items,
   };
 };

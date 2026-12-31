@@ -21,6 +21,14 @@ type DemoOrder = {
   createdAt: string;
   status: "whatsapp_opened" | "confirmed" | "cancelled";
   total: number;
+  deliveryFee?: number;
+  orderNote?: string;
+  customer?: {
+    orderType: "delivery" | "pickup";
+    name: string;
+    phone: string;
+    address: string;
+  };
   items: Array<{
     name?: LocalizedText;
     quantity: number;
@@ -421,6 +429,14 @@ function createInitialDemoState(): DemoState {
       createdAt: isoDaysAgo(0, 14),
       status: "whatsapp_opened",
       total: 450,
+      deliveryFee: 25,
+      orderNote: "تغليف هدية مع كارت تهنئة",
+      customer: {
+        orderType: "delivery",
+        name: "أحمد محمود",
+        phone: "01012345678",
+        address: "شارع الجيش عمارة 14 الدور الثالث",
+      },
       items: [
         {
           name: { ar: "تورتة شوكولاتة بلجيكية", en: "Belgian Chocolate Cake" },
@@ -438,6 +454,12 @@ function createInitialDemoState(): DemoState {
       createdAt: isoDaysAgo(0, 11),
       status: "whatsapp_opened",
       total: 289,
+      customer: {
+        orderType: "pickup",
+        name: "سارة خالد",
+        phone: "01198765432",
+        address: "",
+      },
       items: [
         {
           name: { ar: "بقلاوة مشكلة بالمكسرات", en: "Mixed Nut Baklava" },
@@ -465,6 +487,12 @@ function createInitialDemoState(): DemoState {
       createdAt: isoDaysAgo(1, 18),
       status: "confirmed",
       total: 340,
+      customer: {
+        orderType: "delivery",
+        name: "كريم حسن",
+        phone: "01255443322",
+        address: "ميدان الساعة بجوار البنك الأهلي",
+      },
       items: [
         { name: { ar: "بقلاوة مشكلة بالمكسرات", en: "Mixed Nut Baklava" }, quantity: 1, salesUnit: "kg", lineTotal: 340 },
       ],
@@ -475,6 +503,12 @@ function createInitialDemoState(): DemoState {
       createdAt: isoDaysAgo(2, 16),
       status: "cancelled",
       total: 96,
+      customer: {
+        orderType: "pickup",
+        name: "ندى إبراهيم",
+        phone: "01566778899",
+        address: "",
+      },
       items: [
         { name: { ar: "كرواسون زبدة فرنسي", en: "French Butter Croissant" }, quantity: 2, salesUnit: "piece", lineTotal: 96 },
       ],
@@ -908,7 +942,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         id: `order:${o._id}`,
         type: "order" as const,
         title: `طلب جديد #${o.reference}`,
-        body: `عميل تجريبي · ${Number(o.total || 0).toFixed(2)} ج.م`,
+        body: `${o.customer?.name || "عميل تجريبي"} · ${Number(o.total || 0).toFixed(2)} ج.م`,
         targetPage: "orders" as const,
         entityId: o._id,
         createdAt: o.createdAt,

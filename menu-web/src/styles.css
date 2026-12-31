@@ -7069,3 +7069,129 @@ html.pwa-standalone .product-card.unavailable.is-visible {
     animation: none;
   }
 }
+
+
+/* =========================================================================
+   Feedback Discovery Invite Strip & Footer Link
+   ========================================================================= */
+.feedback-section {
+  scroll-margin-top: calc(var(--nav-h, 74px) + 20px);
+}
+.menu-feedback-invite {
+  max-width: 1180px;
+  margin: 22px auto 26px;
+  padding: 15px 18px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 6px 20px var(--shadow);
+}
+[data-theme="dark"] .menu-feedback-invite {
+  background: var(--dark-surface);
+  border-color: rgba(var(--gold-light-rgb), 0.24);
+}
+.menu-feedback-invite-copy {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.menu-feedback-invite-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--gold) 16%, var(--surface-soft));
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+}
+[data-theme="dark"] .menu-feedback-invite-icon {
+  background: rgba(var(--gold-rgb), 0.18);
+  color: var(--gold-light);
+}
+.menu-feedback-invite-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.menu-feedback-invite-copy strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.35;
+}
+.menu-feedback-invite-copy p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.menu-feedback-invite-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--border));
+  background: var(--brand);
+  color: var(--brand-on, #fff);
+  font-size: 13px;
+  font-weight: 800;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.menu-feedback-invite-btn:hover { opacity: 0.92; }
+.menu-feedback-invite-btn:active { transform: scale(0.97); }
+.menu-feedback-invite-btn svg { width: 15px; height: 15px; }
+[data-theme="dark"] .menu-feedback-invite-btn {
+  background: var(--gold);
+  border-color: transparent;
+  color: var(--gold-on, #141818);
+}
+.footer-feedback-link {
+  margin-top: 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--gold-light-rgb), 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold-lighter);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.footer-feedback-link:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(var(--gold-light-rgb), 0.6);
+}
+.footer-feedback-link svg {
+  flex: 0 0 auto;
+  width: 13.5px;
+  height: 13.5px;
+}
+@media (max-width: 720px) {
+  .footer-feedback-link {
+    margin-inline: auto;
+  }
+  .menu-feedback-invite {
+    margin: 18px 14px 22px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .menu-feedback-invite-btn {
+    justify-content: center;
+  }
+}

@@ -443,7 +443,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
         )}
       </section>
     )}
-    <section className="feedback-section" aria-labelledby="feedback-title">
+    <section id="feedback" className="feedback-section" aria-labelledby="feedback-title">
     <div className="feedback-intro">
       <span>{ar ? "رأيك يهمنا" : "Your opinion matters"}</span>
       <h2 id="feedback-title">{ar ? "هل أعجبتك تجربة المنيو الإلكتروني؟" : "Did you enjoy the experience of this e-menu?"}</h2>

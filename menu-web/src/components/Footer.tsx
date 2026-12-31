@@ -1,5 +1,5 @@
 import { FaFacebookF, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa6";
-import { LuCodeXml, LuGlobe, LuShare2 } from "react-icons/lu";
+import { LuArrowLeft, LuArrowRight, LuCodeXml, LuGlobe, LuMessageSquareHeart, LuShare2 } from "react-icons/lu";
 import { getCopy } from "../copy";
 import type { Language, MenuData, Translate } from "../types";
 
@@ -12,8 +12,20 @@ const DEVELOPER = {
 
 const safeHref = (url?: string) => (url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "");
 
-export function Footer({ data, language, t }: { data: MenuData; language: Language; t: Translate }) {
+export function Footer({
+  data,
+  language,
+  t,
+  onGoFeedback,
+}: {
+  data: MenuData;
+  language: Language;
+  t: Translate;
+  onGoFeedback?: () => void;
+}) {
   const ar = language === "ar";
+  const showFeedbackLink = data.branding.landing?.showReviews !== false && Boolean(onGoFeedback);
+  const FeedbackArrow = ar ? LuArrowLeft : LuArrowRight;
   const links = data.tenant.socialLinks ?? {};
   const facebook = safeHref(links.facebook);
   const instagram = safeHref(links.instagram);
@@ -47,6 +59,21 @@ export function Footer({ data, language, t }: { data: MenuData; language: Langua
             {taglineText ? ` · ${taglineText}` : ""}
           </p>
           {noteText && <p className="footer-note">{noteText}</p>}
+          {showFeedbackLink && (
+            <button
+              type="button"
+              className="footer-feedback-link"
+              onClick={onGoFeedback}
+            >
+              <LuMessageSquareHeart aria-hidden="true" />
+              <span>
+                {ar
+                  ? "جرّبت المنيو؟ شاركنا رأيك في قسم التقييمات"
+                  : "Enjoying the menu? Share your feedback with us"}
+              </span>
+              <FeedbackArrow aria-hidden="true" />
+            </button>
+          )}
         </div>
         <div className="footer-socials">
           {facebook && (

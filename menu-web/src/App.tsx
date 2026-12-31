@@ -8,6 +8,7 @@ import {
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
+  LuMessageSquareHeart as MessageSquareHeart,
   LuRefreshCw as RefreshCw,
   LuRotateCcw as RotateCcw,
   LuSearch as Search,
@@ -230,6 +231,7 @@ export function App() {
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [menuUpdateAvailable, setMenuUpdateAvailable] = useState(false);
   const [menuRefreshing, setMenuRefreshing] = useState(false);
+  const [pendingScrollToFeedback, setPendingScrollToFeedback] = useState(false);
   const loadedMenuVersionRef = useRef<string | null>(null);
   const latestMenuVersionRef = useRef<string | null>(null);
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -566,6 +568,46 @@ export function App() {
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   }, [pushRoute]);
+
+  const navigateToFeedback = useCallback(() => {
+    const scrollNow = () => {
+      const el = document.getElementById("feedback");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return true;
+      }
+      return false;
+    };
+    if (route.view === "landing" && scrollNow()) {
+      return;
+    }
+    setPendingScrollToFeedback(true);
+    if (route.view !== "landing") {
+      navigateToLanding();
+    }
+  }, [route.view, navigateToLanding]);
+
+  useEffect(() => {
+    if (!pendingScrollToFeedback || route.view !== "landing") return;
+    let attempts = 0;
+    let timerId = 0;
+    const tryScroll = () => {
+      const el = document.getElementById("feedback");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        setPendingScrollToFeedback(false);
+        return;
+      }
+      attempts += 1;
+      if (attempts < 15) {
+        timerId = window.setTimeout(tryScroll, 120);
+      } else {
+        setPendingScrollToFeedback(false);
+      }
+    };
+    timerId = window.setTimeout(tryScroll, 80);
+    return () => window.clearTimeout(timerId);
+  }, [pendingScrollToFeedback, route.view]);
 
   const navigateToMenu = useCallback((categoryId?: string, subcategoryId?: string) => {
     if (typeof categoryId === "string") {
@@ -1518,7 +1560,41 @@ export function App() {
         )}
       </main>
       <ScrollReveal variant="fade">
-        <Footer data={data} language={language} t={t} />
+        {!isLandingSurface && data.branding.landing?.showReviews !== false && (
+        <aside className="menu-feedback-invite" aria-label={language === "ar" ? "شاركنا رأيك" : "Share your feedback"}>
+          <div className="menu-feedback-invite-copy">
+            <span className="menu-feedback-invite-icon" aria-hidden="true">
+              <MessageSquareHeart />
+            </span>
+            <div>
+              <strong>
+                {language === "ar"
+                  ? "رأيك يهمنا في تجربة المنيو!"
+                  : "Have feedback on our digital menu?"}
+              </strong>
+              <p>
+                {language === "ar"
+                  ? "شاركنا تجربتك في ثوانٍ لنحسّن المنيو باستمرار."
+                  : "Tell us what you think in seconds to help us improve."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="menu-feedback-invite-btn"
+            onClick={navigateToFeedback}
+          >
+            <span>{language === "ar" ? "شارك رأيك" : "Leave feedback"}</span>
+            {language === "ar" ? <ArrowLeft aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
+          </button>
+        </aside>
+      )}
+      <Footer
+        data={data}
+        language={language}
+        t={t}
+        onGoFeedback={data.branding.landing?.showReviews !== false ? navigateToFeedback : undefined}
+      />
       </ScrollReveal>
       {filterModalOpen && (
         <FilterModal

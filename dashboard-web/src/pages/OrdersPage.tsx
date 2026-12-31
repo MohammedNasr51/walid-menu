@@ -4,71 +4,40 @@ import { toast } from "sonner";
 import {
   LuArrowUpDown as ArrowUpDown,
   LuCheck as Check,
-  LuChevronDown as ChevronDown,
-  LuChevronUp as ChevronUp,
   LuCircleCheck as CheckCircle2,
   LuCircleX as XCircle,
   LuClock as Clock,
-  LuMessageSquareText as NoteIcon,
+  LuEye as Eye,
+  LuMapPin as MapPin,
+  LuPhone as Phone,
   LuRefreshCw as RefreshCw,
   LuRotateCcw as RotateCcw,
   LuSearch as Search,
   LuShoppingBag as ShoppingBag,
-  LuTag as Tag,
+  LuStore as Store,
+  LuTruck as Truck,
   LuWallet as Wallet,
   LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { OrderDetailModal, type DashboardOrder } from "../components/OrderDetailModal";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { TablePagination } from "../components/TablePagination";
 import { canEditSection } from "../permissions";
 import type { User } from "../types";
 
-type Localized = { ar: string; en: string };
-type OrderItem = {
-  name?: Localized;
-  productName?: Localized;
-  quantity: number;
-  salesUnit?: "piece" | "kg";
-  unit?: "piece" | "kg";
-  note?: string;
-  regularLineTotal?: number;
-  discountAmount?: number;
-  lineTotal: number;
-  offerTitle?: Localized;
-  choices?: Array<{ groupName: Localized; choiceName: Localized; priceDelta: number; quantity?: number }>;
-};
-type Order = {
-  _id: string;
-  reference: string;
-  createdAt: string;
-  updatedAt?: string | null;
-  status: "whatsapp_opened" | "confirmed" | "cancelled";
-  total: number;
-  deliveryFee?: number;
-  orderNote?: string;
-  items: OrderItem[];
-};
-
-type StatusFilter = "all" | Order["status"];
+type StatusFilter = "all" | DashboardOrder["status"];
 type OrderSort = "newest" | "oldest" | "total-desc" | "total-asc";
 
-const STATUS_META: Record<Order["status"], { label: string; tone: "amber" | "emerald" | "rose"; Icon: typeof Clock }> = {
-  whatsapp_opened: { label: "فُتح واتساب · بانتظار التأكيد", tone: "amber", Icon: Clock },
-  confirmed: { label: "تم تأكيده", tone: "emerald", Icon: CheckCircle2 },
-  cancelled: { label: "ملغي", tone: "rose", Icon: XCircle },
+const STATUS_META: Record<DashboardOrder["status"], { label: string; shortLabel: string; tone: "amber" | "emerald" | "rose"; Icon: typeof Clock }> = {
+  whatsapp_opened: { label: "فُتح واتساب · بانتظار التأكيد", shortLabel: "بانتظار التأكيد", tone: "amber", Icon: Clock },
+  confirmed: { label: "تم تأكيده", shortLabel: "مؤكد", tone: "emerald", Icon: CheckCircle2 },
+  cancelled: { label: "ملغي", shortLabel: "ملغي", tone: "rose", Icon: XCircle },
 };
 
-const COLLAPSED_ITEM_LIMIT = 1;
-const ORDERS_PAGE_SIZE = 30;
-
-function formatExtraItemsLabel(count: number): string {
-  if (count === 1) return "صنف إضافي واحد";
-  if (count === 2) return "صنفان إضافيان";
-  if (count <= 10) return `${count} أصناف إضافية`;
-  return `${count} صنفًا إضافيًا`;
-}
+const ORDERS_PER_PAGE = 15;
 
 export function OrdersPage({
   user,
@@ -81,24 +50,20 @@ export function OrdersPage({
 }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "orders") : true;
-  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
-  const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [cancelOrder, setCancelOrder] = useState<DashboardOrder | null>(null);
   const [highlightedOrderId, setHighlightedOrderId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState<OrderSort>("newest");
-  const [visibleCount, setVisibleCount] = useState(ORDERS_PAGE_SIZE);
+  const [currentPage, setCurrentPage] = useState(1);
   const deferredSearch = useDeferredValue(search);
 
   useEffect(() => {
-    setVisibleCount(ORDERS_PAGE_SIZE);
+    setCurrentPage(1);
   }, [statusFilter, deferredSearch, sortBy]);
 
-  const toggleOrderExpanded = (orderId: string) => {
-    setExpandedOrders((prev) => ({ ...prev, [orderId]: !prev[orderId] }));
-  };
-
-  const query = useQuery<Order[]>({
+  const query = useQuery<DashboardOrder[]>({
     queryKey: ["orders"],
     queryFn: () => apiRequest("/dashboard/orders"),
     staleTime: 30_000,
@@ -135,7 +100,12 @@ export function OrdersPage({
 
   const allOrders = query.data ?? [];
 
-  // When navigated from a notification click, ensure the target order is visible, expanded, and marked for scroll/highlight
+  const selectedOrder = useMemo(
+    () => (selectedOrderId ? allOrders.find((o) => o._id === selectedOrderId) ?? null : null),
+    [allOrders, selectedOrderId],
+  );
+
+  // When navigated from a notification click, jump to the order's page, highlight it, and open its full detail modal
   useEffect(() => {
     if (!focusOrderId || !allOrders.length) return;
     const targetIdx = allOrders.findIndex((o) => o._id === focusOrderId);
@@ -146,13 +116,13 @@ export function OrdersPage({
     setStatusFilter("all");
     setSearch("");
     setSortBy("newest");
-    setVisibleCount((prev) => Math.max(prev, targetIdx + 5));
-    setExpandedOrders((prev) => ({ ...prev, [focusOrderId]: true }));
+    setCurrentPage(Math.floor(targetIdx / ORDERS_PER_PAGE) + 1);
     setHighlightedOrderId(focusOrderId);
+    setSelectedOrderId(focusOrderId);
     onFocusOrderHandled?.();
   }, [focusOrderId, allOrders, onFocusOrderHandled]);
 
-  // Scroll smoothly to the highlighted order after DOM updates (separate effect so clearing focusOrderId never cancels the timer)
+  // Smoothly scroll to the highlighted row in the table
   useEffect(() => {
     if (!highlightedOrderId) return;
     let raf1 = 0;
@@ -200,6 +170,10 @@ export function OrdersPage({
       if (!q) return true;
       const haystack = [
         order.reference,
+        order.customer?.name,
+        order.customer?.phone,
+        order.customer?.address,
+        order.orderNote,
         ...order.items.flatMap((item) => [
           item.name?.ar,
           item.name?.en,
@@ -231,14 +205,20 @@ export function OrdersPage({
     });
     return sorted;
   }, [allOrders, statusFilter, deferredSearch, sortBy]);
-  const pagedOrders = useMemo(() => visibleOrders.slice(0, visibleCount), [visibleOrders, visibleCount]);
-  const hasMoreOrders = visibleOrders.length > visibleCount;
+
+  const totalPages = Math.max(1, Math.ceil(visibleOrders.length / ORDERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedOrders = useMemo(
+    () => visibleOrders.slice((safePage - 1) * ORDERS_PER_PAGE, safePage * ORDERS_PER_PAGE),
+    [visibleOrders, safePage],
+  );
 
   const hasActiveFilters = statusFilter !== "all" || Boolean(search.trim()) || sortBy !== "newest";
   const resetFilters = () => {
     setStatusFilter("all");
     setSearch("");
     setSortBy("newest");
+    setCurrentPage(1);
   };
 
   return <>
@@ -261,7 +241,7 @@ export function OrdersPage({
       }
     />
     <p className="orders-explain">
-      يُسجَّل الطلب عند ضغط العميل زر واتساب. حالة «فُتح واتساب» لا تعني أن الرسالة وصلت؛ أكّد الطلب بعد مراجعة المحادثة.
+      يُسجَّل الطلب عند ضغط العميل زر واتساب. اضغط على أي طلب لعرض بيانات العميل والأصناف كاملة وتأكيد الطلب بعد مراجعة المحادثة.
     </p>
 
     {query.data && (
@@ -269,31 +249,31 @@ export function OrdersPage({
         <article className="stat">
           <div className="stat-icon tone-emerald"><Wallet /></div>
           <span>أرباح الطلبات المؤكدة</span>
-          <strong>{counts.confirmedTotal.toLocaleString("ar-EG")} ج.م</strong>
+          <strong className="tabular-nums">{counts.confirmedTotal.toLocaleString("ar-EG")} ج.م</strong>
           <small>من {counts.confirmed.toLocaleString("ar-EG")} طلب مؤكد</small>
         </article>
         <article className="stat">
           <div className="stat-icon tone-indigo"><ShoppingBag /></div>
           <span>إجمالي الطلبات</span>
-          <strong>{counts.total.toLocaleString("ar-EG")}</strong>
+          <strong className="tabular-nums">{counts.total.toLocaleString("ar-EG")}</strong>
           <small>جميع الطلبات المسجلة</small>
         </article>
         <article className="stat">
           <div className="stat-icon tone-amber"><Clock /></div>
           <span>بانتظار التأكيد</span>
-          <strong>{counts.pending.toLocaleString("ar-EG")}</strong>
+          <strong className="tabular-nums">{counts.pending.toLocaleString("ar-EG")}</strong>
           <small>تحتاج مراجعة محادثة واتساب</small>
         </article>
         <article className="stat">
           <div className="stat-icon tone-emerald"><CheckCircle2 /></div>
           <span>الطلبات المؤكدة</span>
-          <strong>{counts.confirmed.toLocaleString("ar-EG")}</strong>
+          <strong className="tabular-nums">{counts.confirmed.toLocaleString("ar-EG")}</strong>
           <small>طلبات تم تأكيدها</small>
         </article>
         <article className="stat">
           <div className="stat-icon tone-rose"><XCircle /></div>
           <span>الطلبات الملغية</span>
-          <strong>{counts.cancelled.toLocaleString("ar-EG")}</strong>
+          <strong className="tabular-nums">{counts.cancelled.toLocaleString("ar-EG")}</strong>
           <small>طلبات تم إلغاؤها</small>
         </article>
       </div>
@@ -306,7 +286,7 @@ export function OrdersPage({
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="ابحث برقم الطلب أو اسم الصنف أو الملاحظة…"
+            placeholder="ابحث برقم الطلب أو اسم العميل أو رقم الهاتف أو الصنف…"
           />
         </div>
 
@@ -369,10 +349,10 @@ export function OrdersPage({
       </div>
     )}
 
-    {query.isLoading && <Skeleton variant="orders" />}
+    {query.isLoading && <Skeleton variant="table" />}
     {query.isError && (
       <div className="page-error">
-        تعذر تحميل الطلبات. <button onClick={() => query.refetch()}>إعادة المحاولة</button>
+        تعذر تحميل الطلبات. <button type="button" onClick={() => query.refetch()}>إعادة المحاولة</button>
       </div>
     )}
     {status.isError && !cancelOrder && (
@@ -400,176 +380,176 @@ export function OrdersPage({
       </div>
     )}
 
-    <div className="order-list">
-      {pagedOrders.map((order) => {
-        const meta = STATUS_META[order.status] || STATUS_META.whatsapp_opened;
-        const StatusIcon = meta.Icon;
-        const isExpanded = Boolean(expandedOrders[order._id]);
-        const hiddenItemsCount = Math.max(0, order.items.length - COLLAPSED_ITEM_LIMIT);
-        const hasMoreItems = hiddenItemsCount > 0;
-        const displayedItems = isExpanded ? order.items : order.items.slice(0, COLLAPSED_ITEM_LIMIT);
+    {pagedOrders.length > 0 && (
+      <div className="orders-table-wrap">
+        <table className="orders-table">
+          <thead>
+            <tr>
+              <th scope="col">الطلب</th>
+              <th scope="col">العميل والتوصيل</th>
+              <th scope="col">الأصناف</th>
+              <th scope="col">الإجمالي</th>
+              <th scope="col">الحالة</th>
+              <th scope="col">الإجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pagedOrders.map((order) => {
+              const meta = STATUS_META[order.status] || STATUS_META.whatsapp_opened;
+              const StatusIcon = meta.Icon;
+              const firstItem = order.items[0];
+              const firstItemName = firstItem?.name?.ar || firstItem?.productName?.ar || "صنف";
+              const extraCount = Math.max(0, order.items.length - 1);
+              const isPickup = order.customer?.orderType === "pickup";
+              const customerName = order.customer?.name?.trim() || "عميل";
+              const customerPhone = order.customer?.phone?.trim() || "";
+              const customerAddress = order.customer?.address?.trim() || "";
 
-        return (
-          <article
-            key={order._id}
-            data-order-id={order._id}
-            className={`order-card order-ticket tone-${meta.tone}${hasMoreItems && !isExpanded ? " is-collapsed" : ""}${highlightedOrderId === order._id ? " is-highlighted" : ""}`}
-          >
-            <header className="order-ticket-head">
-              <div className="audit-actor">
-                <span className={`audit-action-icon tone-${meta.tone}`} aria-hidden="true">
-                  <StatusIcon />
-                </span>
-                <div>
-                  <strong className="order-ref-title">طلب #{order.reference}</strong>
-                  <small>
-                    {new Date(order.createdAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}
-                    {" · "}
-                    {order.items.length} {order.items.length === 1 ? "صنف" : "أصناف"}
-                  </small>
-                </div>
-              </div>
-              <span className={`tag-pill tone-${meta.tone}`}>
-                <StatusIcon aria-hidden="true" />
-                {meta.label}
-              </span>
-            </header>
-
-            <div className="order-items-list">
-              {displayedItems.map((item, index) => {
-                const isKg = item.salesUnit === "kg" || item.unit === "kg";
-                const qtyText = `${item.quantity} ${isKg ? "كجم" : "قطعة"}`;
-                const hasDiscount = typeof item.discountAmount === "number" && item.discountAmount > 0;
-                return (
-                  <div className="order-item-row" key={index}>
-                    <div className="order-item-main">
-                      <div className="order-item-title-line">
-                        <span className="order-qty-pill">{qtyText}</span>
-                        <b>{item.name?.ar || item.productName?.ar || "صنف"}</b>
-                        {item.offerTitle?.ar && (
-                          <span className="tag-pill tone-violet order-offer-pill">
-                            <Tag aria-hidden="true" /> {item.offerTitle.ar}
-                          </span>
-                        )}
-                      </div>
-
-                      {Boolean(item.choices?.length) && (
-                        <div className="order-item-choices">
-                          {item.choices!.map((choice, cIdx) => {
-                            const choiceQty = typeof choice.quantity === "number" && choice.quantity > 1 ? choice.quantity : 1;
-                            const totalChoiceDelta = Math.round((choice.priceDelta * choiceQty + Number.EPSILON) * 100) / 100;
-                            return (
-                              <span className="order-choice-chip" key={cIdx}>
-                                {choice.groupName?.ar || ""}: {choice.choiceName?.ar || ""}
-                                {choiceQty > 1 ? ` × ${choiceQty}` : ""}
-                                {totalChoiceDelta > 0 ? ` (+${totalChoiceDelta} ج.م)` : ""}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {item.note && (
-                        <div className="order-item-note">
-                          <NoteIcon aria-hidden="true" />
-                          <span>ملاحظة: {item.note}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="order-item-price">
-                      {hasDiscount && item.regularLineTotal !== undefined && (
-                        <del>{item.regularLineTotal.toLocaleString("ar-EG")} ج.م</del>
-                      )}
-                      <strong>{item.lineTotal.toLocaleString("ar-EG")} ج.م</strong>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {hasMoreItems && (
-                <button
-                  type="button"
-                  className={`order-expand-btn${isExpanded ? " is-expanded" : ""}`}
-                  aria-expanded={isExpanded}
-                  onClick={() => toggleOrderExpanded(order._id)}
+              return (
+                <tr
+                  key={order._id}
+                  data-order-id={order._id}
+                  className={`orders-row${highlightedOrderId === order._id ? " is-highlighted" : ""}`}
+                  onClick={() => setSelectedOrderId(order._id)}
                 >
-                  {isExpanded ? (
-                    <>
-                      <ChevronUp aria-hidden="true" />
-                      <span>عرض أقل</span>
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown aria-hidden="true" />
-                      <span>عرض المزيد ({formatExtraItemsLabel(hiddenItemsCount)})</span>
-                    </>
-                  )}
-                </button>
-              )}
+                  <td className="orders-cell-ref" data-label="الطلب">
+                    <button
+                      type="button"
+                      className="orders-ref-btn"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedOrderId(order._id);
+                      }}
+                    >
+                      <strong dir="ltr" className="tabular-nums">#{order.reference}</strong>
+                    </button>
+                    <small>
+                      {new Date(order.createdAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}
+                    </small>
+                  </td>
 
-              {order.orderNote && (
-                <div className="order-item-note order-general-note">
-                  <NoteIcon aria-hidden="true" />
-                  <span>ملاحظة عامة: {order.orderNote}</span>
-                </div>
-              )}
-            </div>
+                  <td className="orders-cell-customer" data-label="العميل">
+                    <div className="orders-customer-main">
+                      <b>{customerName}</b>
+                      <span className={`orders-type-chip ${isPickup ? "is-pickup" : "is-delivery"}`}>
+                        {isPickup ? <Store aria-hidden="true" /> : <Truck aria-hidden="true" />}
+                        {isPickup ? "فرع" : "توصيل"}
+                      </span>
+                    </div>
+                    {customerPhone && (
+                      <small className="orders-customer-sub" dir="ltr">
+                        <Phone aria-hidden="true" />
+                        <span className="tabular-nums">{customerPhone}</span>
+                      </small>
+                    )}
+                    {!isPickup && customerAddress && (
+                      <small className="orders-customer-address" title={customerAddress}>
+                        <MapPin aria-hidden="true" />
+                        <span>{customerAddress}</span>
+                      </small>
+                    )}
+                  </td>
 
-            <footer className="order-ticket-foot">
-              <div className="order-total-box">
-                <small>
-                  الإجمالي
-                  {typeof order.deliveryFee === "number" && order.deliveryFee > 0
-                    ? ` (شامل التوصيل ${order.deliveryFee.toLocaleString("ar-EG")} ج.م)`
-                    : ""}
-                </small>
-                <strong>{order.total.toLocaleString("ar-EG")} ج.م</strong>
-              </div>
-              {order.status === "whatsapp_opened" && canEdit ? (
-                <div className="order-ticket-actions">
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={status.isPending}
-                    onClick={() => status.mutate({ id: order._id, value: "confirmed", expectedUpdatedAt: order.updatedAt })}
-                  >
-                    <Check aria-hidden="true" /> تأكيد الاستلام
-                  </button>
-                  <button
-                    type="button"
-                    className="order-cancel-btn"
-                    disabled={status.isPending}
-                    onClick={() => { status.reset(); setCancelOrder(order); }}
-                  >
-                    <X aria-hidden="true" /> إلغاء
-                  </button>
-                </div>
-              ) : (
-                <span className={`order-final-note tone-${meta.tone}`}>
-                  {order.status === "confirmed"
-                    ? "تم تأكيد هذا الطلب وحفظه في المبيعات المؤكدة"
-                    : order.status === "cancelled"
-                      ? "تم إلغاء هذا الطلب"
-                      : "عرض فقط — بانتظار التأكيد"}
-                </span>
-              )}
-            </footer>
-          </article>
-        );
-      })}
-    </div>
+                  <td className="orders-cell-items" data-label="الأصناف">
+                    <div className="orders-items-preview">
+                      <span>{firstItemName}</span>
+                      {extraCount > 0 && (
+                        <em className="orders-extra-count">+{extraCount}</em>
+                      )}
+                    </div>
+                    <small>
+                      {order.items.length} {order.items.length === 1 ? "صنف" : "أصناف"}
+                    </small>
+                  </td>
 
-    {hasMoreOrders && (
-      <div className="table-load-more">
-        <button
-          type="button"
-          className="secondary small-button"
-          onClick={() => setVisibleCount((count) => count + ORDERS_PAGE_SIZE)}
-        >
-          عرض المزيد من الطلبات ({pagedOrders.length} من {visibleOrders.length})
-        </button>
+                  <td className="orders-cell-total" data-label="الإجمالي">
+                    <strong className="tabular-nums">{order.total.toLocaleString("ar-EG")} ج.م</strong>
+                    {typeof order.deliveryFee === "number" && order.deliveryFee > 0 && (
+                      <small>شامل توصيل {order.deliveryFee.toLocaleString("ar-EG")}</small>
+                    )}
+                  </td>
+
+                  <td className="orders-cell-status" data-label="الحالة">
+                    <span className={`tag-pill tone-${meta.tone}`}>
+                      <StatusIcon aria-hidden="true" />
+                      {meta.shortLabel}
+                    </span>
+                  </td>
+
+                  <td className="orders-cell-actions" data-label="الإجراءات" onClick={(e) => e.stopPropagation()}>
+                    <div className="orders-row-actions">
+                      <button
+                        type="button"
+                        className="orders-action-btn view"
+                        onClick={() => setSelectedOrderId(order._id)}
+                        aria-label={`عرض تفاصيل الطلب #${order.reference}`}
+                        title="عرض كل التفاصيل"
+                      >
+                        <Eye aria-hidden="true" />
+                        <span>عرض</span>
+                      </button>
+                      {order.status === "whatsapp_opened" && canEdit && (
+                        <>
+                          <button
+                            type="button"
+                            className="orders-action-btn confirm"
+                            disabled={status.isPending}
+                            onClick={() => status.mutate({ id: order._id, value: "confirmed", expectedUpdatedAt: order.updatedAt })}
+                            aria-label={`تأكيد الطلب #${order.reference}`}
+                            title="تأكيد الاستلام"
+                          >
+                            <Check aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="orders-action-btn cancel"
+                            disabled={status.isPending}
+                            onClick={() => { status.reset(); setCancelOrder(order); }}
+                            aria-label={`إلغاء الطلب #${order.reference}`}
+                            title="إلغاء الطلب"
+                          >
+                            <X aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
+    )}
+
+    <TablePagination
+      currentPage={safePage}
+      totalPages={totalPages}
+      totalItems={visibleOrders.length}
+      itemLabel="طلب"
+      disabled={query.isFetching}
+      onPageChange={(nextPage) => {
+        setCurrentPage(nextPage);
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }}
+    />
+
+    {selectedOrder && (
+      <OrderDetailModal
+        order={selectedOrder}
+        canEdit={canEdit}
+        pending={status.isPending}
+        onConfirmOrder={(order) =>
+          status.mutate({ id: order._id, value: "confirmed", expectedUpdatedAt: order.updatedAt })
+        }
+        onRequestCancel={(order) => {
+          status.reset();
+          setCancelOrder(order);
+        }}
+        onClose={() => setSelectedOrderId(null)}
+      />
     )}
 
     {cancelOrder && <ConfirmDialog
