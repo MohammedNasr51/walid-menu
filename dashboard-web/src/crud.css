@@ -6103,10 +6103,7 @@ html[data-theme="dark"] .orders-extra-count {
   color: #103f3e;
   white-space: nowrap;
 }
-html[data-theme="dark"] .orders-cell-status .tag-pill {
-  white-space: nowrap;
-}
-.orders-cell-total strong {
+html[data-theme="dark"] .orders-cell-total strong {
   color: #f3d29e;
 }
 .orders-row-actions {

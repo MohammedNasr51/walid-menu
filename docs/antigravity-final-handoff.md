@@ -938,6 +938,11 @@
 - **Public Menu Feedback Discovery Prompts (`menu-web/src/App.tsx`, `components/Footer.tsx`, `components/FeedbackSection.tsx`, `styles.css`):**
   - Added `id="feedback"` with sticky-header `scroll-margin-top` on `FeedbackSection`, a compact `.menu-feedback-invite` card above the footer on `/menu` and desktop product pages, and a subtle `.footer-feedback-link` pill in `Footer.tsx` that navigates to `/` and smoothly scrolls to `#feedback` (auto-hidden when `showReviews` is disabled).
 
+### 1.86 Fix Light-Mode Orders Table Total Contrast (2026-12-31)
+
+- **CSS Selector Fix (`dashboard-web/src/crud.css`):**
+  - Restored the `html[data-theme="dark"]` scope on `.orders-cell-total strong { color: #f3d29e; }` so Light Mode renders order totals in high-contrast `#103f3e` instead of pale gold.
+
 ---
 
 ## 2. Key File Map
