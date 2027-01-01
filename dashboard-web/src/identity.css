@@ -333,6 +333,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  margin-inline-start: auto;
   min-height: 30px;
   padding: 4px 10px;
   border-radius: 999px;

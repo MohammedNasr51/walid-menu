@@ -972,6 +972,15 @@
 - **Consistent Header Action Row (`dashboard-web/src/crud.css`):**
   - Standardized all buttons inside `.title .page-title-actions` and `.title .resource-title-actions` (`+ إضافة منتج`, `+ إضافة قسم`, `+ إضافة فرع`, `استيراد منيو`, `تحديث البيانات`, and `تصدير تقرير`) to a uniform `44px` height, `0 16px` padding, `13.5px` font size, and `12px` border-radius so primary and secondary controls align evenly across all viewports.
 
+### 1.90 Mobile Dashboard Page Headers, QR Switcher Grid & Identity Section Reset Alignment (2027-01-01)
+
+- **Mobile Page-Header Stacking (`dashboard-web/src/crud.css`):**
+  - Stacked `.title` vertically below `768px` (`flex-direction: column; align-items: stretch; gap: 12px`) so page titles stay full-width and uncrushed on row 1, action buttons wrap cleanly on row 2 in uniform `40px` single-line pills (including Branding's `استعادة الكل للافتراضي`), and `.auto-publish-pill` remains a compact `fit-content` pill.
+- **Full-Width Mobile QR Target Switcher (`dashboard-web/src/crud.css`):**
+  - Converted `.qr-target-bar` below `640px` into a single-column full-width grid (`minmax(0, 1fr)`) with centered `100%`-width `.qr-target-btn` buttons.
+- **Identity Section Reset Button Alignment (`dashboard-web/src/identity.css`):**
+  - Added `margin-inline-start: auto` on `.identity-section-reset` so **استعادة الافتراضي** stays anchored on the left side of the section header even when wrapping on narrow screens.
+
 ---
 
 ## 2. Key File Map
