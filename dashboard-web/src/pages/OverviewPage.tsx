@@ -304,7 +304,19 @@ export function OverviewPage({
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
-                <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={16} tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="label"
+                  ticks={
+                    aggregatedActivity.granularity === "hour"
+                      ? ["12 ص", "2 ص", "4 ص", "6 ص", "8 ص", "10 ص", "12 م", "2 م", "4 م", "6 م", "8 م", "10 م"]
+                      : undefined
+                  }
+                  interval={aggregatedActivity.granularity === "hour" ? 0 : "preserveStartEnd"}
+                  minTickGap={18}
+                  tick={{ fontSize: 11, fill: "#5a6f6c" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={32} />
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}

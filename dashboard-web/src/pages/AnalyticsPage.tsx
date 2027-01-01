@@ -357,6 +357,12 @@ export function AnalyticsPage() {
                     ? "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب شهرًا بشهر."
                     : "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم."}
               </p>
+              {chartSeries.granularity === "hour" &&
+                chartSeries.points.reduce((sum, pt) => sum + pt.menuViews, 0) < query.data.summary.menuViews && (
+                <p className="orders-explain" style={{ marginTop: 4, fontSize: 12 }}>
+                  ملاحظة: التوزيع بالساعة يعرض الزيارات المسجّلة منذ تفعيل التتبع بالساعة؛ الزيارات الأقدم محفوظة ضمن إجمالي اليوم.
+                </p>
+              )}
             </div>
             <div className="chart-legend">
               <span className="chart-legend-item"><i style={{ background: "#4c5fd5" }} /> الزيارات</span>
@@ -384,7 +390,19 @@ export function AnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
-                <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={16} tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="label"
+                  ticks={
+                    chartSeries.granularity === "hour"
+                      ? ["12 ص", "2 ص", "4 ص", "6 ص", "8 ص", "10 ص", "12 م", "2 م", "4 م", "6 م", "8 م", "10 م"]
+                      : undefined
+                  }
+                  interval={chartSeries.granularity === "hour" ? 0 : "preserveStartEnd"}
+                  minTickGap={18}
+                  tick={{ fontSize: 11, fill: "#5a6f6c" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }} />
                 <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#anViewsGrad)" isAnimationActive={false} />

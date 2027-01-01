@@ -998,6 +998,12 @@
 - **Full-Calendar Adaptive Chart Axis (`dashboard-web/src/dateRange.ts`, `dateRange.test.ts`, `types.ts`, `demo/demoSandbox.ts`, `pages/AnalyticsPage.tsx`, `pages/OverviewPage.tsx`):**
   - Upgraded `aggregateSeries` to fill complete calendar slots matching the active filter: 24 hours (`12 ص`…`11 م`) for a single day, every weekday + date (`السبت 1/1`…) for week spans (`2–10` days), every calendar day (`1 يناير`…) for month spans (`11–62` days), and all 12 Arabic months (`يناير`…`ديسمبر`) for year spans (`> 62` days), with `interval="preserveStartEnd"` / `minTickGap={16}` on Recharts `<XAxis>` and hourly demo data in `demoSandbox.ts`.
 
+### 1.94 Uniform 2-Hour Chart Ticks & Legacy Hourly Note (2027-01-01)
+
+- **Symmetrical Hourly Axis (`dashboard-web/src/pages/AnalyticsPage.tsx`, `pages/OverviewPage.tsx`):**
+  - Set explicit even 2-hour `<XAxis ticks>` (`12 ص`, `2 ص`, `4 ص`, …, `10 م`) when `granularity === "hour"` so tick spacing is uniform and `"10 م"` is never dropped.
+  - Added a subtle Arabic note on `AnalyticsPage.tsx` when a single day's hourly bucket sum is lower than its daily total (for events recorded prior to enabling `AnalyticsHourlyBucket`).
+
 ---
 
 ## 2. Key File Map
