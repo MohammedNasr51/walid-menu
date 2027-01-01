@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OrderDetailModal } from "../components/OrderDetailModal";
+import { getTodayRange } from "../dateRange";
 import { OrdersPage } from "./OrdersPage";
 
 describe("orders dashboard table & detail modal", () => {
   it("renders orders in a scannable table with customer name, phone, address, and quick actions", () => {
     const client = new QueryClient();
-    client.setQueryData(["orders"], [{
+    const today = getTodayRange();
+    client.setQueryData(["orders", today.from, today.to], [{
       _id: "order-1",
       reference: "ORD-123",
       createdAt: "2026-11-28T12:00:00.000Z",

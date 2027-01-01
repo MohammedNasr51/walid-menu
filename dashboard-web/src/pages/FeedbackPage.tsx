@@ -7,6 +7,7 @@ import {
   LuEyeOff as EyeOff,
   LuLoaderCircle as LoaderCircle,
   LuMinus as Minus,
+  LuRefreshCw as RefreshCw,
   LuThumbsDown as ThumbsDown,
   LuThumbsUp as ThumbsUp,
   LuUser as UserIcon,
@@ -15,9 +16,11 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxi
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
-import type { DateRangeValue } from "../dateRange";
+import { RefreshButton } from "../components/RefreshButton";
+import { formatRangeSummary, getTodayRange, type DateRangeValue } from "../dateRange";
 import { canEditSection } from "../permissions";
 import type { FeedbackData, User } from "../types";
 
@@ -57,7 +60,12 @@ export function FeedbackPage({
 }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "feedback") : true;
-  const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
+  const initial = getTodayRange();
+  const [period, setPeriod] = useState<DateRangeValue>({
+    preset: "today",
+    from: initial.from,
+    to: initial.to,
+  });
   const [commentFilter, setCommentFilter] = useState<"all" | "approved">("all");
   const [highlightedFeedbackId, setHighlightedFeedbackId] = useState<string | null>(null);
   const hasRange = Boolean(period.from || period.to);
@@ -151,7 +159,54 @@ export function FeedbackPage({
     : [];
 
   return <>
-    <PageTitle eyebrow="تقييم التجربة" title="آراء العملاء في المنيو الإلكتروني" />
+    <PageTitle
+      eyebrow="تقييم التجربة"
+      title="آراء العملاء في المنيو الإلكتروني"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => {
+              const d = query.data!;
+              return {
+                fileName: "تقرير-آراء-العملاء",
+                title: "تقرير آراء وتقييمات العملاء",
+                periodLabel: formatRangeSummary(period.from, period.to, "كل الفترات"),
+                kpis: [
+                  { label: "إجمالي التقييمات", value: d.total.toLocaleString("ar-EG"), tone: "indigo" },
+                  { label: "أعجبتهم التجربة", value: `${d.counts.better} (${d.percentages.better}%)`, tone: "emerald" },
+                  { label: "تجربة جيدة", value: `${d.counts.same} (${d.percentages.same}%)`, tone: "amber" },
+                  { label: "تحتاج تحسين", value: `${d.counts.worse} (${d.percentages.worse}%)`, tone: "rose" },
+                ],
+                tables: [
+                  {
+                    title: "تعليقات العملاء وملاحظاتهم",
+                    columns: [
+                      { header: "التاريخ" },
+                      { header: "التقييم", align: "center" },
+                      { header: "التعليق" },
+                      { header: "الاسم" },
+                      { header: "الهاتف", align: "center" },
+                      { header: "معتمد للعرض العام", align: "center" },
+                    ],
+                    rows: d.recentComments.map((c) => [
+                      c.createdAt ? new Date(c.createdAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "—",
+                      RATING_LABELS[c.rating],
+                      c.comment || "—",
+                      c.contactName || "مجهول",
+                      c.contactPhone || "—",
+                      c.approvedForPublic ? "نعم" : "لا",
+                    ]),
+                    emptyText: "لا توجد تعليقات في هذه الفترة.",
+                  },
+                ],
+              };
+            }}
+          />
+          <RefreshButton isFetching={query.isFetching} onRefresh={() => void query.refetch()} />
+        </div>
+      }
+    />
     <p className="orders-explain">
       ملخص تقييمات العملاء لتجربة المنيو الإلكتروني. تُجمع الآراء بشكل مجهول بالكامل، ولا يظهر الاسم أو رقم الهاتف إلا إذا اختار العميل تركهما للتواصل معه بخصوص مشكلة.
     </p>

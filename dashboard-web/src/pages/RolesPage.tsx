@@ -13,7 +13,9 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { RefreshButton } from "../components/RefreshButton";
 import {
   DEFAULT_EDITOR_PERMISSIONS,
   isSuperAdmin,
@@ -147,7 +149,41 @@ export function RolesPage({ user }: { user: User }) {
   const roles = query.data?.roles ?? [];
 
   return <>
-    <PageTitle eyebrow="صلاحيات المشرف العام" title="الأدوار والقواعد" />
+    <PageTitle
+      eyebrow="صلاحيات المشرف العام"
+      title="الأدوار والقواعد"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => ({
+              fileName: "تقرير-الأدوار-والصلاحيات",
+              title: "تقرير الأدوار والقواعد",
+              kpis: [
+                { label: "إجمالي الأدوار المخصصة", value: roles.length.toLocaleString("ar-EG"), tone: "indigo" },
+              ],
+              tables: [{
+                title: "قائمة الأدوار والصلاحيات",
+                columns: [
+                  { header: "اسم الدور" },
+                  { header: "الوصف" },
+                  { header: "الأقسام المصرح بها" },
+                ],
+                rows: roles.map((role) => [
+                  role.name,
+                  role.description || "—",
+                  SECTION_DEFINITIONS
+                    .filter((s) => role.permissions[s.key] && role.permissions[s.key] !== "none")
+                    .map((s) => `${s.label} (${role.permissions[s.key] === "edit" ? "تعديل" : "عرض"})`)
+                    .join(" ، ") || "لا توجد صلاحيات",
+                ]),
+              }],
+            })}
+          />
+          <RefreshButton isFetching={query.isFetching} onRefresh={() => void query.refetch()} />
+        </div>
+      }
+    />
     <p className="orders-explain">
       أنشئ قواعد وأدوار مخصصة وحدد بدقة الأقسام التي يستطيع كل دور عرضها أو تعديلها، ثم عيّن الدور المناسب لكل موظف من صفحة الموظفين.
     </p>

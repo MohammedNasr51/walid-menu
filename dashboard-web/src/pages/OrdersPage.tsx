@@ -22,9 +22,13 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { OrderDetailModal, type DashboardOrder } from "../components/OrderDetailModal";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { PeriodFilter } from "../components/PeriodFilter";
+import { RefreshButton } from "../components/RefreshButton";
 import { TablePagination } from "../components/TablePagination";
+import { formatRangeSummary, getTodayRange, type DateRangeValue } from "../dateRange";
 import { canEditSection } from "../permissions";
 import type { User } from "../types";
 
@@ -50,6 +54,12 @@ export function OrdersPage({
 }) {
   const queryClient = useQueryClient();
   const canEdit = user ? canEditSection(user, "orders") : true;
+  const initialPeriod = getTodayRange();
+  const [period, setPeriod] = useState<DateRangeValue>({
+    preset: "today",
+    from: initialPeriod.from,
+    to: initialPeriod.to,
+  });
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [cancelOrder, setCancelOrder] = useState<DashboardOrder | null>(null);
   const [highlightedOrderId, setHighlightedOrderId] = useState<string | null>(null);
@@ -61,11 +71,17 @@ export function OrdersPage({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [statusFilter, deferredSearch, sortBy]);
+  }, [statusFilter, deferredSearch, sortBy, period.from, period.to]);
 
   const query = useQuery<DashboardOrder[]>({
-    queryKey: ["orders"],
-    queryFn: () => apiRequest("/dashboard/orders"),
+    queryKey: period.from || period.to ? ["orders", period.from, period.to] : ["orders"],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (period.from) params.set("from", period.from);
+      if (period.to) params.set("to", period.to);
+      const qs = params.toString();
+      return apiRequest(`/dashboard/orders${qs ? `?${qs}` : ""}`);
+    },
     staleTime: 30_000,
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
@@ -107,9 +123,13 @@ export function OrdersPage({
 
   // When navigated from a notification click, jump to the order's page, highlight it, and open its full detail modal
   useEffect(() => {
-    if (!focusOrderId || !allOrders.length) return;
+    if (!focusOrderId || !query.data) return;
     const targetIdx = allOrders.findIndex((o) => o._id === focusOrderId);
     if (targetIdx === -1) {
+      if (period.from || period.to) {
+        setPeriod({ preset: "all", from: "", to: "" });
+        return;
+      }
       onFocusOrderHandled?.();
       return;
     }
@@ -120,7 +140,7 @@ export function OrdersPage({
     setHighlightedOrderId(focusOrderId);
     setSelectedOrderId(focusOrderId);
     onFocusOrderHandled?.();
-  }, [focusOrderId, allOrders, onFocusOrderHandled]);
+  }, [focusOrderId, query.data, allOrders, period.from, period.to, onFocusOrderHandled]);
 
   // Smoothly scroll to the highlighted row in the table
   useEffect(() => {
@@ -226,23 +246,73 @@ export function OrdersPage({
       eyebrow="إدارة الطلبات"
       title="طلبات واتساب"
       action={
-        <button
-          type="button"
-          className="secondary"
-          disabled={query.isFetching}
-          onClick={() => {
-            status.reset();
-            void query.refetch();
-          }}
-        >
-          <RefreshCw className={query.isFetching ? "spin-icon" : ""} aria-hidden="true" />
-          {query.isFetching ? "جارٍ التحديث…" : "تحديث الطلبات"}
-        </button>
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => ({
+              fileName: "تقرير-الطلبات",
+              title: "تقرير طلبات واتساب",
+              subtitle: "سجل الطلبات المسجلة وحالات التأكيد والإلغاء",
+              periodLabel: formatRangeSummary(period.from, period.to, "كل الطلبات"),
+              kpis: [
+                { label: "أرباح الطلبات المؤكدة", value: `${counts.confirmedTotal.toLocaleString("ar-EG")} ج.م`, note: `من ${counts.confirmed} طلب مؤكد`, tone: "emerald" },
+                { label: "إجمالي الطلبات", value: counts.total.toLocaleString("ar-EG"), tone: "indigo" },
+                { label: "بانتظار التأكيد", value: counts.pending.toLocaleString("ar-EG"), tone: "amber" },
+                { label: "طلبات مؤكدة", value: counts.confirmed.toLocaleString("ar-EG"), tone: "teal" },
+                { label: "طلبات ملغاة", value: counts.cancelled.toLocaleString("ar-EG"), tone: "rose" },
+              ],
+              tables: [
+                {
+                  title: "قائمة الطلبات",
+                  columns: [
+                    { header: "رقم الطلب", align: "center" },
+                    { header: "التاريخ والوقت" },
+                    { header: "العميل" },
+                    { header: "الهاتف", align: "center" },
+                    { header: "النوع والعنوان" },
+                    { header: "الأصناف" },
+                    { header: "الإجمالي (ج.م)", align: "center" },
+                    { header: "الحالة", align: "center" },
+                  ],
+                  rows: visibleOrders.map((order) => [
+                    `#${order.reference}`,
+                    new Date(order.createdAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }),
+                    order.customer?.name || "—",
+                    order.customer?.phone || "—",
+                    order.customer?.orderType === "pickup"
+                      ? "استلام من الفرع"
+                      : (order.customer?.address ? `توصيل · ${order.customer.address}` : "توصيل"),
+                    order.items
+                      .map((item) => {
+                        const title = item.offerTitle?.ar || item.name?.ar || item.productName?.ar || "صنف";
+                        const unit = item.salesUnit === "kg" ? `${item.quantity} كجم` : `×${item.quantity}`;
+                        return `${title} (${unit})`;
+                      })
+                      .join(" ، "),
+                    order.total,
+                    STATUS_META[order.status]?.shortLabel ?? order.status,
+                  ]),
+                  emptyText: "لا توجد طلبات مطابقة في هذه الفترة.",
+                },
+              ],
+            })}
+          />
+          <RefreshButton
+            isFetching={query.isFetching}
+            label="تحديث الطلبات"
+            onRefresh={() => {
+              status.reset();
+              void query.refetch();
+            }}
+          />
+        </div>
       }
     />
     <p className="orders-explain">
       يُسجَّل الطلب عند ضغط العميل زر واتساب. اضغط على أي طلب لعرض بيانات العميل والأصناف كاملة وتأكيد الطلب بعد مراجعة المحادثة.
     </p>
+
+    <PeriodFilter value={period} onChange={setPeriod} allowAll allLabel="كل الطلبات" />
 
     {query.data && (
       <div className="stats orders-kpi-grid">

@@ -30,9 +30,11 @@ import {
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { buildAuditChangeRows, formatAuditSummary } from "../auditFormat";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
-import type { DateRangeValue } from "../dateRange";
+import { RefreshButton } from "../components/RefreshButton";
+import { formatRangeSummary, getTodayRange, type DateRangeValue } from "../dateRange";
 import { canViewSection, getDisplayRoleLabel, isSuperAdmin } from "../permissions";
 import type { AuditLogEntry, CustomRole, User } from "../types";
 
@@ -56,6 +58,7 @@ const ENTITY_LABELS: Record<string, string> = {
   staff: "الموظفون",
   role: "الأدوار والصلاحيات",
   offer: "العروض",
+  feedback: "آراء العملاء",
   publication: "النشر",
 };
 
@@ -69,6 +72,7 @@ const ENTITY_TONES: Record<string, Tone> = {
   staff: "rose",
   role: "violet",
   offer: "violet",
+  feedback: "amber",
   publication: "teal",
 };
 
@@ -82,6 +86,7 @@ const ENTITY_ICONS: Record<string, IconType> = {
   staff: Users,
   role: ShieldCheck,
   offer: Tag,
+  feedback: MessageSquare,
   publication: CloudUpload,
 };
 
@@ -149,7 +154,12 @@ export function AuditLogsPage({
   const canLoadRoles = canView && (isSuperAdmin(user) || canViewSection(user, "staff"));
   const [entityFilter, setEntityFilter] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
-  const [period, setPeriod] = useState<DateRangeValue>({ preset: "all", from: "", to: "" });
+  const initial = getTodayRange();
+  const [period, setPeriod] = useState<DateRangeValue>({
+    preset: "today",
+    from: initial.from,
+    to: initial.to,
+  });
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [highlightedAuditId, setHighlightedAuditId] = useState<string | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -257,7 +267,46 @@ export function AuditLogsPage({
   }
 
   return <>
-    <PageTitle eyebrow="الرقابة والمتابعة" title="سجل النشاط" />
+    <PageTitle
+      eyebrow="الرقابة والمتابعة"
+      title="سجل النشاط"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => ({
+              fileName: "تقرير-سجل-النشاط",
+              title: "تقرير سجل النشاط والرقابة",
+              periodLabel: formatRangeSummary(period.from, period.to, "كل التواريخ"),
+              kpis: [
+                { label: "عدد السجلات المحمّلة", value: visibleLogs.length.toLocaleString("ar-EG"), tone: "teal" },
+              ],
+              tables: [{
+                title: "سجل التعديلات",
+                columns: [
+                  { header: "التاريخ والوقت" },
+                  { header: "الموظف" },
+                  { header: "الدور", align: "center" },
+                  { header: "القسم", align: "center" },
+                  { header: "الإجراء", align: "center" },
+                  { header: "الملخص" },
+                ],
+                rows: visibleLogs.map((log) => [
+                  log.createdAt ? new Date(log.createdAt).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "—",
+                  log.actor.name || log.actor.email || "—",
+                  getDisplayRoleLabel({ role: log.actor.role, roleName: log.actor.roleName }),
+                  ENTITY_LABELS[log.entity] ?? log.entity,
+                  ACTION_LABELS[log.action] ?? log.action,
+                  formatAuditSummary(log),
+                ]),
+                emptyText: "لا توجد سجلات نشاط في هذه الفترة.",
+              }],
+            })}
+          />
+          <RefreshButton isFetching={query.isFetching} onRefresh={() => void query.refetch()} />
+        </div>
+      }
+    />
     <p className="orders-explain">
       ملخص مبسط لكل التعديلات التي تمت على المنيو والطلبات والحسابات، مع إمكانية التصفية بالتاريخ والقسم والدور والتحميل التلقائي عند التمرير.
     </p>

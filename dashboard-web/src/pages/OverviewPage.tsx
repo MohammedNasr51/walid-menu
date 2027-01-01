@@ -21,7 +21,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle } from "../components/PageTitle";
+import { RefreshButton } from "../components/RefreshButton";
 import {
   aggregateSeries,
   getDaysAgoRange,
@@ -126,10 +128,60 @@ export function OverviewPage({
         eyebrow="ملخص اليوم"
         title="نظرة عامة"
         action={
-          <span className="auto-publish-pill" role="status">
-            <i className="auto-publish-dot" aria-hidden="true" />
-            التحديثات تُنشر تلقائيًا
-          </span>
+          <div className="page-title-actions">
+            <span className="auto-publish-pill" role="status">
+              <i className="auto-publish-dot" aria-hidden="true" />
+              التحديثات تُنشر تلقائيًا
+            </span>
+            <ExportReportMenu
+              disabled={!data}
+              getReport={() => ({
+                fileName: "تقرير-نظرة-عامة",
+                title: "التقرير التنفيذي — نظرة عامة",
+                periodLabel: OVERVIEW_PERIOD_LABELS[activityPeriod],
+                kpis: [
+                  { label: "إجمالي الأقسام", value: (data?.categories ?? 0).toLocaleString("ar-EG"), tone: "indigo" },
+                  { label: "إجمالي المنتجات", value: (data?.products ?? 0).toLocaleString("ar-EG"), tone: "teal" },
+                  { label: "منتجات غير متوفرة", value: (data?.unavailable ?? 0).toLocaleString("ar-EG"), tone: "rose" },
+                  { label: "خصومات فعالة", value: (data?.discounts ?? 0).toLocaleString("ar-EG"), tone: "amber" },
+                ],
+                tables: [
+                  {
+                    title: "توزيع حالة المنيو",
+                    columns: [
+                      { header: "الحالة" },
+                      { header: "العدد", align: "center" },
+                    ],
+                    rows: catalogBreakdown.map((item) => [item.name, item.value]),
+                  },
+                  ...(canViewAnalytics
+                    ? [{
+                        title: `نشاط المنيو (${OVERVIEW_PERIOD_LABELS[activityPeriod]})`,
+                        columns: [
+                          { header: "التاريخ" },
+                          { header: "زيارات المنيو", align: "center" as const },
+                          { header: "إضافات السلة", align: "center" as const },
+                          { header: "نقرات واتساب", align: "center" as const },
+                        ],
+                        rows: activitySeries.map((pt) => [
+                          pt.label,
+                          pt.menuViews,
+                          pt.addToCart,
+                          pt.checkoutClicks,
+                        ]),
+                      }]
+                    : []),
+                ],
+              })}
+            />
+            <RefreshButton
+              isFetching={query.isFetching || activityQuery.isFetching}
+              onRefresh={() => {
+                void query.refetch();
+                if (canViewAnalytics) void activityQuery.refetch();
+              }}
+            />
+          </div>
         }
       />
       {query.isError && (

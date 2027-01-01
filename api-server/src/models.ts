@@ -321,6 +321,7 @@ export const AnalyticsBucket = mongoose.model(
         required: true,
       },
       productId: { type: mongoose.Schema.Types.ObjectId, default: null },
+      geoScope: { type: String, enum: ["local", "outside"], default: "local" },
       count: { type: Number, required: true, default: 0 },
     },
     { timestamps: true },

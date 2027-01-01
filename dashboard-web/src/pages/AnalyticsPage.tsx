@@ -5,7 +5,9 @@ import {
   LuCircleCheck as CheckCircle2,
   LuEye as Eye,
   LuLoaderCircle as LoaderCircle,
+  LuMapPin as MapPin,
   LuMousePointerClick as MousePointerClick,
+  LuRefreshCw as RefreshCw,
   LuShoppingBag as ShoppingBag,
   LuShoppingCart as ShoppingCart,
   LuSparkles as Sparkles,
@@ -16,9 +18,11 @@ import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts"
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
-import { aggregateSeries, getDaysAgoRange, type DateRangeValue } from "../dateRange";
+import { RefreshButton } from "../components/RefreshButton";
+import { aggregateSeries, formatRangeSummary, getTodayRange, type DateRangeValue } from "../dateRange";
 import type { AnalyticsData } from "../types";
 
 type PerformanceHealth = {
@@ -123,9 +127,9 @@ function evaluateMenuPerformance(summary: AnalyticsData["summary"]): Performance
 }
 
 export function AnalyticsPage() {
-  const initial = getDaysAgoRange(30);
+  const initial = getTodayRange();
   const [period, setPeriod] = useState<DateRangeValue>({
-    preset: "last_30",
+    preset: "today",
     from: initial.from,
     to: initial.to,
   });
@@ -149,7 +153,94 @@ export function AnalyticsPage() {
   );
 
   return <>
-    <PageTitle eyebrow="الأداء والتفاعل" title="تحليلات المنيو والطلبات" />
+    <PageTitle
+      eyebrow="الأداء والتفاعل"
+      title="تحليلات المنيو والطلبات"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => {
+              const d = query.data!;
+              return {
+                fileName: "تقرير-التحليلات",
+                title: "تقرير تحليلات المنيو والطلبات",
+                subtitle: "نطاق الزيارات المحلية: المنزلة، الدقهلية والمدن المجاورة (~75 كم)",
+                periodLabel: formatRangeSummary(period.from, period.to),
+                kpis: [
+                  { label: "زيارات المنيو المحلية", value: d.summary.menuViews.toLocaleString("ar-EG"), tone: "indigo" },
+                  { label: "مشاهدات المنتجات", value: d.summary.productViews.toLocaleString("ar-EG"), tone: "teal" },
+                  { label: "إضافات السلة", value: d.summary.addToCart.toLocaleString("ar-EG"), tone: "amber" },
+                  { label: "نقرات زر واتساب", value: d.summary.checkoutClicks.toLocaleString("ar-EG"), tone: "indigo" },
+                  { label: "بدايات الطلب المسجلة", value: d.summary.orderStarts.toLocaleString("ar-EG"), tone: "teal" },
+                  { label: "الطلبات المؤكدة", value: d.summary.confirmedOrders.toLocaleString("ar-EG"), tone: "emerald" },
+                ],
+                tables: [
+                  {
+                    title: "الأصناف الأكثر طلبًا",
+                    columns: [
+                      { header: "المنتج" },
+                      { header: "عدد الطلبات", align: "center" },
+                      { header: "الطلبات المؤكدة", align: "center" },
+                      { header: "إجمالي الكمية", align: "center" },
+                      { header: "الكمية المؤكدة", align: "center" },
+                    ],
+                    rows: d.mostRequestedProducts.map((p) => [
+                      p.name.ar || p.name.en,
+                      p.orderCount,
+                      p.confirmedOrderCount,
+                      `${p.totalQuantity} ${p.salesUnit === "kg" ? "كجم" : "قطعة"}`,
+                      `${p.confirmedQuantity} ${p.salesUnit === "kg" ? "كجم" : "قطعة"}`,
+                    ]),
+                  },
+                  {
+                    title: "الاهتمام بالمنتجات (المشاهدات والإضافات)",
+                    columns: [
+                      { header: "المنتج" },
+                      { header: "مشاهدات المنتج", align: "center" },
+                      { header: "إضافات السلة", align: "center" },
+                    ],
+                    rows: d.productInterest.map((p) => [
+                      p.name.ar || p.name.en,
+                      p.productViews,
+                      p.addToCart,
+                    ]),
+                  },
+                  {
+                    title: chartSeries.granularity === "month" ? "التسلسل الشهري للتفاعل" : "التسلسل اليومي للتفاعل",
+                    columns: [
+                      { header: "التاريخ" },
+                      { header: "زيارات المنيو", align: "center" },
+                      { header: "مشاهدات المنتجات", align: "center" },
+                      { header: "إضافات السلة", align: "center" },
+                      { header: "نقرات واتساب", align: "center" },
+                    ],
+                    rows: chartSeries.points.map((pt) => [
+                      pt.label,
+                      pt.menuViews,
+                      pt.productViews,
+                      pt.addToCart,
+                      pt.checkoutClicks,
+                    ]),
+                  },
+                ],
+                notes: [
+                  "تقتصر أرقام الزيارات على الزوار من المنزلة، الدقهلية والمدن المجاورة (~75 كم).",
+                  "نقرات زر واتساب تمثل محاولات طلب فقط؛ المبيعات المؤكدة هي الطلبات التي أكدها فريق العمل.",
+                ],
+              };
+            }}
+          />
+          <RefreshButton isFetching={query.isFetching} onRefresh={() => void query.refetch()} />
+        </div>
+      }
+    />
+    <div className="analytics-scope-banner" role="note">
+      <MapPin aria-hidden="true" />
+      <span>
+        <strong>نطاق الزيارات المحلية فقط:</strong> تُحسب زيارات وتفاعلات المنيو من <strong>المنزلة، الدقهلية والمدن المجاورة (~75 كم)</strong> فقط، مع استبعاد الزيارات من خارج النطاق.
+      </span>
+    </div>
     <p className="orders-explain">
       النقرات على زر واتساب وبدايات الطلب تمثّل محاولات طلب فقط وليست مبيعات مؤكدة؛ المبيعات المؤكدة هي الطلبات التي أكدها فريق العمل يدويًا.
     </p>

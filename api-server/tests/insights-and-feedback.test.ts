@@ -262,6 +262,55 @@ describe("Phase B: analytics events, feedback, and dashboard insights", () => {
     expect(bucketsStore).toHaveLength(4);
   });
 
+  it("records only local-region events (Manzalah, Dakahlia & nearby cities) and ignores outside visitors", async () => {
+    // Outside Egypt -> ignored
+    const outsideCountry = await request(app)
+      .post("/api/public/waleed-eltantawy/events")
+      .set("cf-ipcountry", "US")
+      .send({ type: "menu_view" });
+    expect(outsideCountry.status).toBe(202);
+    expect(outsideCountry.body.recorded).toBe(false);
+    expect(outsideCountry.body.reason).toBe("outside_region");
+
+    // Inside Egypt but far city (Alexandria) -> ignored
+    const farCity = await request(app)
+      .post("/api/public/waleed-eltantawy/events")
+      .set("cf-ipcountry", "EG")
+      .set("cf-ipcity", "Alexandria")
+      .set("cf-region", "Alexandria")
+      .set("cf-iplatitude", "31.2001")
+      .set("cf-iplongitude", "29.9187")
+      .send({ type: "menu_view" });
+    expect(farCity.status).toBe(202);
+    expect(farCity.body.recorded).toBe(false);
+
+    // El-Manzalah, Dakahlia -> recorded
+    const manzalah = await request(app)
+      .post("/api/public/waleed-eltantawy/events")
+      .set("cf-ipcountry", "EG")
+      .set("cf-ipcity", "Al Manzilah")
+      .set("cf-region", "Dakahlia")
+      .set("cf-iplatitude", "31.1581")
+      .set("cf-iplongitude", "31.9369")
+      .send({ type: "menu_view" });
+    expect(manzalah.status).toBe(202);
+    expect(manzalah.body.recorded).toBe(true);
+
+    // Nearby city (Damietta ~35km away) -> recorded
+    const damietta = await request(app)
+      .post("/api/public/waleed-eltantawy/events")
+      .set("cf-ipcountry", "EG")
+      .set("cf-ipcity", "Damietta")
+      .set("cf-iplatitude", "31.4175")
+      .set("cf-iplongitude", "31.8144")
+      .send({ type: "menu_view" });
+    expect(damietta.status).toBe(202);
+    expect(damietta.body.recorded).toBe(true);
+
+    expect(bucketsStore).toHaveLength(1);
+    expect(bucketsStore[0].count).toBe(2);
+  });
+
   it("accepts anonymous feedback up to 500 chars and rejects invalid ratings, long comments, or PII fields", async () => {
     const okRes = await request(app)
       .post("/api/public/waleed-eltantawy/feedback")

@@ -6657,3 +6657,404 @@ html[data-theme="dark"] .sidebar-collapse-btn:hover {
     transition: none;
   }
 }
+
+/* ============================================================================
+   WCAG AA+ Light & Dark Contrast Refinement + Page Actions + Analytics Scope + Exports
+   ============================================================================ */
+
+.page-title-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.refresh-data-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.analytics-scope-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  margin-bottom: 14px;
+  border-radius: 13px;
+  border: 1px solid #b5d5ce;
+  background: #e7f4f1;
+  color: #0f3f3d;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.analytics-scope-banner svg {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: #145755;
+}
+
+/* Export Report Dropdown */
+.export-report-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.export-report-trigger {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  gap: 7px;
+}
+
+.export-report-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  min-width: 230px;
+  padding: 7px;
+  border-radius: 15px;
+  border: 1px solid #c5d6d1;
+  background: #ffffff;
+  box-shadow: 0 18px 42px rgba(10, 38, 37, 0.16);
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  animation: notif-popover-in 0.14s ease-out;
+}
+
+.export-report-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #102625;
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.export-report-item:hover:not(:disabled) {
+  background: #edf5f3;
+  color: #0e4a48;
+}
+
+.export-report-item:focus-visible {
+  outline: 2px solid #cd914d;
+  outline-offset: -2px;
+}
+
+.export-report-item small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #4b6360;
+}
+
+.export-report-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.export-report-icon.pdf {
+  background: #fdeceb;
+  color: #a6262f;
+}
+
+.export-report-icon.excel {
+  background: #e6f5ed;
+  color: #156c42;
+}
+
+/* Light Mode Contrast Refinements (WCAG AA 4.5:1+ text & 3:1+ UI borders) */
+.order-card,
+.table,
+.toolbar,
+.quick,
+.ordering-settings-card,
+.editor > form,
+.preview,
+.qr > *,
+.account,
+.period-filter {
+  border-color: #cbd9d4;
+  box-shadow: 0 2px 10px rgba(14, 42, 41, 0.045);
+}
+
+.orders-explain,
+.table small,
+.item small,
+.resource-count,
+.settings-card-head p,
+.wh-messages-hint,
+.staff-role-hint,
+.perm-meta small,
+.preset-bar small,
+.logo-field small,
+.color-fields small,
+.preview > span,
+.r2-upload-controls small,
+.r2-upload-empty,
+.confirm-dialog p,
+.infinite-scroll-footer,
+.donut-center small,
+.toolbar > span,
+.analytics-health-head p,
+.health-metric small,
+.order-total-box small,
+.period-range-summary,
+.period-custom-bar label {
+  color: #455c59;
+}
+
+.table .tr.head,
+.orders-table thead th {
+  color: #243f3d;
+  background: #e8f0ed;
+  border-bottom-color: #c5d5d0;
+}
+
+.toolbar input,
+.toolbar select,
+.period-custom-bar input,
+.period-custom-bar select,
+.ordering-settings-card input,
+.ordering-settings-card select,
+.ordering-settings-card textarea {
+  border-color: #bfd0cb;
+  color: #102524;
+  background: #ffffff;
+}
+
+.toolbar input::placeholder,
+.ordering-settings-card input::placeholder,
+.ordering-settings-card textarea::placeholder {
+  color: #5b726f;
+}
+
+.period-preset-btn {
+  border-color: #c2d3ce;
+  color: #243f3d;
+  background: #f8fbfa;
+}
+
+.period-preset-btn:hover {
+  border-color: #145755;
+  color: #103f3e;
+  background: #e7f3f0;
+}
+
+.period-preset-btn.active {
+  background: #145755;
+  border-color: #145755;
+  color: #ffffff;
+}
+
+/* Dark Mode High-Contrast Surface Separation & Typography */
+html[data-theme="dark"] body {
+  background: #071211;
+  color: #f1f8f6;
+}
+
+html[data-theme="dark"] .app > aside {
+  background: #091d1c;
+  border-inline-end: 1px solid #1e3d3a;
+}
+
+html[data-theme="dark"] .content > header {
+  background: rgba(11, 27, 26, 0.96);
+  border-bottom-color: #264a47;
+  color: #f3faf8;
+}
+
+html[data-theme="dark"] .content > header small {
+  color: #b4cdc7;
+}
+
+html[data-theme="dark"] .stat,
+html[data-theme="dark"] .order-card,
+html[data-theme="dark"] .table,
+html[data-theme="dark"] .toolbar,
+html[data-theme="dark"] .quick,
+html[data-theme="dark"] .ordering-settings-card,
+html[data-theme="dark"] .editor > form,
+html[data-theme="dark"] .preview,
+html[data-theme="dark"] .qr > *,
+html[data-theme="dark"] .account,
+html[data-theme="dark"] .period-filter,
+html[data-theme="dark"] .dialog,
+html[data-theme="dark"] .confirm-dialog {
+  background: #122827;
+  border-color: #2b5450;
+  color: #f1f8f6;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
+}
+
+html[data-theme="dark"] .title small,
+html[data-theme="dark"] .page-title span,
+html[data-theme="dark"] .dialog > span,
+html[data-theme="dark"] .resource-dialog > span {
+  color: #f5ce8d;
+}
+
+html[data-theme="dark"] .title h1,
+html[data-theme="dark"] .page-title h1,
+html[data-theme="dark"] .stat strong {
+  color: #f6fbfa;
+}
+
+html[data-theme="dark"] .orders-explain,
+html[data-theme="dark"] .stat small,
+html[data-theme="dark"] .stat span,
+html[data-theme="dark"] .analytics-health-head p,
+html[data-theme="dark"] .health-metric small,
+html[data-theme="dark"] .order-total-box small,
+html[data-theme="dark"] .table small,
+html[data-theme="dark"] .item small,
+html[data-theme="dark"] .resource-count,
+html[data-theme="dark"] .settings-card-head p,
+html[data-theme="dark"] .wh-messages-hint,
+html[data-theme="dark"] .staff-role-hint,
+html[data-theme="dark"] .perm-meta small,
+html[data-theme="dark"] .preset-bar small,
+html[data-theme="dark"] .logo-field small,
+html[data-theme="dark"] .color-fields small,
+html[data-theme="dark"] .preview > span,
+html[data-theme="dark"] .r2-upload-controls small,
+html[data-theme="dark"] .r2-upload-empty,
+html[data-theme="dark"] .confirm-dialog p,
+html[data-theme="dark"] .infinite-scroll-footer,
+html[data-theme="dark"] .donut-center small,
+html[data-theme="dark"] .toolbar > span,
+html[data-theme="dark"] .period-range-summary,
+html[data-theme="dark"] .period-custom-bar label {
+  color: #b8d0ca;
+}
+
+html[data-theme="dark"] .table .tr.head,
+html[data-theme="dark"] .orders-table thead th {
+  background: #173432;
+  color: #e6f4f1;
+  border-bottom-color: #2f5b56;
+}
+
+html[data-theme="dark"] .secondary {
+  background: #173331;
+  color: #edf7f5;
+  border-color: #31605b;
+}
+
+html[data-theme="dark"] .secondary:hover:not(:disabled) {
+  background: #1f4441;
+  border-color: #46837c;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .primary {
+  background: #1c7874;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .primary:hover:not(:disabled) {
+  background: #228e89;
+}
+
+html[data-theme="dark"] .toolbar input,
+html[data-theme="dark"] .toolbar select,
+html[data-theme="dark"] .period-custom-bar input,
+html[data-theme="dark"] .period-custom-bar select,
+html[data-theme="dark"] .ordering-settings-card input,
+html[data-theme="dark"] .ordering-settings-card select,
+html[data-theme="dark"] .ordering-settings-card textarea,
+html[data-theme="dark"] .resource-dialog input,
+html[data-theme="dark"] .resource-dialog select,
+html[data-theme="dark"] .resource-dialog textarea {
+  background: #0d1f1e;
+  border-color: #315e59;
+  color: #f2f9f7;
+}
+
+html[data-theme="dark"] .toolbar input::placeholder,
+html[data-theme="dark"] .ordering-settings-card input::placeholder,
+html[data-theme="dark"] .ordering-settings-card textarea::placeholder,
+html[data-theme="dark"] .resource-dialog input::placeholder,
+html[data-theme="dark"] .resource-dialog textarea::placeholder {
+  color: #93b3ac;
+}
+
+html[data-theme="dark"] .period-preset-btn {
+  background: #0e2221;
+  border-color: #2c5652;
+  color: #d7eae5;
+}
+
+html[data-theme="dark"] .period-preset-btn:hover {
+  background: #183836;
+  border-color: #438079;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .period-preset-btn.active {
+  background: #1d7d78;
+  border-color: #2ea39c;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .analytics-scope-banner {
+  background: rgba(24, 100, 98, 0.24);
+  border-color: #316c66;
+  color: #e4f6f2;
+}
+
+html[data-theme="dark"] .analytics-scope-banner svg {
+  color: #7ee5da;
+}
+
+html[data-theme="dark"] .export-report-menu {
+  background: #122a28;
+  border-color: #2f5d58;
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .export-report-item {
+  color: #eef7f5;
+}
+
+html[data-theme="dark"] .export-report-item:hover:not(:disabled) {
+  background: #1b3d3a;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .export-report-item small {
+  color: #adc8c2;
+}
+
+html[data-theme="dark"] .export-report-icon.pdf {
+  background: rgba(201, 59, 68, 0.22);
+  color: #fca5ab;
+}
+
+html[data-theme="dark"] .export-report-icon.excel {
+  background: rgba(27, 140, 85, 0.22);
+  color: #7ce6b0;
+}
+
+@media (max-width: 640px) {
+  .export-report-menu {
+    left: auto;
+    right: 0;
+  }
+}

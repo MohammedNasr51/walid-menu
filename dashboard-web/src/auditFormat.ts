@@ -10,6 +10,7 @@ const ENTITY_SINGULAR: Record<string, string> = {
   staff: "حساب الموظف",
   role: "الدور",
   offer: "العرض",
+  feedback: "تقييم العميل",
   publication: "نشر المنيو",
 };
 
@@ -62,6 +63,16 @@ const FIELD_LABELS: Record<string, string> = {
   showSmartBadges: "الشارات التلقائية للمنتجات",
   hero: "إعدادات الترويسة (Header)",
   footer: "إعدادات التذييل",
+  landing: "إعدادات الصفحة الرئيسية",
+  mapUrl: "رابط خرائط جوجل",
+  deliverySettings: "إعدادات التوصيل",
+  approvedForPublic: "العرض في المنيو العام",
+  allowPublicReview: "موافقة العميل على النشر",
+  mode: "وضع الاستيراد",
+  categoriesCreated: "الأقسام المضافة",
+  productsCreated: "المنتجات المضافة",
+  productsUpdated: "المنتجات المحدّثة",
+  productsSkipped: "المنتجات المتخطاة",
   version: "الإصدار",
   deletedAt: "حالة الحذف",
 };
@@ -251,6 +262,7 @@ export function formatAuditValue(key: string, value: unknown): string {
     if (value === "[image-data]" || value.startsWith("data:image/")) return "صورة مرفوعة";
     if (value === "[truncated]") return "محدّث";
     if (key === "salesUnit") return value === "kg" ? "بالكيلو" : "بالقطعة";
+    if (key === "mode") return value === "upsert" ? "إضافة وتحديث الموجود" : value === "append" ? "إضافة الجديد فقط" : value;
     if (key === "role") return value === "super-admin" ? "المشرف العام" : value === "owner" ? "المدير" : value === "editor" ? "محرر" : value;
     if (key === "status") return STATUS_LABELS[value] || value;
     if (key === "cardStyle") return CARD_STYLE_LABELS[value] || value;
@@ -343,8 +355,23 @@ export function formatAuditSummary(entry: AuditLogEntry): string {
   }
 
   if (/^Updated branding/i.test(raw)) return "تحديث إعدادات الهوية والتصميم";
+  if (/^Updated working hours/i.test(raw)) return "تحديث مواعيد عمل التوصيل";
+  if (/^Updated delivery settings/i.test(raw)) return "تحديث إعدادات رسوم التوصيل";
   if (/^Updated ordering/i.test(raw) || entry.entity === "ordering_settings") {
     return "تحديث إعدادات واتساب وروابط التواصل";
+  }
+  if (/^Approved guest review for public menu/i.test(raw)) {
+    return "اعتماد تقييم عميل للعرض في المنيو العام";
+  }
+  if (/^Hid guest review from public menu/i.test(raw)) {
+    return "إخفاء تقييم عميل من المنيو العام";
+  }
+  const bulkImportMatch = raw.match(
+    /^Bulk menu import\s*\((append|upsert)\):\s*\+?(\d+)\s*categories,\s*\+?(\d+)\s*products,\s*~?(\d+)\s*updated,\s*(\d+)\s*skipped/i,
+  );
+  if (bulkImportMatch) {
+    const modeLabel = bulkImportMatch[1].toLowerCase() === "upsert" ? "إضافة وتحديث" : "إضافة الجديد فقط";
+    return `استيراد جماعي للمنيو (${modeLabel}): +${bulkImportMatch[2]} أقسام، +${bulkImportMatch[3]} منتجات، ${bulkImportMatch[4]} محدّث، ${bulkImportMatch[5]} متخطى`;
   }
   if (/^Published/i.test(raw) || entry.action === "publish") {
     return "نشر التعديلات الجديدة على المنيو العام";

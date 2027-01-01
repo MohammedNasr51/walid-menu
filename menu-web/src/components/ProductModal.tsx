@@ -35,6 +35,7 @@ type Props = {
   productSlug?: string;
   showImage?: boolean;
   asPage?: boolean;
+  tourPreview?: boolean;
   categoryName?: LocalizedText;
   orderingWhatsapp?: string;
   isFavorite?: boolean;
@@ -57,6 +58,7 @@ export function ProductModal({
   productSlug,
   showImage = true,
   asPage = false,
+  tourPreview = false,
   categoryName,
   orderingWhatsapp,
   isFavorite = false,
@@ -229,7 +231,7 @@ export function ProductModal({
     };
   }, [requestClose, lightboxOpen, asPage]);
 
-  useFocusTrap(!asPage && !lightboxOpen, modalRef);
+  useFocusTrap(!asPage && !lightboxOpen && !tourPreview, modalRef);
 
   useEffect(() => {
     return () => {
@@ -573,6 +575,7 @@ export function ProductModal({
           <button
             type="button"
             className="share-button"
+            data-tour="product-share"
             onClick={shareProduct}
             aria-label={ar ? "مشاركة رابط المنتج" : "Share product link"}
             title={sharedCopied ? (ar ? "تم نسخ الرابط" : "Link copied") : (ar ? "مشاركة" : "Share")}
@@ -1003,6 +1006,7 @@ export function ProductModal({
             <button
               type="button"
               className="subpage-icon-btn"
+              data-tour="product-share"
               onClick={shareProduct}
               aria-label={ar ? "مشاركة رابط المنتج" : "Share product link"}
               title={sharedCopied ? (ar ? "تم نسخ الرابط" : "Link copied") : (ar ? "مشاركة" : "Share")}
@@ -1052,13 +1056,13 @@ export function ProductModal({
     <div
       ref={overlayRef}
       dir={ar ? "rtl" : "ltr"}
-      className={`overlay${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
-      onClick={requestClose}
+      className={`overlay${tourPreview ? " is-tour-preview" : ""}${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+      onClick={tourPreview ? undefined : requestClose}
     >
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`modal${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
+        className={`modal${tourPreview ? " is-tour-preview" : ""}${!showImage ? " modal-no-image" : ""}${isDragging ? " is-dragging" : ""}${hasDragged ? " has-dragged" : ""}${isDismissing ? " is-dismissing" : ""}${isClosing ? " is-closing" : ""}`}
         onClick={(event) => event.stopPropagation()}
         onPointerDown={handleBodyPointerDown}
         onPointerMove={handleBodyPointerMove}

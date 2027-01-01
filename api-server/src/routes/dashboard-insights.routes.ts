@@ -77,6 +77,7 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
       {
         tenantId,
         bucketDate: { $gte: from, $lte: to },
+        geoScope: { $ne: "outside" },
       },
       { bucketDate: 1, type: 1, productId: 1, count: 1 },
     ).lean(),
@@ -234,6 +235,11 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
 
   response.json({
     range: { from, to },
+    regionScope: {
+      strictLocalOnly: true,
+      center: "المنزلة، الدقهلية",
+      radiusKm: 75,
+    },
     summary: {
       menuViews,
       productViews,

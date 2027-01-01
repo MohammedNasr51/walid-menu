@@ -18,8 +18,10 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { RefreshButton } from "../components/RefreshButton";
 import { TablePagination } from "../components/TablePagination";
 import { canEditSection } from "../permissions";
 import type { DashboardOffer, OfferChoiceSelection, ResourceItem, User } from "../types";
@@ -544,7 +546,56 @@ export function OffersPage({ user }: { user?: User }) {
   };
 
   return <>
-    <PageTitle eyebrow="العروض الترويجية" title="إدارة العروض المتحركة" />
+    <PageTitle
+      eyebrow="العروض الترويجية"
+      title="إدارة العروض المتحركة"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!offersQuery.data}
+            getReport={() => {
+              const list = offersQuery.data?.offers ?? [];
+              const activeOffers = list.filter((o) => o.status === "active").length;
+              return {
+                fileName: "تقرير-العروض",
+                title: "تقرير العروض الترويجية",
+                kpis: [
+                  { label: "إجمالي العروض", value: list.length.toLocaleString("ar-EG"), tone: "indigo" },
+                  { label: "عروض نشطة", value: activeOffers.toLocaleString("ar-EG"), tone: "emerald" },
+                  { label: "غير نشطة / مجدولة", value: (list.length - activeOffers).toLocaleString("ar-EG"), tone: "amber" },
+                ],
+                tables: [{
+                  title: "قائمة العروض",
+                  columns: [
+                    { header: "عنوان العرض" },
+                    { header: "الحالة", align: "center" },
+                    { header: "السعر بعد الخصم (ج.م)", align: "center" },
+                    { header: "التوفير (ج.م)", align: "center" },
+                    { header: "تاريخ البداية", align: "center" },
+                    { header: "تاريخ النهاية", align: "center" },
+                  ],
+                  rows: list.map((offer) => [
+                    offer.title?.ar || offer.title?.en || "—",
+                    STATUS_LABELS[offer.status] ?? offer.status,
+                    offer.offerTotal ?? offer.customPrice ?? 0,
+                    offer.discountAmount ?? 0,
+                    offer.validFrom ? new Date(offer.validFrom).toLocaleDateString("ar-EG") : "مفتوح",
+                    offer.validTo ? new Date(offer.validTo).toLocaleDateString("ar-EG") : "مفتوح",
+                  ]),
+                }],
+              };
+            }}
+          />
+          <RefreshButton
+            isFetching={offersQuery.isFetching}
+            onRefresh={() => {
+              void offersQuery.refetch();
+              void productsQuery.refetch();
+            }}
+          />
+        </div>
+      }
+    />
     <p className="orders-explain">
       أنشئ عروضًا مجدولة تحتوي على أصناف جاهزة للإضافة إلى سلة العميل بضغطة واحدة. تُعرض العروض النشطة فقط على المنيو العام وتُحتسب الخصومات على الخادم.
     </p>

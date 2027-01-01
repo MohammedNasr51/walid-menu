@@ -4,8 +4,8 @@
 
 body {
     margin: 0;
-    background: #f5f7f6;
-    color: #18302f;
+    background: #eef3f1;
+    color: #102524;
     font-family: Cairo, Inter, sans-serif
 }
 
@@ -70,7 +70,7 @@ svg {
 .brand small,
 .side-user small {
     font-size: 11px;
-    opacity: .6
+    opacity: .84
 }
 
 .brand>button {
@@ -89,7 +89,7 @@ svg {
     gap: 12px;
     border: 0;
     background: none;
-    color: #bfd0ce;
+    color: #dce9e7;
     padding: 12px 14px;
     border-radius: 12px;
     text-align: right
@@ -146,11 +146,11 @@ svg {
     top: 0;
     z-index: 25;
     height: 72px;
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    border-bottom: 1px solid #e6ebe9;
-    box-shadow: 0 2px 12px rgba(16, 63, 62, 0.04);
+    border-bottom: 1px solid #d0ddd9;
+    box-shadow: 0 2px 12px rgba(16, 63, 62, 0.06);
     display: flex;
     align-items: center;
     padding: 0 34px;
@@ -163,8 +163,9 @@ svg {
 }
 
 .content>header small {
-    color: #82908e;
-    font-size: 11px
+    color: #465d5a;
+    font-size: 11.5px;
+    font-weight: 600
 }
 
 .content>header a {
@@ -173,9 +174,9 @@ svg {
     gap: 7px;
     align-items: center;
     text-decoration: none;
-    color: #17605d;
+    color: #124d4b;
     font-weight: 700;
-    border: 1px solid #d7e2df;
+    border: 1px solid #bed1cc;
     border-radius: 12px;
     padding: 9px 13px
 }
@@ -198,12 +199,14 @@ svg {
 }
 
 .title small {
-    color: #b0793e
+    color: #8a561c;
+    font-weight: 700
 }
 
 .title h1 {
     margin: 2px 0;
-    font-size: 29px
+    font-size: 29px;
+    color: #0e2423
 }
 
 .primary,
@@ -217,17 +220,18 @@ svg {
     text-decoration: none;
     display:flex;
     justify-content:center;
+    font-weight: 700
 }
 
 .primary {
-    background: #186462;
+    background: #145755;
     color: #fff
 }
 
 .secondary {
     background: #fff;
-    color: #17605d;
-    border: 1px solid #d9e4e1
+    color: #124c4a;
+    border: 1px solid #bed0cb
 }
 
 .stats {
@@ -238,17 +242,18 @@ svg {
 
 .stat {
     background: #fff;
-    border: 1px solid #e5eae7;
+    border: 1px solid #cfdcd7;
     border-radius: 18px;
-    padding: 20px
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(16, 48, 47, 0.04)
 }
 
 .stat>div {
     width: 42px;
     height: 42px;
     border-radius: 12px;
-    background: #e8f1ee;
-    color: #17605d;
+    background: #e4f0ec;
+    color: #124c4a;
     display: grid;
     place-items: center
 }
@@ -260,18 +265,21 @@ svg {
 }
 
 .stat span {
-    color: #748380;
-    font-size: 12px;
+    color: #3f5754;
+    font-size: 12.5px;
+    font-weight: 700;
     margin-top: 13px
 }
 
 .stat strong {
     font-size: 30px;
+    color: #0e2423;
     font-variant-numeric: tabular-nums;
 }
 
 .stat small {
-    color: #9aa5a3
+    color: #506663;
+    font-size: 12px
 }
 
 .panels {

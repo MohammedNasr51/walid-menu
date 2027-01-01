@@ -2,6 +2,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import mongoose from "mongoose";
 import { z } from "zod";
+import { classifyVisitorRegion } from "../geo-region.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
 import { AnalyticsBucket, Feedback, Product, Tenant } from "../models.ts";
@@ -96,6 +97,16 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
     }
 
     const bucketDate = toUtcBucketDate();
+    const region = classifyVisitorRegion(request);
+    if (!region.isLocal) {
+      return void response.status(202).json({
+        recorded: false,
+        reason: "outside_region",
+        type: parsed.type,
+        bucketDate,
+      });
+    }
+
     await AnalyticsBucket.findOneAndUpdate(
       {
         tenantId: tenant._id,
@@ -103,7 +114,7 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
         type: parsed.type,
         productId: resolvedProductId,
       },
-      { $inc: { count: 1 } },
+      { $inc: { count: 1 }, $setOnInsert: { geoScope: "local" } },
       { upsert: true, new: true },
     );
 

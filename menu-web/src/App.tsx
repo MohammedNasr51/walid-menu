@@ -5,6 +5,7 @@ import { Toaster, toast } from "sonner";
 import {
   LuArrowLeft as ArrowLeft,
   LuArrowRight as ArrowRight,
+  LuCircleHelp as HelpCircle,
   LuGrip as Grip,
   LuList as ListIcon,
   LuMapPin as MapPin,
@@ -12,6 +13,7 @@ import {
   LuRefreshCw as RefreshCw,
   LuRotateCcw as RotateCcw,
   LuSearch as Search,
+  LuShare2 as Share2,
   LuShoppingBag as ShoppingBag,
   LuSlidersHorizontal as SlidersHorizontal,
   LuWifiOff as WifiOff,
@@ -24,6 +26,7 @@ import { Footer } from "./components/Footer";
 import { Header } from "./components/Header";
 import { LandingPage } from "./components/LandingPage";
 import { MenuSkeleton } from "./components/MenuSkeleton";
+import { MenuTour, hasCompletedMenuTour } from "./components/MenuTour";
 import { ProductCard } from "./components/ProductCard";
 import { ProductModal } from "./components/ProductModal";
 import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
@@ -229,6 +232,9 @@ export function App() {
   const [offersReady, setOffersReady] = useState(false);
   const [cartBump, setCartBump] = useState(false);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourPreviewProduct, setTourPreviewProduct] = useState<Product | null>(null);
+  const tourAutoStartedRef = useRef(false);
   const [menuUpdateAvailable, setMenuUpdateAvailable] = useState(false);
   const [menuRefreshing, setMenuRefreshing] = useState(false);
   const [pendingScrollToFeedback, setPendingScrollToFeedback] = useState(false);
@@ -1054,6 +1060,55 @@ export function App() {
     setSearch("");
   };
 
+  const handleShareMenu = useCallback(async () => {
+    const shareUrl = window.location.href;
+    const shareTitle = menuQuery.data ? localize(menuQuery.data.branding.businessName, language) : "";
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: shareTitle, url: shareUrl });
+        return;
+      }
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        toast.success(language === "ar" ? "تم نسخ رابط المنيو للمشاركة" : "Menu link copied to share");
+      }
+    } catch {
+      /* Ignore user-cancelled share sheets. */
+    }
+  }, [menuQuery.data, language]);
+
+  // Auto-start the interactive spotlight tour once on first visit to /menu
+  useEffect(() => {
+    if (
+      tourAutoStartedRef.current ||
+      route.view !== "menu" ||
+      !menuQuery.data ||
+      filterModalOpen ||
+      cartOpen ||
+      hasCompletedMenuTour()
+    ) {
+      return;
+    }
+    tourAutoStartedRef.current = true;
+    const timer = window.setTimeout(() => {
+      setTourOpen(true);
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [route.view, menuQuery.data, filterModalOpen, cartOpen]);
+
+  const handleTourStepChange = useCallback((stepId: string | null) => {
+    if (stepId === "share-product") {
+      const sample =
+        showcaseSections[0]?.preview[0] ??
+        visibleProducts[0] ??
+        menuQuery.data?.products[0] ??
+        null;
+      setTourPreviewProduct(sample);
+    } else {
+      setTourPreviewProduct(null);
+    }
+  }, [showcaseSections, visibleProducts, menuQuery.data]);
+
   if (menuQuery.isLoading && !menuQuery.data) {
     return (
       <MenuSkeleton
@@ -1322,7 +1377,7 @@ export function App() {
               onSelect={chooseCategory}
             />
             <section className="menu-content" aria-live="polite">
-              <div className="menu-command-bar">
+              <div className="menu-command-bar" data-tour="search-filters">
                 <div className="search-box">
                   <Search aria-hidden="true" />
                   <input
@@ -1399,7 +1454,26 @@ export function App() {
                   </h2>
                 </div>
                 <div className="category-heading-actions">
-                  <div className="view-toggle" role="group" aria-label={language === "ar" ? "طريقة عرض المنتجات" : "Product view mode"}>
+                  <button
+                    type="button"
+                    className="menu-utility-btn"
+                    data-tour="share"
+                    aria-label={language === "ar" ? "مشاركة رابط المنيو" : "Share menu link"}
+                    title={language === "ar" ? "مشاركة المنيو" : "Share menu"}
+                    onClick={() => { void handleShareMenu(); }}
+                  >
+                    <Share2 aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="menu-utility-btn"
+                    aria-label={language === "ar" ? "جولة سريعة في مميزات المنيو" : "Quick menu guide"}
+                    title={language === "ar" ? "جولة سريعة" : "Quick guide"}
+                    onClick={() => setTourOpen(true)}
+                  >
+                    <HelpCircle aria-hidden="true" />
+                  </button>
+                  <div className="view-toggle" data-tour="view-toggle" role="group" aria-label={language === "ar" ? "طريقة عرض المنتجات" : "Product view mode"}>
                     <button
                       type="button"
                       className={viewMode === "grid" ? "active" : ""}
@@ -1561,7 +1635,7 @@ export function App() {
       </main>
       <ScrollReveal variant="fade">
         {!isLandingSurface && data.branding.landing?.showReviews !== false && (
-        <aside className="menu-feedback-invite" aria-label={language === "ar" ? "شاركنا رأيك" : "Share your feedback"}>
+        <aside className="menu-feedback-invite" data-tour="feedback" aria-label={language === "ar" ? "شاركنا رأيك" : "Share your feedback"}>
           <div className="menu-feedback-invite-copy">
             <span className="menu-feedback-invite-icon" aria-hidden="true">
               <MessageSquareHeart />
@@ -1623,24 +1697,29 @@ export function App() {
           onClose={() => setFilterModalOpen(false)}
         />
       )}
-      {showMobileProductModal && selectedProduct && (
-        <ProductModal
-          key={selectedProduct._id}
-          product={selectedProduct}
-          productSlug={getProductSlug(selectedProduct, data.products)}
-          showImage={data.branding.showProductImages}
-          categoryName={categoriesById.get(selectedProduct.categoryId)?.name}
-          orderingWhatsapp={data.tenant.orderingWhatsapp}
-          isFavorite={favoriteSet.has(selectedProduct._id)}
-          onToggleFavorite={() => toggleFavorite(selectedProduct._id)}
-          recommendedProducts={recommendedProducts}
-          onSelectProduct={replaceProductInModal}
-          language={language}
-          t={t}
-          onClose={goBack}
-          onAdd={addToCart}
-        />
-      )}
+      {(showMobileProductModal && selectedProduct) || (!selectedProduct && tourPreviewProduct) ? (() => {
+        const modalProduct = (showMobileProductModal && selectedProduct) ? selectedProduct : tourPreviewProduct!;
+        const isTourPreview = !(showMobileProductModal && selectedProduct);
+        return (
+          <ProductModal
+            key={modalProduct._id}
+            product={modalProduct}
+            tourPreview={isTourPreview}
+            productSlug={getProductSlug(modalProduct, data.products)}
+            showImage={data.branding.showProductImages}
+            categoryName={categoriesById.get(modalProduct.categoryId)?.name}
+            orderingWhatsapp={data.tenant.orderingWhatsapp}
+            isFavorite={favoriteSet.has(modalProduct._id)}
+            onToggleFavorite={() => toggleFavorite(modalProduct._id)}
+            recommendedProducts={isTourPreview ? [] : recommendedProducts}
+            onSelectProduct={isTourPreview ? () => {} : replaceProductInModal}
+            language={language}
+            t={t}
+            onClose={isTourPreview ? () => setTourPreviewProduct(null) : goBack}
+            onAdd={addToCart}
+          />
+        );
+      })() : null}
       {route.view === "product" && !selectedProduct && (() => {
         const notFoundNode = (
           <div className="overlay" dir={language === "ar" ? "rtl" : "ltr"} onClick={() => navigateToMenu()}>
@@ -1678,6 +1757,7 @@ export function App() {
         <button
           ref={cartFabRef}
           type="button"
+          data-tour="cart"
           className={`cart-fab${totalCartItems > 0 ? " has-items" : ""}${cartBump ? " is-bumping" : ""}`}
           onPointerEnter={preloadCartDrawer}
           onTouchStart={preloadCartDrawer}
@@ -1723,6 +1803,17 @@ export function App() {
           />
         </Suspense>
       )}
+      <MenuTour
+        open={tourOpen && route.view === "menu"}
+        language={language}
+        theme={theme}
+        hasSampleProduct={(visibleProducts.length > 0) || (data.products.length > 0)}
+        onStepChange={handleTourStepChange}
+        onClose={() => {
+          setTourPreviewProduct(null);
+          setTourOpen(false);
+        }}
+      />
       <ScrollToTop label={text.backToTop} />
       <PwaInstallPrompt
         language={language}

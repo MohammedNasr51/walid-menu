@@ -20,7 +20,9 @@ import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
 import { DeliveryTimingCard } from "../components/DeliveryTimingCard";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { RefreshButton } from "../components/RefreshButton";
 import { ResourceDetailModal } from "../components/ResourceDetailModal";
 import { TablePagination } from "../components/TablePagination";
 import { canEditSection } from "../permissions";
@@ -178,9 +180,98 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
     <PageTitle
       eyebrow="إدارة المحتوى"
       title={labels[type].title}
-      action={canEdit ? (
+      action={
         <div className="resource-title-actions">
-          {type === "products" ? (
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => {
+              const items = isServerPaginated ? visibleItems : fallbackFiltered;
+              if (type === "products") {
+                const availableCount = items.filter((i) => i.available !== false).length;
+                const discountedCount = items.filter((i) => i.discount && i.discount.type !== "none" && Number(i.discount.value) > 0).length;
+                return {
+                  fileName: "تقرير-المنتجات",
+                  title: "تقرير قائمة المنتجات والأسعار",
+                  kpis: [
+                    { label: "إجمالي المنتجات المعروضة", value: items.length.toLocaleString("ar-EG"), tone: "teal" },
+                    { label: "متوفر حاليًا", value: availableCount.toLocaleString("ar-EG"), tone: "emerald" },
+                    { label: "غير متوفر", value: (items.length - availableCount).toLocaleString("ar-EG"), tone: "rose" },
+                    { label: "منتجات عليها خصم", value: discountedCount.toLocaleString("ar-EG"), tone: "amber" },
+                  ],
+                  tables: [{
+                    title: "قائمة المنتجات",
+                    columns: [
+                      { header: "الاسم (عربي)" },
+                      { header: "الاسم (إنجليزي)" },
+                      { header: "القسم" },
+                      { header: "السعر الأساسي (ج.م)", align: "center" },
+                      { header: "الوحدة", align: "center" },
+                      { header: "الحالة", align: "center" },
+                    ],
+                    rows: items.map((item) => [
+                      item.name?.ar || "—",
+                      item.name?.en || "—",
+                      categoryNames.get(item.categoryId ?? "") || "—",
+                      Number(item.basePrice ?? 0),
+                      item.salesUnit === "kg" ? "بالكيلو" : "بالقطعة",
+                      item.available === false ? "غير متوفر" : "متوفر",
+                    ]),
+                  }],
+                };
+              }
+              if (type === "categories") {
+                return {
+                  fileName: "تقرير-الأقسام",
+                  title: "تقرير أقسام المنيو",
+                  kpis: [
+                    { label: "إجمالي الأقسام", value: items.length.toLocaleString("ar-EG"), tone: "indigo" },
+                    { label: "أقسام ظاهرة", value: items.filter((i) => i.visible !== false).length.toLocaleString("ar-EG"), tone: "emerald" },
+                  ],
+                  tables: [{
+                    title: "قائمة الأقسام",
+                    columns: [
+                      { header: "الاسم (عربي)" },
+                      { header: "الاسم (إنجليزي)" },
+                      { header: "الترتيب", align: "center" },
+                      { header: "الظهور", align: "center" },
+                    ],
+                    rows: items.map((item) => [
+                      item.name?.ar || "—",
+                      item.name?.en || "—",
+                      Number(item.sortOrder ?? 0),
+                      item.visible === false ? "مخفي" : "ظاهر",
+                    ]),
+                  }],
+                };
+              }
+              return {
+                fileName: "تقرير-الفروع",
+                title: "تقرير الفروع والمواقع",
+                kpis: [
+                  { label: "إجمالي الفروع", value: items.length.toLocaleString("ar-EG"), tone: "teal" },
+                ],
+                tables: [{
+                  title: "قائمة الفروع",
+                  columns: [
+                    { header: "اسم الفرع" },
+                    { header: "العنوان" },
+                    { header: "الهاتف", align: "center" },
+                    { header: "مواعيد العمل" },
+                    { header: "الحالة", align: "center" },
+                  ],
+                  rows: items.map((item) => [
+                    item.label?.ar || item.label?.en || "—",
+                    item.address?.ar || item.address?.en || "—",
+                    item.phone || "—",
+                    item.openingHours?.ar || item.openingHours?.en || "—",
+                    item.visible === false ? "مخفي" : "ظاهر",
+                  ]),
+                }],
+              };
+            }}
+          />
+          <RefreshButton isFetching={query.isFetching} onRefresh={() => void query.refetch()} />
+          {canEdit && type === "products" ? (
             <button
               type="button"
               className="secondary"
@@ -191,17 +282,19 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
               <Upload aria-hidden="true" /> استيراد منيو
             </button>
           ) : null}
-          <button
-            type="button"
-            className="primary"
-            onClick={() => setFormItem("new")}
-            aria-label={`إضافة ${labels[type].singular}`}
-            title={`إضافة ${labels[type].singular}`}
-          >
-            <Plus aria-hidden="true" /> إضافة {labels[type].singular}
-          </button>
+          {canEdit ? (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setFormItem("new")}
+              aria-label={`إضافة ${labels[type].singular}`}
+              title={`إضافة ${labels[type].singular}`}
+            >
+              <Plus aria-hidden="true" /> إضافة {labels[type].singular}
+            </button>
+          ) : null}
         </div>
-      ) : undefined}
+      }
     />
     <div className="toolbar resource-toolbar">
       <div className="resource-search">

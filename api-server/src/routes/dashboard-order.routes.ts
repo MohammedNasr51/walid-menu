@@ -387,14 +387,33 @@ const serializeDashboardOrder = (order: Record<string, any>) => {
   };
 };
 
+const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
 const listOrdersQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
   skip: z.coerce.number().int().min(0).max(50_000).default(0),
+  from: z.string().regex(DATE_REGEX, "Invalid 'from' date; expected YYYY-MM-DD").optional(),
+  to: z.string().regex(DATE_REGEX, "Invalid 'to' date; expected YYYY-MM-DD").optional(),
 });
 
 dashboardOrderRouter.get("/orders", requirePermission("orders", "view"), asyncHandler(async (request: AuthenticatedRequest, response) => {
-  const { limit, skip } = listOrdersQuerySchema.parse(request.query);
-  let query: any = Order.find({ tenantId: getUser(request).tenantId }).sort({ createdAt: -1 });
+  const { limit, skip, from, to } = listOrdersQuerySchema.parse(request.query);
+  const filter: Record<string, unknown> = { tenantId: getUser(request).tenantId };
+  if (from || to) {
+    const fromDate = from ? new Date(`${from}T00:00:00.000Z`) : null;
+    const toDate = to ? new Date(`${to}T23:59:59.999Z`) : null;
+    if ((fromDate && Number.isNaN(fromDate.getTime())) || (toDate && Number.isNaN(toDate.getTime()))) {
+      return void response.status(400).json({ message: "Invalid calendar date in range" });
+    }
+    if (fromDate && toDate && fromDate.getTime() > toDate.getTime()) {
+      return void response.status(400).json({ message: "'from' date must be on or before 'to' date" });
+    }
+    const createdAt: Record<string, Date> = {};
+    if (fromDate) createdAt.$gte = fromDate;
+    if (toDate) createdAt.$lte = toDate;
+    filter.createdAt = createdAt;
+  }
+  let query: any = Order.find(filter).sort({ createdAt: -1 });
   if (typeof query.skip === "function") query = query.skip(skip);
   if (typeof query.limit === "function") query = query.limit(limit);
   const orders = await query.lean();

@@ -16,7 +16,9 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
+import { RefreshButton } from "../components/RefreshButton";
 import {
   canEditSection,
   canViewSection,
@@ -198,7 +200,48 @@ export function StaffPage({ user }: { user: User }) {
   const activeCount = members.filter((m) => m.active).length;
 
   return <>
-    <PageTitle eyebrow="إدارة الفريق" title="الموظفون والصلاحيات" />
+    <PageTitle
+      eyebrow="إدارة الفريق"
+      title="الموظفون والصلاحيات"
+      action={
+        <div className="page-title-actions">
+          <ExportReportMenu
+            disabled={!query.data}
+            getReport={() => ({
+              fileName: "تقرير-الموظفين",
+              title: "تقرير فريق العمل والصلاحيات",
+              kpis: [
+                { label: "إجمالي الحسابات", value: members.length.toLocaleString("ar-EG"), tone: "indigo" },
+                { label: "حسابات مفعلة", value: activeCount.toLocaleString("ar-EG"), tone: "emerald" },
+                { label: "حسابات معطلة", value: (members.length - activeCount).toLocaleString("ar-EG"), tone: "rose" },
+              ],
+              tables: [{
+                title: "قائمة الموظفين",
+                columns: [
+                  { header: "الاسم" },
+                  { header: "البريد الإلكتروني" },
+                  { header: "الدور الوظيفي", align: "center" },
+                  { header: "الحالة", align: "center" },
+                ],
+                rows: members.map((m) => [
+                  m.name,
+                  m.email,
+                  getDisplayRoleLabel(m),
+                  m.active ? "مفعل" : "معطل",
+                ]),
+              }],
+            })}
+          />
+          <RefreshButton
+            isFetching={query.isFetching || rolesQuery.isFetching}
+            onRefresh={() => {
+              void query.refetch();
+              void rolesQuery.refetch();
+            }}
+          />
+        </div>
+      }
+    />
     <p className="orders-explain">
       أضف حسابات مستقلة للموظفين وعيّن لكل موظف الدور الوظيفي المناسب الذي يحدد الأقسام المتاحة له.
     </p>

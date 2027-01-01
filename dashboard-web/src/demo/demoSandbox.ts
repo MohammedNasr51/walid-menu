@@ -1117,7 +1117,17 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
 
   // Orders & Ordering Settings
   if (pathname === "/dashboard/orders" && method === "GET") {
-    return state.orders as T;
+    const from = params.get("from");
+    const to = params.get("to");
+    const fromTs = from ? new Date(`${from}T00:00:00.000Z`).getTime() : null;
+    const toTs = to ? new Date(`${to}T23:59:59.999Z`).getTime() : null;
+    const filtered = state.orders.filter((o) => {
+      const ts = new Date(o.createdAt).getTime();
+      if (fromTs !== null && !Number.isNaN(fromTs) && ts < fromTs) return false;
+      if (toTs !== null && !Number.isNaN(toTs) && ts > toTs) return false;
+      return true;
+    });
+    return filtered as T;
   }
   const orderStatusMatch = pathname.match(/^\/dashboard\/orders\/([^/]+)\/status$/);
   if (orderStatusMatch && method === "PATCH") {
