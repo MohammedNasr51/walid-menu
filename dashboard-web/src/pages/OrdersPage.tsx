@@ -22,6 +22,7 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { OrderDetailModal, type DashboardOrder } from "../components/OrderDetailModal";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -438,16 +439,26 @@ export function OrdersPage({
         </button>
       </div>
     )}
-    {query.data && allOrders.length === 0 && <div className="table-empty">لا توجد طلبات بعد.</div>}
+    {query.data && allOrders.length === 0 && (
+      <EmptyState
+        icon={ShoppingBag}
+        tone="indigo"
+        title="لا توجد طلبات في هذه الفترة"
+        description="ستظهر هنا تلقائيًا أي طلبات يرسلها العملاء عبر واتساب خلال الفترة المحددة."
+      />
+    )}
     {query.data && allOrders.length > 0 && visibleOrders.length === 0 && (
-      <div className="table-empty">
-        لا توجد طلبات مطابقة للتصفية الحالية.
-        <div style={{ marginTop: 12 }}>
+      <EmptyState
+        icon={Search}
+        tone="amber"
+        title="لا توجد طلبات مطابقة للتصفية الحالية"
+        description="جرّب تغيير حالة الطلب أو مسح كلمة البحث لعرض جميع الطلبات."
+        action={
           <button type="button" className="secondary small-button" onClick={resetFilters}>
             <RotateCcw aria-hidden="true" /> عرض كل الطلبات
           </button>
-        </div>
-      </div>
+        }
+      />
     )}
 
     {pagedOrders.length > 0 && (

@@ -12,12 +12,14 @@ import {
   LuEye as Eye,
   LuPlus as Plus,
   LuShoppingBag as ShoppingBag,
+  LuTag as Tag,
   LuTrash2 as Trash2,
   LuX as X,
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { friendlyError, isConflictError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { ImageUploadField } from "../components/ImageUploadField";
 import { PageTitle, Skeleton } from "../components/PageTitle";
@@ -998,7 +1000,12 @@ export function OffersPage({ user }: { user?: User }) {
     {offersQuery.data && (
       <div className="order-list">
         {offersQuery.data.offers.length === 0 && (
-          <div className="table-empty">لا توجد عروض مسجلة بعد.</div>
+          <EmptyState
+            icon={Tag}
+            tone="violet"
+            title="لا توجد عروض مسجلة بعد"
+            description="أنشئ عرضك الترويجي الأول من النموذج الجانبي لزيادة الطلبات وإبراز الأصناف المميزة."
+          />
         )}
         {offersQuery.data.offers.map((offer, index) => (
           <article key={offer._id} className="order-card">

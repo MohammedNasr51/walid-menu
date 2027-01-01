@@ -6735,6 +6735,7 @@ html[data-theme="dark"] .sidebar-collapse-btn:hover {
   .title > button {
     width: fit-content;
     max-width: 100%;
+    align-self: flex-end;
   }
 
   .title .auto-publish-pill {
@@ -6758,6 +6759,26 @@ html[data-theme="dark"] .sidebar-collapse-btn:hover {
     justify-content: center;
     padding: 10px 14px;
   }
+
+  .settings-card-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .settings-card-head .tag-pill {
+    order: -1;
+    align-self: flex-end;
+  }
+}
+
+.settings-card-head .audit-actor {
+  align-items: flex-start;
+}
+
+.settings-card-head .tag-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .refresh-data-btn {
@@ -7142,4 +7163,90 @@ html[data-theme="dark"] .export-report-icon.excel {
     left: auto;
     right: 0;
   }
+}
+
+/* Unified Icon-Backed Empty States (Light & Dark Mode) */
+.empty-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 42px 24px;
+  border: 1px dashed #c2d4ce;
+  border-radius: 18px;
+  background: #f9fcfb;
+}
+
+.empty-state-box.is-compact {
+  padding: 28px 18px;
+  border-radius: 14px;
+}
+
+.empty-state-icon {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--tone-bg, #e6f3f0);
+  color: var(--tone-fg, #145755);
+  border: 1px solid var(--tone-border, #c5ded8);
+  margin-bottom: 4px;
+}
+
+.empty-state-box.is-compact .empty-state-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+
+.empty-state-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.empty-state-box.is-compact .empty-state-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.empty-state-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #102524;
+  line-height: 1.4;
+}
+
+.empty-state-box.is-compact .empty-state-title {
+  font-size: 14px;
+}
+
+.empty-state-desc {
+  margin: 0;
+  max-width: 400px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #465d5a;
+}
+
+.empty-state-action {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+html[data-theme="dark"] .empty-state-box {
+  background: #0d1f1e;
+  border-color: #294e4a;
+}
+
+html[data-theme="dark"] .empty-state-title {
+  color: #f1f8f6;
+}
+
+html[data-theme="dark"] .empty-state-desc {
+  color: #b4cdc7;
 }

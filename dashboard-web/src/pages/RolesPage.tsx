@@ -13,6 +13,7 @@ import {
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { RefreshButton } from "../components/RefreshButton";
@@ -343,7 +344,13 @@ export function RolesPage({ user }: { user: User }) {
         )}
 
         {query.data && roles.length === 0 && (
-          <div className="table-empty">لم يتم إنشاء أدوار مخصصة بعد. أنشئ أول دور من النموذج.</div>
+          <EmptyState
+            icon={ShieldCheck}
+            tone="violet"
+            compact
+            title="لم يتم إنشاء أدوار مخصصة بعد"
+            description="أنشئ أول دور من النموذج لتحديد صلاحيات كل موظف بدقة."
+          />
         )}
 
         <div className="order-list">

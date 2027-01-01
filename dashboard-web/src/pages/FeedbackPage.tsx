@@ -6,6 +6,8 @@ import {
   LuEye as Eye,
   LuEyeOff as EyeOff,
   LuLoaderCircle as LoaderCircle,
+  LuMessageSquare as MessageSquare,
+  LuMessageSquareHeart as MessageSquareHeart,
   LuMinus as Minus,
   LuRefreshCw as RefreshCw,
   LuThumbsDown as ThumbsDown,
@@ -16,6 +18,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxi
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
@@ -266,7 +269,13 @@ export function FeedbackPage({
           </div>
 
           {query.data.total === 0 ? (
-            <div className="table-empty">لا توجد تقييمات كافية لعرض الرسم البياني بعد.</div>
+            <EmptyState
+              icon={MessageSquareHeart}
+              tone="amber"
+              compact
+              title="لا توجد تقييمات في هذه الفترة بعد"
+              description="ستظهر نسب رضا العملاء والرسوم البيانية هنا فور إرسال أول تقييم."
+            />
           ) : (
             <div className="feedback-charts-grid">
               <div className="donut-wrap">
@@ -354,11 +363,21 @@ export function FeedbackPage({
                   </div>
                 </div>
                 {visibleComments.length === 0 ? (
-                  <div className="table-empty">
-                    {commentFilter === "approved"
-                      ? "لم تعتمد أي تعليقات للعرض في المنيو العام بعد."
-                      : "لا توجد تعليقات مكتوبة بعد."}
-                  </div>
+                  <EmptyState
+                    icon={MessageSquare}
+                    tone="teal"
+                    compact
+                    title={
+                      commentFilter === "approved"
+                        ? "لم تعتمد أي تعليقات للعرض العام بعد"
+                        : "لا توجد تعليقات مكتوبة في هذه الفترة"
+                    }
+                    description={
+                      commentFilter === "approved"
+                        ? "يمكنك اعتماد تعليقات العملاء الموافقين على النشر لتظهر في المنيو العام."
+                        : "ستظهر هنا أي ملاحظات أو تعليقات يتركها العملاء على تجربة المنيو."
+                    }
+                  />
                 ) : (
                   <div className="feedback-comments">
                     {visibleComments.map((item) => {

@@ -16,6 +16,7 @@ import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts"
 import { apiRequest } from "../api/client";
 import { friendlyError } from "../api/errors";
 import { ChartHost } from "../components/ChartHost";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
@@ -372,7 +373,13 @@ export function AnalyticsPage() {
             </div>
           </div>
           {chartSeries.points.length === 0 ? (
-            <div className="table-empty">لا توجد بيانات مسجلة خلال الفترة المختارة.</div>
+            <EmptyState
+              icon={Activity}
+              tone="indigo"
+              compact
+              title="لا توجد بيانات مسجلة خلال الفترة المختارة"
+              description="ستظهر حركة التفاعل هنا تلقائيًا بمجرد زيارة العملاء للمنيو."
+            />
           ) : (
             <ChartHost height={260}>
               <AreaChart
@@ -421,7 +428,13 @@ export function AnalyticsPage() {
               يُحسب هذا الترتيب من الطلبات المسجلة فعليًا في النظام وليس من مجرد النقرات.
             </p>
             {query.data.mostRequestedProducts.length === 0 ? (
-              <div className="table-empty">لا توجد طلبات محفوظة خلال هذه الفترة.</div>
+              <EmptyState
+                icon={ShoppingBag}
+                tone="teal"
+                compact
+                title="لا توجد طلبات محفوظة خلال هذه الفترة"
+                description="ستظهر الأصناف الأكثر طلبًا بمجرد تسجيل طلبات جديدة."
+              />
             ) : (
               <ul className="ranking-list">
                 {query.data.mostRequestedProducts.map((item) => (
@@ -448,7 +461,13 @@ export function AnalyticsPage() {
               مؤشر اهتمام العملاء قبل إرسال الطلب (لا يُعد مبيعات مؤكدة).
             </p>
             {query.data.productInterest.length === 0 ? (
-              <div className="table-empty">لا توجد بيانات تفاعل للمنتجات خلال هذه الفترة.</div>
+              <EmptyState
+                icon={Sparkles}
+                tone="violet"
+                compact
+                title="لا توجد بيانات تفاعل للمنتجات خلال هذه الفترة"
+                description="ستظهر المنتجات الأكثر مشاهدة وإضافة للسلة هنا."
+              />
             ) : (
               <ul className="ranking-list">
                 {query.data.productInterest.map((item) => (

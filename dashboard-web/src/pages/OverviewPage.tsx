@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { IconType } from "react-icons";
 import {
+  LuActivity as Activity,
   LuCakeSlice as CakeSlice,
   LuCheck as Check,
   LuClock as Clock,
@@ -21,6 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts";
 import { apiRequest, publicMenuUrl } from "../api/client";
 import { ChartHost } from "../components/ChartHost";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle } from "../components/PageTitle";
 import { RefreshButton } from "../components/RefreshButton";
@@ -289,7 +291,13 @@ export function OverviewPage({
               </button>
             </div>
           ) : activitySeries.length === 0 ? (
-            <div className="table-empty">لا توجد بيانات تفاعل خلال هذه الفترة بعد.</div>
+            <EmptyState
+              icon={Activity}
+              tone="indigo"
+              compact
+              title="لا توجد بيانات تفاعل خلال هذه الفترة بعد"
+              description="جرّب اختيار فترة أطول أو تابع النشاط بعد زيارة العملاء للمنيو."
+            />
           ) : (
             <ChartHost height={230}>
               <AreaChart data={activitySeries} margin={{ top: 10, right: 12, left: 0, bottom: 4 }}>

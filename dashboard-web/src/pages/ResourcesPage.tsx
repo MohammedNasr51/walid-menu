@@ -20,6 +20,7 @@ import { friendlyError } from "../api/errors";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateResourceModal } from "../components/CreateResourceModal";
 import { DeliveryTimingCard } from "../components/DeliveryTimingCard";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { RefreshButton } from "../components/RefreshButton";
@@ -475,16 +476,51 @@ export function ResourcesPage({ type, user }: { type: ResourceType; user?: User 
         />
       )}
       {!query.isLoading && !query.isError && visibleItems.length === 0 && (
-        <div className="table-empty">
-          لا توجد عناصر مطابقة
-          {hasActiveFilters && (
-            <div style={{ marginTop: 12 }}>
+        <EmptyState
+          icon={
+            hasActiveFilters
+              ? Search
+              : type === "products"
+                ? CakeSlice
+                : type === "categories"
+                  ? Layers3
+                  : MapPin
+          }
+          tone={
+            hasActiveFilters
+              ? "amber"
+              : type === "products"
+                ? "teal"
+                : type === "categories"
+                  ? "indigo"
+                  : "sky"
+          }
+          title={
+            hasActiveFilters
+              ? "لا توجد عناصر مطابقة للتصفية الحالية"
+              : type === "products"
+                ? "لا توجد منتجات مسجلة بعد"
+                : type === "categories"
+                  ? "لا توجد أقسام مسجلة بعد"
+                  : "لا توجد فروع مسجلة بعد"
+          }
+          description={
+            hasActiveFilters
+              ? "جرّب تعديل كلمة البحث أو مسح الفلاتر المحددة لعرض جميع العناصر."
+              : `ابدأ بإضافة أول ${labels[type].singular} ليظهر مباشرة على المنيو العام.`
+          }
+          action={
+            hasActiveFilters ? (
               <button type="button" className="secondary small-button" onClick={() => setFilters(DEFAULT_RESOURCE_FILTERS)}>
                 <RotateCcw aria-hidden="true" /> عرض كل العناصر
               </button>
-            </div>
-          )}
-        </div>
+            ) : canEdit ? (
+              <button type="button" className="primary small-button" onClick={() => setFormItem("new")}>
+                <Plus aria-hidden="true" /> إضافة {labels[type].singular}
+              </button>
+            ) : undefined
+          }
+        />
       )}
     </div>
 

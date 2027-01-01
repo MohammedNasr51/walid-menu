@@ -6,6 +6,7 @@ import {
   LuCakeSlice as CakeSlice,
   LuChevronDown as ChevronDown,
   LuCircleCheck as CheckCircle2,
+  LuClipboardList as ClipboardList,
   LuCloudUpload as CloudUpload,
   LuCopy as Copy,
   LuKeyRound as KeyRound,
@@ -30,6 +31,7 @@ import {
 } from "react-icons/lu";
 import { apiRequest } from "../api/client";
 import { buildAuditChangeRows, formatAuditSummary } from "../auditFormat";
+import { EmptyState } from "../components/EmptyState";
 import { ExportReportMenu } from "../components/ExportReportMenu";
 import { PageTitle, Skeleton } from "../components/PageTitle";
 import { PeriodFilter } from "../components/PeriodFilter";
@@ -355,7 +357,14 @@ export function AuditLogsPage({
       </div>
     )}
 
-    {query.data && visibleLogs.length === 0 && <div className="table-empty">لا توجد سجلات مطابقة بعد.</div>}
+    {query.data && visibleLogs.length === 0 && (
+      <EmptyState
+        icon={ClipboardList}
+        tone="slate"
+        title="لا توجد سجلات نشاط في هذه الفترة"
+        description="جرّب اختيار فترة أوسع أو تغيير تصفية القسم والدور لعرض السجلات السابقة."
+      />
+    )}
 
     <div className="order-list">
       {visibleLogs.map((entry) => {
