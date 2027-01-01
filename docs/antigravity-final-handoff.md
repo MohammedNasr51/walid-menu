@@ -1012,6 +1012,11 @@
   - Aligned `.title > button` (`استعادة الكل للافتراضي`) to the left on mobile (`align-self: flex-end`).
   - Fixed `.settings-card-head` on mobile (`<= 640px`) so `.tag-pill` (`التوصيل متاح الآن`) stays single-line at the top-left (`order: -1; align-self: flex-end; white-space: nowrap`) and `.audit-actor` aligns its icon cleanly to the top (`align-items: flex-start`).
 
+### 1.96 Stretch Analytics Empty State to Full Card Height (2027-01-01)
+
+- **Balanced Analytics Cards (`dashboard-web/src/crud.css`):**
+  - Made `.insights-grid > .order-card` a flex column and gave `.insights-grid .empty-state-box` `flex: 1` so empty Analytics cards fill their stretched height and vertically center their icon and copy next to populated sibling cards.
+
 ---
 
 ## 2. Key File Map

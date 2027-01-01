@@ -7238,6 +7238,16 @@ html[data-theme="dark"] .export-report-icon.excel {
   gap: 8px;
 }
 
+.insights-grid > .order-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.insights-grid .empty-state-box {
+  flex: 1;
+  margin-top: 12px;
+}
+
 html[data-theme="dark"] .empty-state-box {
   background: #0d1f1e;
   border-color: #294e4a;
