@@ -449,8 +449,8 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
       <h2 id="feedback-title">{ar ? "هل أعجبتك تجربة المنيو الإلكتروني؟" : "Did you enjoy the experience of this e-menu?"}</h2>
       <p>
         {ar
-          ? "ساعدنا على تطوير تجربة التصفح والطلب. الاسم ورقم الهاتف اختياريان تمامًا، اتركهما فقط إذا واجهت مشكلة وتريد منا التواصل معك."
-          : "Help us improve your browsing and ordering experience. Name and phone number are completely optional—only include them if you had an issue and would like us to call you."}
+          ? "شاركنا رأيك في تجربة التصفح والطلب؛ يسعدنا سماع ما أعجبك أو أي اقتراح لتحسين المنيو. الاسم ورقم الهاتف اختياريان تمامًا."
+          : "Share your thoughts on browsing and ordering — we’d love to hear what you enjoyed or how we can make it even better. Name and phone are completely optional."}
       </p>
     </div>
     {submitted ? <div className="feedback-success" role="status"><CircleCheck aria-hidden="true" />{ar ? "شكرًا لرأيك!" : "Thank you for your feedback!"}</div> :
@@ -465,7 +465,7 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
           )}</div>
         </fieldset>
         <label className="feedback-comment">{ar ? "تعليق إضافي (اختياري)" : "Additional comment (optional)"}
-          <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "اكتب اقتراحك أو أي مشكلة واجهتك هنا…" : "Write a suggestion or any issue you faced here…"} />
+          <textarea maxLength={500} value={comment} onChange={(event) => setComment(event.target.value)} placeholder={ar ? "شاركنا ما أعجبك، اقتراحك، أو أي ملاحظة لتحسين تجربتك…" : "Share what you loved, a suggestion, or anything we can improve…"} />
         </label>
         <label className="feedback-public-consent">
           <input type="checkbox" checked={allowPublicReview} onChange={(event) => setAllowPublicReview(event.target.checked)} />
@@ -474,8 +474,8 @@ export function FeedbackSection({ language, reviews = [] }: { language: Language
         <div className="feedback-contact-block">
           <small className="feedback-contact-hint">
             {ar
-              ? "واجهت مشكلة وتريد منا التواصل معك؟ (اختياري)"
-              : "Had an issue and want us to follow up? (optional)"}
+              ? "تحب تشارك اسمك أو نتابع معك بخصوص رأيك؟ (اختياري)"
+              : "Want to include your name or have us follow up with you? (optional)"}
           </small>
           <div className="feedback-contact-grid">
             <label className="feedback-field">

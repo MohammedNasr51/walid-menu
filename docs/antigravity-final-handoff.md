@@ -981,6 +981,11 @@
 - **Identity Section Reset Button Alignment (`dashboard-web/src/identity.css`):**
   - Added `margin-inline-start: auto` on `.identity-section-reset` so **استعادة الافتراضي** stays anchored on the left side of the section header even when wrapping on narrow screens.
 
+### 1.91 Balanced Feedback Form Copy & Placeholders (2027-01-01)
+
+- **Welcoming Bilingual Feedback Prompts (`menu-web/src/components/FeedbackSection.tsx`):**
+  - Updated the Arabic & English feedback intro text, comment textarea placeholder (`شاركنا ما أعجبك، اقتراحك، أو أي ملاحظة لتحسين تجربتك…`), and optional contact hint so guests are encouraged to share positive experiences alongside suggestions and improvement notes.
+
 ---
 
 ## 2. Key File Map
