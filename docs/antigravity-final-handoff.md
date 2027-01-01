@@ -967,6 +967,11 @@
   - Elevated Light Mode (`#eef3f1` canvas, `#cbd9d4` borders, `#455c59` muted ink, `#8a561c` eyebrows) and Dark Mode (`#071211` canvas, `#122827` cards, `#2b5450` borders, `#f1f8f6` / `#b8d0ca` ink) contrast to WCAG AA+.
   - Added `feedback: "آراء العملاء"` badge mapping in `AuditLogsPage.tsx` and translated guest-review approval/hide, bulk menu import summaries, working-hours/delivery summaries, and raw camelCase keys (`approvedForPublic`, `mode`, `categoriesCreated`, `productsCreated`, `productsUpdated`, `productsSkipped`, etc.) into plain Arabic in `auditFormat.ts`.
 
+### 1.89 Unified Dashboard Page-Header Action Button Sizing (2027-01-01)
+
+- **Consistent Header Action Row (`dashboard-web/src/crud.css`):**
+  - Standardized all buttons inside `.title .page-title-actions` and `.title .resource-title-actions` (`+ إضافة منتج`, `+ إضافة قسم`, `+ إضافة فرع`, `استيراد منيو`, `تحديث البيانات`, and `تصدير تقرير`) to a uniform `44px` height, `0 16px` padding, `13.5px` font size, and `12px` border-radius so primary and secondary controls align evenly across all viewports.
+
 ---
 
 ## 2. Key File Map

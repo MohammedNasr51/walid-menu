@@ -6662,17 +6662,33 @@ html[data-theme="dark"] .sidebar-collapse-btn:hover {
    WCAG AA+ Light & Dark Contrast Refinement + Page Actions + Analytics Scope + Exports
    ============================================================================ */
 
-.page-title-actions {
+.page-title-actions,
+.resource-title-actions {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
+.title .page-title-actions > button,
+.title .page-title-actions .export-report-trigger,
+.title .resource-title-actions > button,
+.title .resource-title-actions .export-report-trigger,
+.page-title-actions > button,
+.page-title-actions .export-report-trigger,
+.resource-title-actions > button,
+.resource-title-actions .export-report-trigger {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  line-height: 1;
+  border-radius: 12px;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
 .refresh-data-btn {
-  min-height: 40px;
-  padding: 8px 14px;
-  font-size: 13px;
   white-space: nowrap;
 }
 
@@ -6704,9 +6720,6 @@ html[data-theme="dark"] .sidebar-collapse-btn:hover {
 }
 
 .export-report-trigger {
-  min-height: 40px;
-  padding: 8px 14px;
-  font-size: 13px;
   white-space: nowrap;
   gap: 7px;
 }
