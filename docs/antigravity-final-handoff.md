@@ -986,6 +986,11 @@
 - **Welcoming Bilingual Feedback Prompts (`menu-web/src/components/FeedbackSection.tsx`):**
   - Updated the Arabic & English feedback intro text, comment textarea placeholder (`شاركنا ما أعجبك، اقتراحك، أو أي ملاحظة لتحسين تجربتك…`), and optional contact hint so guests are encouraged to share positive experiences alongside suggestions and improvement notes.
 
+### 1.92 Remove Analytics Local-Scope Banner (2027-01-01)
+
+- **Cleaner Analytics Header (`dashboard-web/src/pages/AnalyticsPage.tsx`):**
+  - Removed the `.analytics-scope-banner` info box from `AnalyticsPage.tsx` (while keeping server-side strict local-region filtering active in `api-server/src/geo-region.ts`) and pruned the unused `MapPin`/`RefreshCw` imports.
+
 ---
 
 ## 2. Key File Map

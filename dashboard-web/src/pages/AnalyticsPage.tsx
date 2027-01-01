@@ -5,9 +5,7 @@ import {
   LuCircleCheck as CheckCircle2,
   LuEye as Eye,
   LuLoaderCircle as LoaderCircle,
-  LuMapPin as MapPin,
   LuMousePointerClick as MousePointerClick,
-  LuRefreshCw as RefreshCw,
   LuShoppingBag as ShoppingBag,
   LuShoppingCart as ShoppingCart,
   LuSparkles as Sparkles,
@@ -235,12 +233,6 @@ export function AnalyticsPage() {
         </div>
       }
     />
-    <div className="analytics-scope-banner" role="note">
-      <MapPin aria-hidden="true" />
-      <span>
-        <strong>نطاق الزيارات المحلية فقط:</strong> تُحسب زيارات وتفاعلات المنيو من <strong>المنزلة، الدقهلية والمدن المجاورة (~75 كم)</strong> فقط، مع استبعاد الزيارات من خارج النطاق.
-      </span>
-    </div>
     <p className="orders-explain">
       النقرات على زر واتساب وبدايات الطلب تمثّل محاولات طلب فقط وليست مبيعات مؤكدة؛ المبيعات المؤكدة هي الطلبات التي أكدها فريق العمل يدويًا.
     </p>
