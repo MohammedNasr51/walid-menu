@@ -5,7 +5,7 @@ import { recordAudit } from "../audit.ts";
 import { bumpMenuCacheVersion } from "../menu-cache.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { requireAuth, requirePasswordReady, requirePermission } from "../middleware/auth.ts";
-import { AnalyticsBucket, Feedback, Order, Product } from "../models.ts";
+import { AnalyticsBucket, AnalyticsHourlyBucket, Feedback, Order, Product } from "../models.ts";
 import type { AuthenticatedRequest } from "../types.ts";
 import { toUtcBucketDate } from "./public-insights.routes.ts";
 
@@ -72,7 +72,12 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
 
   const tenantId = request.user!.tenantId;
 
-  const [buckets, orders] = await Promise.all([
+  const isSingleDay = from === to;
+  const canQueryHourly =
+    isSingleDay &&
+    (mongoose.connection.readyState === 1 || typeof (AnalyticsHourlyBucket.find as any).mock === "object");
+
+  const [buckets, orders, hourlyBuckets] = await Promise.all([
     AnalyticsBucket.find(
       {
         tenantId,
@@ -94,6 +99,16 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
         "items.quantity": 1,
       },
     ).lean(),
+    canQueryHourly
+      ? AnalyticsHourlyBucket.find(
+          {
+            tenantId,
+            bucketDate: from,
+            geoScope: { $ne: "outside" },
+          },
+          { hour: 1, type: 1, count: 1 },
+        ).lean()
+      : Promise.resolve([]),
   ]);
 
   let menuViews = 0;
@@ -233,6 +248,35 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
 
   const dailySeries = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
+  let hourlySeries: Array<{
+    hour: number;
+    menuViews: number;
+    productViews: number;
+    addToCart: number;
+    checkoutClicks: number;
+  }> | undefined;
+
+  if (isSingleDay) {
+    const hours = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      menuViews: 0,
+      productViews: 0,
+      addToCart: 0,
+      checkoutClicks: 0,
+    }));
+    for (const hb of hourlyBuckets as Array<Record<string, any>>) {
+      const hour = Number(hb.hour);
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+      const count = Number(hb.count) || 0;
+      const slot = hours[hour];
+      if (hb.type === "menu_view") slot.menuViews += count;
+      else if (hb.type === "product_view") slot.productViews += count;
+      else if (hb.type === "add_to_cart") slot.addToCart += count;
+      else if (hb.type === "checkout_click") slot.checkoutClicks += count;
+    }
+    hourlySeries = hours;
+  }
+
   response.json({
     range: { from, to },
     regionScope: {
@@ -253,6 +297,7 @@ dashboardInsightsRouter.get("/analytics", requirePermission("analytics", "view")
     mostRequestedProducts,
     productInterest,
     dailySeries,
+    ...(hourlySeries ? { hourlySeries } : {}),
   });
 }));
 

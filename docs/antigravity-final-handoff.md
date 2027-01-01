@@ -991,6 +991,13 @@
 - **Cleaner Analytics Header (`dashboard-web/src/pages/AnalyticsPage.tsx`):**
   - Removed the `.analytics-scope-banner` info box from `AnalyticsPage.tsx` (while keeping server-side strict local-region filtering active in `api-server/src/geo-region.ts`) and pruned the unused `MapPin`/`RefreshCw` imports.
 
+### 1.93 Filter-Adaptive Chart X-Axis (Hours / Days / Months) & Hourly Analytics Buckets (2027-01-01)
+
+- **Hourly Analytics Persistence (`api-server/src/models.ts`, `routes/public-insights.routes.ts`, `routes/dashboard-insights.routes.ts`):**
+  - Added `AnalyticsHourlyBucket` (`{ tenantId, bucketDate, hour, type, geoScope, count }`) populated in Cairo local time (`Africa/Cairo`, `0..23`) alongside daily `AnalyticsBucket` writes, and returned a 24-hour `hourlySeries` array on single-day (`from === to`) analytics queries.
+- **Full-Calendar Adaptive Chart Axis (`dashboard-web/src/dateRange.ts`, `dateRange.test.ts`, `types.ts`, `demo/demoSandbox.ts`, `pages/AnalyticsPage.tsx`, `pages/OverviewPage.tsx`):**
+  - Upgraded `aggregateSeries` to fill complete calendar slots matching the active filter: 24 hours (`12 ص`…`11 م`) for a single day, every weekday + date (`السبت 1/1`…) for week spans (`2–10` days), every calendar day (`1 يناير`…) for month spans (`11–62` days), and all 12 Arabic months (`يناير`…`ديسمبر`) for year spans (`> 62` days), with `interval="preserveStartEnd"` / `minTickGap={16}` on Recharts `<XAxis>` and hourly demo data in `demoSandbox.ts`.
+
 ---
 
 ## 2. Key File Map

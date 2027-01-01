@@ -117,8 +117,14 @@ export function OverviewPage({
   }, [data]);
   const activeSlices = useMemo(() => catalogBreakdown.filter((item) => item.value > 0), [catalogBreakdown]);
   const aggregatedActivity = useMemo(
-    () => aggregateSeries(activityQuery.data?.dailySeries ?? [], activityRange.from, activityRange.to),
-    [activityQuery.data?.dailySeries, activityRange.from, activityRange.to],
+    () =>
+      aggregateSeries(
+        activityQuery.data?.dailySeries ?? [],
+        activityRange.from,
+        activityRange.to,
+        activityQuery.data?.hourlySeries,
+      ),
+    [activityQuery.data?.dailySeries, activityQuery.data?.hourlySeries, activityRange.from, activityRange.to],
   );
   const activitySeries = aggregatedActivity.points;
 
@@ -231,9 +237,11 @@ export function OverviewPage({
             <div>
               <h3>نشاط المنيو · {OVERVIEW_PERIOD_LABELS[activityPeriod]}</h3>
               <p className="orders-explain">
-                {aggregatedActivity.granularity === "month"
-                  ? "الزيارات الشهرية وإضافات السلة ونقرات زر واتساب."
-                  : "الزيارات اليومية وإضافات السلة ونقرات زر واتساب."}
+                {aggregatedActivity.granularity === "hour"
+                  ? "الزيارات بالساعة وإضافات السلة ونقرات زر واتساب."
+                  : aggregatedActivity.granularity === "month"
+                    ? "الزيارات الشهرية وإضافات السلة ونقرات زر واتساب."
+                    : "الزيارات اليومية وإضافات السلة ونقرات زر واتساب."}
               </p>
             </div>
             <div className="overview-period-tabs" role="group" aria-label="فترة نشاط المنيو">
@@ -296,7 +304,7 @@ export function OverviewPage({
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={16} tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={32} />
                 <Tooltip
                   contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }}

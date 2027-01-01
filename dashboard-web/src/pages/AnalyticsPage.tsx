@@ -141,8 +141,8 @@ export function AnalyticsPage() {
   });
 
   const chartSeries = useMemo(
-    () => aggregateSeries(query.data?.dailySeries ?? [], period.from, period.to),
-    [query.data?.dailySeries, period.from, period.to],
+    () => aggregateSeries(query.data?.dailySeries ?? [], period.from, period.to, query.data?.hourlySeries),
+    [query.data?.dailySeries, query.data?.hourlySeries, period.from, period.to],
   );
 
   const health = useMemo(
@@ -205,7 +205,12 @@ export function AnalyticsPage() {
                     ]),
                   },
                   {
-                    title: chartSeries.granularity === "month" ? "التسلسل الشهري للتفاعل" : "التسلسل اليومي للتفاعل",
+                    title:
+                      chartSeries.granularity === "hour"
+                        ? "التسلسل بالساعة للتفاعل"
+                        : chartSeries.granularity === "month"
+                          ? "التسلسل الشهري للتفاعل"
+                          : "التسلسل اليومي للتفاعل",
                     columns: [
                       { header: "التاريخ" },
                       { header: "زيارات المنيو", align: "center" },
@@ -338,11 +343,19 @@ export function AnalyticsPage() {
         <section className="order-card chart-card">
           <div className="chart-head">
             <div>
-              <h3>{chartSeries.granularity === "month" ? "حركة التفاعل الشهرية" : "حركة التفاعل اليومية"}</h3>
+              <h3>
+                {chartSeries.granularity === "hour"
+                  ? "حركة التفاعل بالساعة"
+                  : chartSeries.granularity === "month"
+                    ? "حركة التفاعل الشهرية"
+                    : "حركة التفاعل اليومية"}
+              </h3>
               <p className="orders-explain">
-                {chartSeries.granularity === "month"
-                  ? "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب شهرًا بشهر."
-                  : "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم."}
+                {chartSeries.granularity === "hour"
+                  ? "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب ساعة بساعة خلال اليوم."
+                  : chartSeries.granularity === "month"
+                    ? "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب شهرًا بشهر."
+                    : "مقارنة الزيارات وعرض المنتجات وإضافات السلة ونقرات زر الطلب يومًا بيوم."}
               </p>
             </div>
             <div className="chart-legend">
@@ -371,7 +384,7 @@ export function AnalyticsPage() {
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e7eeec" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
+                <XAxis dataKey="label" interval="preserveStartEnd" minTickGap={16} tick={{ fontSize: 11, fill: "#5a6f6c" }} axisLine={false} tickLine={false} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#7a8d89" }} axisLine={false} tickLine={false} width={34} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #dde7e4", direction: "rtl" }} />
                 <Area type="monotone" dataKey="menuViews" name="زيارات المنيو" stroke="#4c5fd5" strokeWidth={2.5} fill="url(#anViewsGrad)" isAnimationActive={false} />

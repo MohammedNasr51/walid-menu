@@ -1359,6 +1359,22 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
     const cancelledOrders = state.orders.filter((o) => o.status === "cancelled").length;
     const pendingOrders = state.orders.filter((o) => o.status === "whatsapp_opened").length;
 
+    const isSingleDay = Boolean(from && to && from === to);
+    const hourlyWeights = [
+      0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 4, 5,
+      6, 8, 9, 8, 7, 9, 11, 13, 12, 9, 6, 3,
+    ];
+    const weightSum = hourlyWeights.reduce((a, b) => a + b, 0) || 1;
+    const hourlySeries = isSingleDay
+      ? hourlyWeights.map((w, hour) => ({
+          hour,
+          menuViews: Math.round((menuViews * w) / weightSum),
+          productViews: Math.round((productViews * w) / weightSum),
+          addToCart: Math.round((addToCart * w) / weightSum),
+          checkoutClicks: Math.round((checkoutClicks * w) / weightSum),
+        }))
+      : undefined;
+
     const analytics: AnalyticsData = {
       range: { from, to },
       summary: {
@@ -1382,6 +1398,7 @@ export async function handleDemoApiRequest<T>(path: string, options?: RequestIni
         { productId: "demo-prod-3", name: { ar: "تورتة شوكولاتة بلجيكية", en: "Belgian Chocolate Cake" }, productViews: 140, addToCart: 44 },
       ],
       dailySeries: series,
+      ...(hourlySeries ? { hourlySeries } : {}),
     };
     return analytics as T;
   }

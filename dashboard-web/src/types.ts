@@ -99,6 +99,13 @@ export type AnalyticsData = {
     addToCart: number;
     checkoutClicks: number;
   }>;
+  hourlySeries?: Array<{
+    hour: number;
+    menuViews: number;
+    productViews: number;
+    addToCart: number;
+    checkoutClicks: number;
+  }>;
 };
 export type FeedbackData = {
   total: number;

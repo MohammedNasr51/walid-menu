@@ -119,31 +119,108 @@ export type SeriesPoint = {
   checkoutClicks: number;
 };
 
+export type HourlySeriesPoint = {
+  hour: number;
+  menuViews: number;
+  productViews: number;
+  addToCart: number;
+  checkoutClicks: number;
+};
+
 export type ChartPoint = SeriesPoint & { label: string };
+
+export function formatArabicHourLabel(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  if (h === 0) return "12 ص";
+  if (h < 12) return `${h} ص`;
+  if (h === 12) return "12 م";
+  return `${h - 12} م`;
+}
 
 export function aggregateSeries<T extends SeriesPoint>(
   series: T[],
   from: string,
   to: string,
-): { granularity: "day" | "month"; points: ChartPoint[] } {
+  hourlySeries?: HourlySeriesPoint[],
+): { granularity: "hour" | "day" | "month"; points: ChartPoint[] } {
   const fromDate = from ? new Date(`${from}T00:00:00Z`) : null;
   const toDate = to ? new Date(`${to}T00:00:00Z`) : null;
-  const daySpan =
-    fromDate && toDate && !Number.isNaN(fromDate.getTime()) && !Number.isNaN(toDate.getTime())
-      ? Math.round((toDate.getTime() - fromDate.getTime()) / 86_400_000) + 1
-      : series.length;
+  const hasValidRange = Boolean(
+    fromDate &&
+      toDate &&
+      !Number.isNaN(fromDate.getTime()) &&
+      !Number.isNaN(toDate.getTime()) &&
+      fromDate.getTime() <= toDate.getTime(),
+  );
+  const daySpan = hasValidRange
+    ? Math.round((toDate!.getTime() - fromDate!.getTime()) / 86_400_000) + 1
+    : series.length;
 
+  // 1. Single day -> 24-hour X-axis (12 ص .. 11 م)
+  if (hasValidRange && daySpan === 1) {
+    const byHour = new Map<number, HourlySeriesPoint>();
+    for (const point of hourlySeries ?? []) {
+      const h = Number(point.hour);
+      if (Number.isInteger(h) && h >= 0 && h <= 23) {
+        byHour.set(h, point);
+      }
+    }
+    const points: ChartPoint[] = Array.from({ length: 24 }, (_, hour) => {
+      const found = byHour.get(hour);
+      const hh = String(hour).padStart(2, "0");
+      return {
+        date: `${from}T${hh}:00`,
+        label: formatArabicHourLabel(hour),
+        menuViews: Number(found?.menuViews) || 0,
+        productViews: Number(found?.productViews) || 0,
+        addToCart: Number(found?.addToCart) || 0,
+        checkoutClicks: Number(found?.checkoutClicks) || 0,
+      };
+    });
+    return { granularity: "hour", points };
+  }
+
+  // 2. Year / >62 days -> Month-by-month X-axis covering every month in range
   if (daySpan > 62) {
     const byMonth = new Map<string, ChartPoint>();
+    const multiYear = hasValidRange && fromDate!.getUTCFullYear() !== toDate!.getUTCFullYear();
+
+    const buildMonthLabel = (monthKey: string) => {
+      const parsed = new Date(`${monthKey}-01T00:00:00Z`);
+      if (Number.isNaN(parsed.getTime())) return monthKey;
+      return multiYear
+        ? parsed.toLocaleDateString("ar-EG", { month: "short", year: "numeric", timeZone: "UTC" })
+        : parsed.toLocaleDateString("ar-EG", { month: "short", timeZone: "UTC" });
+    };
+
+    if (hasValidRange) {
+      let y = fromDate!.getUTCFullYear();
+      let m = fromDate!.getUTCMonth();
+      const endY = toDate!.getUTCFullYear();
+      const endM = toDate!.getUTCMonth();
+      while (y < endY || (y === endY && m <= endM)) {
+        const monthKey = `${y}-${String(m + 1).padStart(2, "0")}`;
+        byMonth.set(monthKey, {
+          date: monthKey,
+          label: buildMonthLabel(monthKey),
+          menuViews: 0,
+          productViews: 0,
+          addToCart: 0,
+          checkoutClicks: 0,
+        });
+        m += 1;
+        if (m >= 12) {
+          m = 0;
+          y += 1;
+        }
+      }
+    }
+
     for (const point of series) {
       const monthKey = point.date.slice(0, 7);
-      const parsed = new Date(`${monthKey}-01T00:00:00Z`);
-      const label = Number.isNaN(parsed.getTime())
-        ? monthKey
-        : parsed.toLocaleDateString("ar-EG", { month: "short", year: "numeric", timeZone: "UTC" });
       const existing = byMonth.get(monthKey) ?? {
         date: monthKey,
-        label,
+        label: buildMonthLabel(monthKey),
         menuViews: 0,
         productViews: 0,
         addToCart: 0,
@@ -155,20 +232,51 @@ export function aggregateSeries<T extends SeriesPoint>(
       existing.checkoutClicks += Number(point.checkoutClicks) || 0;
       byMonth.set(monthKey, existing);
     }
+
     return {
       granularity: "month",
       points: Array.from(byMonth.values()).sort((a, b) => a.date.localeCompare(b.date)),
     };
   }
 
+  // 3. Week (2..10 days) or Month (11..62 days) -> Day-by-day X-axis covering every day in range
+  const isWeekSpan = daySpan <= 10;
+  const formatDayLabel = (iso: string) => {
+    const parsed = new Date(`${iso}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    if (isWeekSpan) {
+      return parsed.toLocaleDateString("ar-EG", { weekday: "short", day: "numeric", month: "numeric", timeZone: "UTC" });
+    }
+    return parsed.toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
+  };
+
+  if (hasValidRange) {
+    const byDate = new Map<string, T>();
+    for (const point of series) byDate.set(point.date, point);
+
+    const points: ChartPoint[] = [];
+    const cursor = new Date(fromDate!.getTime());
+    while (cursor.getTime() <= toDate!.getTime()) {
+      const iso = formatUtcDate(cursor);
+      const found = byDate.get(iso);
+      points.push({
+        date: iso,
+        label: formatDayLabel(iso),
+        menuViews: Number(found?.menuViews) || 0,
+        productViews: Number(found?.productViews) || 0,
+        addToCart: Number(found?.addToCart) || 0,
+        checkoutClicks: Number(found?.checkoutClicks) || 0,
+      });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return { granularity: "day", points };
+  }
+
   return {
     granularity: "day",
-    points: series.map((point) => {
-      const parsed = new Date(`${point.date}T00:00:00Z`);
-      const label = Number.isNaN(parsed.getTime())
-        ? point.date
-        : parsed.toLocaleDateString("ar-EG", { day: "numeric", month: "short", timeZone: "UTC" });
-      return { ...point, label };
-    }),
+    points: series.map((point) => ({
+      ...point,
+      label: formatDayLabel(point.date),
+    })),
   };
 }

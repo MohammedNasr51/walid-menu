@@ -5,7 +5,7 @@ import { z } from "zod";
 import { classifyVisitorRegion } from "../geo-region.ts";
 import { asyncHandler } from "../middleware/async-handler.ts";
 import { getVisitorIpKey } from "../middleware/rate-limit-ip.ts";
-import { AnalyticsBucket, Feedback, Product, Tenant } from "../models.ts";
+import { AnalyticsBucket, AnalyticsHourlyBucket, Feedback, Product, Tenant } from "../models.ts";
 
 export const ANALYTICS_EVENT_TYPES = [
   "menu_view",
@@ -38,6 +38,22 @@ export function toUtcBucketDate(now = new Date()): string {
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const day = String(now.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+export function toCairoHour(now = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Africa/Cairo",
+      hour: "2-digit",
+      hour12: false,
+    }).formatToParts(now);
+    const hourStr = parts.find((p) => p.type === "hour")?.value ?? "0";
+    const parsed = Number(hourStr);
+    if (Number.isFinite(parsed)) return parsed % 24;
+  } catch {
+    /* Fallback to UTC+2 when ICU timeZone data is unavailable. */
+  }
+  return (now.getUTCHours() + 2) % 24;
 }
 
 export type PublicInsightsLimiterOptions = {
@@ -117,6 +133,20 @@ export function createPublicInsightsRouter(options: PublicInsightsLimiterOptions
       { $inc: { count: 1 }, $setOnInsert: { geoScope: "local" } },
       { upsert: true, new: true },
     );
+
+    if (mongoose.connection.readyState === 1 || typeof (AnalyticsHourlyBucket.findOneAndUpdate as any).mock === "object") {
+      const hour = toCairoHour();
+      await AnalyticsHourlyBucket.findOneAndUpdate(
+        {
+          tenantId: tenant._id,
+          bucketDate,
+          hour,
+          type: parsed.type,
+        },
+        { $inc: { count: 1 }, $setOnInsert: { geoScope: "local" } },
+        { upsert: true, new: true },
+      );
+    }
 
     response.status(202).json({
       recorded: true,

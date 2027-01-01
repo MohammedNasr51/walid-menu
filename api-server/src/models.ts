@@ -329,6 +329,26 @@ export const AnalyticsBucket = mongoose.model(
     .index({ tenantId: 1, bucketDate: 1, type: 1, productId: 1 }, { unique: true })
     .index({ tenantId: 1, bucketDate: -1 }),
 );
+export const AnalyticsHourlyBucket = mongoose.model(
+  "AnalyticsHourlyBucket",
+  new mongoose.Schema(
+    {
+      ...base,
+      bucketDate: { type: String, required: true },
+      hour: { type: Number, required: true, min: 0, max: 23 },
+      type: {
+        type: String,
+        enum: ["menu_view", "product_view", "add_to_cart", "checkout_click"],
+        required: true,
+      },
+      geoScope: { type: String, enum: ["local", "outside"], default: "local" },
+      count: { type: Number, required: true, default: 0 },
+    },
+    { timestamps: true },
+  )
+    .index({ tenantId: 1, bucketDate: 1, hour: 1, type: 1 }, { unique: true })
+    .index({ tenantId: 1, bucketDate: -1 }),
+);
 export const Feedback = mongoose.model(
   "Feedback",
   new mongoose.Schema(
